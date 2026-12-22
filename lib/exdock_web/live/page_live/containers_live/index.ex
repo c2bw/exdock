@@ -58,10 +58,6 @@ defmodule ExdockWeb.ContainersLive.Index do
           id="aside-user-input"
           modals_to_render={@modals_to_render}
         />
-        <ExdockWeb.HomepageLive.AsideContainerInfo.render
-          id="aside-container-info"
-          info={@node_info}
-        />
       </:aside>
 
       <div class="w-full">

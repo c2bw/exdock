@@ -108,6 +108,29 @@ defmodule ExdockWeb.CoreComponents do
   end
 
   @doc """
+  Explains why a page has nothing to show and what to do next.
+  """
+  attr :id, :string, required: true
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  slot :inner_block, required: true
+  slot :action
+
+  def empty_state(assigns) do
+    ~H"""
+    <section
+      id={@id}
+      class="flex flex-col items-center rounded-xl border border-dashed border-primary px-6 py-14 text-center"
+    >
+      <.icon name={@icon} class="size-8 text-low-visibility" />
+      <h2 class="mt-4 text-base font-semibold text-high-visibility">{@title}</h2>
+      <p class="mt-1.5 max-w-md text-sm leading-6 text-low-visibility">{render_slot(@inner_block)}</p>
+      <div :if={@action != []} class="mt-5">{render_slot(@action)}</div>
+    </section>
+    """
+  end
+
+  @doc """
   Renders flash notices.
 
   ## Examples

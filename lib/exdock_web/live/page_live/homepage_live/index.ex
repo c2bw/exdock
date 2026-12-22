@@ -15,17 +15,16 @@ defmodule ExdockWeb.HomepageLive.Index do
     refresh_cluster: true
 
   alias ExdockWeb.PageLive.Utils.IdUtils
-  alias ExdockWeb.PageLive.Utils.URLParam
   alias Exdock.ReadModel.Projections
   alias Exdock.Configuration
   alias Exdock.Datetime
-  alias ExdockWeb.HomepageLive.Presentation
+  alias ExdockWeb.HomepageLive.{NodeCard, Overview, Presentation}
 
   def bootstrap_page(_params, _session, socket, page) do
     assign(
       socket,
       :homepage_presentation,
-      Presentation.build(page.cluster_info, page.containers_extended)
+      Presentation.build(page.cluster_info, page.containers_extended, page.containers)
     )
   end
 
@@ -48,36 +47,36 @@ defmodule ExdockWeb.HomepageLive.Index do
           repositories={@repositories}
           clock_now={@page_clock_now}
         />
-        <ExdockWeb.HomepageLive.AsideContainerInfo.render
-          id="aside-container-info"
-          info={@cluster_info.info}
-        />
       </:aside>
 
-      <div class="text-high-visibility">
-        <ul class="space-y-1 mb-8">
-          <%!-- Node Level --%>
-          <%= for {nodename, node_info} <- @homepage_presentation.node_rows do %>
-            <div class="w-full space-x-4">
-              <li class="overflow-hidden">
-                <ExdockWeb.Commons.NodeSummary.render
-                  id={IdUtils.create_id("nodesummary#{nodename}")}
-                  on_click={Phoenix.LiveView.JS.navigate("/containers/#{URLParam.encode(nodename)}")}
-                  modals_to_render={@modals_to_render}
-                  summary_type={:containers}
-                  nodename={nodename}
-                  node_settings={Configuration.node_settings(@server_configuration, nodename)}
-                  node_last_fetch={@nodes |> Datetime.get_node_last_fetch(nodename)}
-                  node_info={node_info}
-                  containers_extended={@containers_extended |> Map.get(nodename, %{})}
-                  resource_rows={Map.get(@homepage_presentation.resource_rows, nodename, [])}
-                  clock_now={@page_clock_now}
-                />
-              </li>
-            </div>
-          <% end %>
-        </ul>
-      </div>
+      <Overview.render
+        info={@cluster_info.info}
+        nodes_count={length(@nodes_list)}
+        attention={@homepage_presentation.attention}
+      />
+
+      <ul id="node-cards" class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <NodeCard.render
+          :for={{nodename, node_info} <- @homepage_presentation.node_rows}
+          id={IdUtils.create_id("nodesummary#{nodename}")}
+          nodename={nodename}
+          node_settings={Configuration.node_settings(@server_configuration, nodename)}
+          node_last_fetch={Datetime.get_node_last_fetch(@nodes, nodename)}
+          node_info={node_info}
+          resource_rows={Map.get(@homepage_presentation.resource_rows, nodename, [])}
+          resources_enabled?={@server_configuration.user_settings.container_resources}
+          clock_now={@page_clock_now}
+        />
+      </ul>
+
+      <.empty_state
+        :if={@homepage_presentation.node_rows == []}
+        id="no-nodes"
+        icon="hero-server-stack"
+        title="No nodes connected"
+      >
+        Start an Exdock agent on a Docker host with this server's address and auth key. It appears here as soon as it connects.
+      </.empty_state>
     </Layouts.operational_page>
     """
   end
@@ -100,7 +99,8 @@ defmodule ExdockWeb.HomepageLive.Index do
       :homepage_presentation,
       Presentation.with_containers(
         socket.assigns.homepage_presentation,
-        container_assigns.containers_extended
+        container_assigns.containers_extended,
+        container_assigns.containers
       )
     )
   end

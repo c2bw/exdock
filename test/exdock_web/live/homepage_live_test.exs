@@ -25,7 +25,8 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "aside[aria-label='Cluster controls']")
       assert has_element?(view, "#homepage-registry-fetch-button")
       assert has_element?(view, "#homepage-node-refresh-button")
-      assert has_element?(view, "#sidebar-resource-summary")
+      assert has_element?(view, "#cluster-overview #overview-updates")
+      assert has_element?(view, "#cluster-overview #overview-containers")
       assert has_element?(view, "#sidebar-footer nav[aria-label='Exdock resources']")
       assert has_element?(view, "#sidebar-about-button", "About")
       assert has_element?(view, "#sidebar-github-link", "GitHub")
@@ -57,7 +58,8 @@ defmodule ExdockWeb.HomepageLiveTest do
       node_settings_form_id = IdUtils.create_id("node-settings-component" <> summary_id) <> "-form"
 
       assert has_element?(view, "#homepage-index")
-      assert has_element?(view, "##{summary_id}-header")
+      assert has_element?(view, "#node-cards ##{summary_id}-header")
+      refute has_element?(view, "#no-nodes")
       assert has_element?(view, "##{summary_id}-header p", node)
       assert has_element?(view, "##{node_settings_form_id}")
     end

@@ -10,6 +10,8 @@ defmodule ExdockWeb.Layouts do
   """
   use ExdockWeb, :html
 
+  alias ExdockWeb.Components.Sidebar
+
   embed_templates "layouts/*"
 
   @doc """
@@ -60,6 +62,7 @@ defmodule ExdockWeb.Layouts do
   attr :configuration_form, :any, default: nil
   attr :modals_to_render, :map, default: %{}
   attr :server_configuration, :any, default: nil
+  attr :status, :any, default: nil
   slot :inner_block, required: true
 
   @doc """
@@ -71,7 +74,12 @@ defmodule ExdockWeb.Layouts do
   """
   def live_page(assigns) do
     ~H"""
-    <.app flash={@flash} current_user={@current_user}>
+    <.app
+      flash={@flash}
+      current_user={@current_user}
+      current_page={@id}
+      status={if(@page == "loaded", do: @status)}
+    >
       <%= case @page do %>
         <% "loading" -> %>
           <.page_state state={:loading} />
@@ -117,10 +125,21 @@ defmodule ExdockWeb.Layouts do
       configuration_form={@configuration_form}
       modals_to_render={@modals_to_render}
       server_configuration={@server_configuration}
+      status={@status}
     >
-      <div id={@content_id} class="flex flex-1 mt-12 overflow-x-hidden">
+      <div id={@content_id} class="flex min-w-0 flex-1 mt-12">
+        <div
+          id="sidebar-backdrop"
+          class="sidebar-backdrop"
+          phx-click={Sidebar.close_drawer()}
+          phx-window-keydown={Sidebar.close_drawer()}
+          phx-key="escape"
+          aria-hidden="true"
+        />
         <ExdockWeb.PageLive.AsideComponent.render
           nodes_list={@nodes_list}
+          current_node={@nodename}
+          current_page={@id}
           show_render_stats?={@server_configuration.user_settings.rendering_statistics}
           client_latency={@client_latency}
           js_render_time={@js_render_time}
@@ -131,14 +150,33 @@ defmodule ExdockWeb.Layouts do
 
         <main class="min-w-0 flex-1 overflow-y-auto p-4 lg:px-8 lg:pb-8">
           <div class={@resolved_content_class}>
-            <nav class="text-high-visibility text-l grid grid-cols-1 gap-4 border-b-2 border-primary">
-              <ExdockWeb.PageLive.Status.render id="status-component" status={@status} />
-            </nav>
-
             {render_slot(@inner_block)}
           </div>
         </main>
+
+        <section
+          id="activity-panel"
+          class="activity-panel hidden"
+          aria-labelledby="activity-panel-title"
+          phx-window-keydown={Sidebar.close_activity()}
+          phx-key="escape"
+        >
+          <header class="flex items-center justify-between border-b border-secondary px-4 py-3">
+            <h2 id="activity-panel-title" class="font-mono text-sm font-bold text-high-visibility">Activity</h2>
+            <button
+              type="button"
+              class="nav-link"
+              phx-click={Sidebar.close_activity()}
+              aria-label="Close activity"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </header>
+          <ExdockWeb.PageLive.Log.render id="activity-log" modals_to_render={@modals_to_render} log={@log} />
+        </section>
       </div>
+
+      <ExdockWeb.PageLive.Status.dialog status={@status} />
     </.live_page>
     """
   end
@@ -146,8 +184,7 @@ defmodule ExdockWeb.Layouts do
   defp operational_content_class(width, extra_class) do
     [
       "flex flex-col space-y-4",
-      width == :wide && "max-lg:min-w-[24rem] max-xl:min-w-[42rem] max-2xl:min-w-[58rem] min-w-[70rem]",
-      width == :compact && "max-lg:min-w-[38rem] max-xl:min-w-[44rem] min-w-[54rem]",
+      width == :compact && "mx-auto w-full max-w-7xl",
       extra_class
     ]
   end

@@ -9,6 +9,8 @@ defmodule ExdockWeb.PageLive.AsideComponent do
   use ExdockWeb, :html
 
   attr :nodes_list, :list, required: true
+  attr :current_node, :string, default: nil
+  attr :current_page, :string, default: nil
   attr :show_render_stats?, :boolean, required: true
   attr :client_latency, :any, required: true
   attr :js_render_time, :any, required: true
@@ -20,15 +22,31 @@ defmodule ExdockWeb.PageLive.AsideComponent do
     ~H"""
     <aside
       id="left-sidebar"
-      class="sidebar-shell flex min-w-fit w-56 flex-col justify-start overflow-x-hidden overflow-y-auto border-r border-primary px-3 pb-3 pt-5 lg:w-64"
+      class="sidebar-shell flex w-64 shrink-0 flex-col justify-start overflow-x-hidden overflow-y-auto border-r border-primary px-3 pb-3 pt-5"
       aria-label="Cluster controls"
     >
+      <nav class="mb-4 space-y-0.5 border-b border-primary pb-4 lg:hidden" aria-label="Mobile navigation">
+        <.link
+          :for={item <- ExdockWeb.Components.Sidebar.navigation()}
+          navigate={item.path}
+          class="nav-link nav-link--block"
+          aria-current={item.page == @current_page && "page"}
+        >
+          <.icon name={item.icon} class="size-4" /> {item.text}
+        </.link>
+        <button type="button" class="nav-link nav-link--block" phx-click={show_lazy_modal("settings-page")}>
+          <.icon name="hero-adjustments-horizontal" class="size-4" /> Settings
+        </button>
+      </nav>
       <%!-- Node info --%>
       <ExdockWeb.PageLive.AsideNodeInfo.render
         id="aside-node-info"
         nodes_list={@nodes_list}
+        current_node={@current_node}
         nodes_count={@nodes_list |> length()}
-      /> <%!-- Page-specific controls --%> {render_slot(@inner_content)} <%!-- Render statistics --%>
+      /> <%!-- Page-specific controls --%> {render_slot(@inner_content)}
+      <div class="grow" />
+      <%!-- Render statistics --%>
       <ExdockWeb.PageLive.RenderStatistics.render
         id="aside-render-statistics"
         show?={@show_render_stats?}

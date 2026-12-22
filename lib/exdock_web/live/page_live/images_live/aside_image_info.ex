@@ -2,15 +2,11 @@ defmodule ExdockWeb.ImagesLive.AsideImageInfo do
   use ExdockWeb, :html
 
   attr :id, :string, required: true
-  attr :modals_to_render, :map, required: true
   attr :summary, :map, required: true
-  attr :log, :list, required: true
 
   def render(assigns) do
     ~H"""
-    <div class="flex flex-col flex-grow space-y-2 mt-4">
-      <div class="flex flex-grow items-end"></div>
-      <ExdockWeb.PageLive.Log.render id="aside-images-log" modals_to_render={@modals_to_render} log={@log} />
+    <div class="mt-4">
       <%= if @summary.total > 0 do %>
         <section id="sidebar-images-summary" class="sidebar-card p-2" aria-labelledby="sidebar-images-title">
           <div class="flex items-center justify-between px-1.5 pb-2 pt-1">

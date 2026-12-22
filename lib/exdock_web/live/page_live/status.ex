@@ -1,9 +1,10 @@
 defmodule ExdockWeb.PageLive.Status do
   @moduledoc """
-  Shared job/status strip shown at the top of operational pages.
+  Compact job status indicator shown in the navbar of operational pages.
 
   Status data is supplied by server logging broadcasts; this component focuses
-  on rendering active, finished, and failed job states consistently.
+  on rendering active, finished, and failed job states consistently. The latest
+  job is spelled out only while something is running or needs attention.
   """
 
   use ExdockWeb, :html
@@ -24,66 +25,63 @@ defmodule ExdockWeb.PageLive.Status do
       )
 
     ~H"""
-    <div
-      id="cluster-status-bar"
-      class="mb-4 rounded-xl border border-secondary bg-primary-lighter p-1.5 shadow-sm transition duration-150 hover:border-[var(--accent)] hover:shadow-[inset_0_0_0_1px_var(--accent)] focus-within:border-[var(--accent)] focus-within:shadow-[inset_0_0_0_1px_var(--accent)]"
-      aria-live="polite"
-    >
+    <div id="cluster-status-bar" class="min-w-0" aria-live="polite">
       <button
         id="cluster-status-button"
         type="button"
-        class="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 text-left transition duration-150 hover:bg-secondary focus-visible:outline-none"
+        class={[
+          "flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold transition-colors duration-150 hover:border-[var(--accent)]",
+          @presentation.surface
+        ]}
         phx-click={show_modal("status-component-modal")}
         aria-haspopup="dialog"
-        aria-label="Open detailed system status"
+        aria-label={"System status: #{@presentation.label}. Open details"}
+        title={"#{@status.latest_job}: #{@status.latest_job_message}"}
         data-status={@presentation.state}
       >
-        <span class={[
-          "relative grid size-9 shrink-0 place-items-center rounded-lg border",
-          @presentation.surface
-        ]}>
-          <.icon name={@presentation.icon} class="size-4" />
+        <span class="relative shrink-0">
+          <.icon
+            name={@presentation.icon}
+            class={["size-4", @presentation.state == :working && "motion-safe:animate-spin"]}
+          />
           <span
             :if={@active_jobs > 0}
-            class={[
-              "absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-[var(--surface-raised)] motion-safe:animate-pulse",
-              @presentation.indicator
-            ]}
+            class={["absolute -right-1 -top-1 size-2 rounded-full", @presentation.indicator]}
           />
         </span>
-
-        <span class="flex min-w-24 shrink-0 flex-col">
-          <span class="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-low-visibility">
-            System status
-          </span>
-          <span class={["text-sm font-semibold", @presentation.text]}>{@presentation.label}</span>
+        <span class={["hidden whitespace-nowrap sm:inline", @presentation.text]}>{@presentation.label}</span>
+        <span
+          :if={@presentation.state != :ready}
+          class="hidden max-w-72 truncate font-mono font-medium text-mid-visibility xl:inline"
+        >
+          {@status.latest_job}: {@status.latest_job_message}
         </span>
-        <span class="h-7 w-px shrink-0 bg-[var(--line-subtle)]" aria-hidden="true" />
-        <span class="flex min-w-0 flex-1 items-center gap-2 font-mono">
-          <span class="shrink-0 text-xs font-semibold text-high-visibility">{@status.latest_job}</span>
-          <.icon name="hero-arrow-right" class="size-3.5 shrink-0 text-low-visibility" />
-          <span class={[
-            "truncate text-xs",
-            if(@status.latest_job_message_is_error, do: "text-error font-semibold", else: "text-mid-visibility")
-          ]}>
-            {@status.latest_job_message}
-          </span>
-        </span>
-
-        <span class="hidden shrink-0 items-center gap-1.5 rounded-md border border-secondary bg-primary px-2 py-1 text-[0.65rem] font-semibold text-mid-visibility md:inline-flex">
-          <span>{@active_jobs}</span> <span>{if(@active_jobs == 1, do: "active job", else: "active jobs")}</span>
+        <span :if={@active_jobs > 0} class="tabular-nums" aria-label={"#{@active_jobs} active jobs"}>
+          {@active_jobs}
         </span>
       </button>
-
-      <.modal id="status-component-modal">
-        <ExdockWeb.PageLive.StatusModal.render
-          id="status-component-modal-lc"
-          dash={@status.dash}
-          has_errors={@has_errors}
-          errors_log={@status.errors}
-        />
-      </.modal>
     </div>
+    """
+  end
+
+  @doc """
+  Renders the detailed status dialog.
+
+  It lives outside the navbar because the navbar's backdrop filter would
+  otherwise become the containing block of the fixed dialog.
+  """
+  attr :status, :map, required: true
+
+  def dialog(assigns) do
+    ~H"""
+    <.modal id="status-component-modal">
+      <ExdockWeb.PageLive.StatusModal.render
+        id="status-component-modal-lc"
+        dash={@status.dash}
+        has_errors={Status.errors?(@status)}
+        errors_log={@status.errors}
+      />
+    </.modal>
     """
   end
 

@@ -33,6 +33,21 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#settings-page")
     end
 
+    test "marks the current page and exposes the drawer and activity controls", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+
+      assert has_element?(view, "#nav-homepage-index[aria-current='page']")
+      refute has_element?(view, "#nav-images-index[aria-current]")
+      assert has_element?(view, "#sidebar-toggle[aria-controls='left-sidebar'][aria-expanded='false']")
+      assert has_element?(view, "#left-sidebar nav[aria-label='Mobile navigation'] a[aria-current='page']")
+      assert has_element?(view, "#activity-toggle[aria-controls='activity-panel']")
+      assert has_element?(view, "#activity-panel #activity-log")
+      refute has_element?(view, "#left-sidebar #activity-log")
+
+      view |> element("#open-detailed-log") |> render_click()
+      assert has_element?(view, "#log-modal-entries")
+    end
+
     test "renders seeded node summary on load", %{conn: conn} do
       %{node: node} = seed_node()
 

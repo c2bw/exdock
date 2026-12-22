@@ -2,18 +2,14 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
   use ExdockWeb, :html
 
   attr :id, :string, required: true
-  attr :modals_to_render, :map, required: true
   attr :releases_page_count, :map, required: true
-  attr :log, :list, required: true
 
   def render(assigns) do
     repositories_count = assigns.releases_page_count |> Map.values() |> Enum.sum()
     assigns = assign(assigns, :repositories_count, repositories_count)
 
     ~H"""
-    <div class="flex flex-col flex-grow space-y-2 mt-4">
-      <div class="flex flex-grow items-end"></div>
-      <ExdockWeb.PageLive.Log.render id="aside-images-log" modals_to_render={@modals_to_render} log={@log} />
+    <div class="mt-4">
       <%= if @repositories_count > 0 do %>
         <section
           id="sidebar-repositories-summary"

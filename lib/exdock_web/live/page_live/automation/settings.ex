@@ -49,7 +49,7 @@ defmodule ExdockWeb.Automation.Settings do
       </header>
 
       <div class="automation-panel-body">
-        <div class="automation-settings-stack w-full min-w-fit">
+        <div class="automation-settings-stack w-full">
           <SettingsControls.toggle
             :for={control <- @toggle_controls}
             id={"automation-settings-toggle-#{control.external}"}

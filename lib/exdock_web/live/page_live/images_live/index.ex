@@ -41,9 +41,7 @@ defmodule ExdockWeb.ImagesLive.Index do
         />
         <ExdockWeb.ImagesLive.AsideImageInfo.render
           id="aside-image-info"
-          modals_to_render={@modals_to_render}
           summary={@image_presentation.summary}
-          log={@log}
         />
       </:aside>
 

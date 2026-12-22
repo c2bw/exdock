@@ -66,9 +66,7 @@ defmodule ExdockWeb.ReleasesLive.Index do
         <ExdockWeb.ReleasesLive.AsideUserInput.render id="aside-user-input" />
         <ExdockWeb.ReleasesLive.AsideInfo.render
           id="aside-releases-info"
-          modals_to_render={@modals_to_render}
           releases_page_count={@repository_overview.page_counts}
-          log={@log}
         />
       </:aside>
 
@@ -83,7 +81,7 @@ defmodule ExdockWeb.ReleasesLive.Index do
         <% else %>
           <section
             id="releases-overview-header"
-            class="mb-4 flex items-center justify-between gap-6 rounded-xl border border-secondary bg-primary-lighter px-5 py-4 shadow-sm"
+            class="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-secondary bg-primary-lighter px-5 py-4 shadow-sm"
             aria-labelledby="releases-overview-title"
           >
             <div class="flex min-w-0 items-center gap-3">

@@ -23,8 +23,6 @@ defmodule ExdockWeb.ContainersPriorities.Index do
     >
       <:aside>
         <ExdockWeb.ContainersPriorities.AsideUserInput.render id="aside-user-input" />
-        <div class="flex flex-grow items-end"></div>
-        <ExdockWeb.PageLive.Log.render id="aside-container-log" modals_to_render={@modals_to_render} log={@log} />
       </:aside>
 
       <div class="w-full">

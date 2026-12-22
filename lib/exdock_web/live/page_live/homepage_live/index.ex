@@ -50,8 +50,6 @@ defmodule ExdockWeb.HomepageLive.Index do
         />
         <ExdockWeb.HomepageLive.AsideContainerInfo.render
           id="aside-container-info"
-          modals_to_render={@modals_to_render}
-          log={@log}
           info={@cluster_info.info}
         />
       </:aside>

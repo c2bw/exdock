@@ -2,15 +2,11 @@ defmodule ExdockWeb.HomepageLive.AsideContainerInfo do
   use ExdockWeb, :html
 
   attr :id, :string, required: true
-  attr :modals_to_render, :map, required: true
-  attr :log, :list, required: true
   attr :info, :map, required: true
 
   def render(assigns) do
     ~H"""
-    <div class="flex flex-col flex-grow space-y-2 mt-4">
-      <div class="flex flex-grow items-end"></div>
-      <ExdockWeb.PageLive.Log.render id="aside-container-log" modals_to_render={@modals_to_render} log={@log} />
+    <div class="mt-4 space-y-2">
       <%= if @info.containers.combined.containers_count > 0 do %>
         <section
           id="sidebar-image-status-summary"

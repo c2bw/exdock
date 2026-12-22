@@ -24,7 +24,7 @@ defmodule ExdockWeb.ContainersLive.ContainersList do
   def render(assigns) do
     ~H"""
     <div id={@id} class="node-containers-list min-w-full overflow-x-auto">
-      <div class="flex max-h-full min-w-max flex-col overflow-x-hidden">
+      <div class="flex min-w-max flex-col">
         <.live_component
           module={ExdockWeb.ContainersLive.ContainersTable}
           id={"unkORerr"<> @id}

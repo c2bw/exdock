@@ -73,6 +73,11 @@ defmodule ExdockWeb.HomepageLiveTest do
       node_settings_form_id = IdUtils.create_id("node-settings-component" <> summary_id) <> "-form"
       web_ui = "https://#{node}.example"
       subscribe_to_operations!()
+      :ok = Exdock.Events.subscribe(:cluster)
+
+      # The field keeps a draft through live updates until the saved address changes.
+      field = "##{node_settings_form_id} [phx-update='ignore'] input[name='val']"
+      assert has_element?(view, field)
 
       view
       |> form("##{node_settings_form_id}", %{
@@ -85,6 +90,15 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert %{status: :completed} = await_operation!(:change_node_setting)
       configuration = Exdock.ReadModel.page([]).server_configuration
       assert Exdock.Configuration.node_settings(configuration, node).web_ui == web_ui
+
+      # Wait for the broadcast with the saved address, then for the page to handle it.
+      assert_receive {:exdock_event, :cluster, _revision,
+                      %{source: :server_configuration, data: %{nodes_settings: %{^node => %{web_ui: ^web_ui}}}}},
+                     1_000
+
+      _ = :sys.get_state(Exdock.Server.Broadcast)
+      _ = :sys.get_state(view.pid)
+      assert has_element?(view, "#{field}[value='#{web_ui}']")
     end
 
     test "dispatches node/registry actions without leaving homepage", %{conn: conn} do

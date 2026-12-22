@@ -25,7 +25,9 @@ defmodule ExdockWeb.PageLive.NodeSettingsModal do
       >
         <.input type="hidden" field={@form[:node]} id={"nodesettings_node_input#{@node}"} />
         <.input type="hidden" field={@form[:key]} id={"nodesettings_key_input#{@node}"} />
-        <div data-modal-focus>
+        <%!-- Live updates would reset the text being typed, so they are ignored until
+             the saved address changes, which changes the id and replaces the field. --%>
+        <div id={"#{@id}-field-#{:erlang.phash2(@settings.web_ui)}"} phx-update="ignore" data-modal-focus>
           <.input
             type="text"
             inputmode="url"
@@ -48,7 +50,7 @@ defmodule ExdockWeb.PageLive.NodeSettingsModal do
         <div class="mt-5 flex justify-end gap-2">
           <button
             id={@id <> "-cancel"}
-            type="button"
+            type="reset"
             class="btn-tertiary px-4 py-2 text-xs"
             phx-click={JS.exec("data-cancel", to: "##{@modal_id}")}
           >

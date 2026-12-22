@@ -1,29 +1,4 @@
 /* Settings modal ---------------------------------------------------------- */
-.settings-modal {
-  scrollbar-gutter: stable;
-}
-
-.settings-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  padding-inline: 3rem;
-  text-align: center;
-}
-
-.settings-modal-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line-default));
-  border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--accent-soft) 66%, var(--surface-raised));
-  box-shadow:
-    0 4px 12px rgb(var(--shadow-color) / 0.08),
-    inset 0 1px rgb(255 255 255 / 0.05);
-}
-
 .settings-section {
   border: 1px solid color-mix(in srgb, var(--line-default) 82%, transparent);
   border-radius: 0.875rem;

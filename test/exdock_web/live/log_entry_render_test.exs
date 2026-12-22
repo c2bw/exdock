@@ -5,6 +5,10 @@ defmodule ExdockWeb.LogEntryRenderTest do
 
   alias ExdockWeb.PageLive.Log.Entry
   alias ExdockWeb.PageLive.LogModal.Entry, as: ModalEntry
+  alias ExdockWeb.PageLive.LogModal.Timeline
+  alias Exdock.Server.Logging.Log
+
+  @start_time ~U[2026-01-01 10:00:00.000Z]
 
   @events [
     {:container_status, {"node-a", "api", :unknown, :updated}},
@@ -47,27 +51,37 @@ defmodule ExdockWeb.LogEntryRenderTest do
   end
 
   test "detailed log entries render timing, automation, and expanded changes" do
-    start_time = ~U[2026-01-01 10:00:00.000Z]
-    end_time = ~U[2026-01-01 10:00:01.250Z]
-
     for {{message_id, message_data}, index} <- Enum.with_index(@events) do
       html =
-        render_component(&ModalEntry.render/1, %{
+        render_detailed(message_id, message_data,
           id: "detail-#{index}",
           entry_data: %{status: :errored},
-          message_id: message_id,
-          message_data: message_data,
-          start_time: start_time,
-          end_time: end_time,
-          automated: true
-        })
+          end_time: ~U[2026-01-01 10:00:01.250Z],
+          is_automated: true
+        )
 
       assert html =~ "detail-#{index}"
       assert html =~ "1.25s"
+      assert html =~ "Automated"
+      assert html =~ "data-problem"
     end
 
     html = render_detailed(:node_refresh, %{nodes: ["node-a"], containers: %{"node-a" => [{"api", {:before, :updated}}]}})
     assert html =~ "node-a"
+  end
+
+  test "neighbouring container changes render as one item" do
+    logs =
+      for name <- ["api", "worker"] do
+        %Log{id: name, message_id: :container_status, message_data: {"node-a", name, :unknown, :updated}, start_time: @start_time}
+      end
+
+    [item] = logs |> Timeline.entries() |> Timeline.items(Timeline.no_filters())
+    html = render_component(&ModalEntry.render/1, %{id: "changes", item: item})
+
+    assert html =~ "2 container status changes"
+    assert html =~ "api"
+    assert html =~ "worker"
   end
 
   defp render_compact(message_id, message_data, entry_data) do
@@ -79,15 +93,11 @@ defmodule ExdockWeb.LogEntryRenderTest do
     })
   end
 
-  defp render_detailed(message_id, message_data) do
-    render_component(&ModalEntry.render/1, %{
-      id: "detail-extra",
-      entry_data: nil,
-      message_id: message_id,
-      message_data: message_data,
-      start_time: ~U[2026-01-01 10:00:00Z],
-      end_time: nil,
-      automated: false
-    })
+  defp render_detailed(message_id, message_data, fields \\ []) do
+    log =
+      struct!(%Log{id: "detail-extra", message_id: message_id, message_data: message_data, start_time: @start_time}, fields)
+
+    [item] = [log] |> Timeline.entries() |> Timeline.items(Timeline.no_filters())
+    render_component(&ModalEntry.render/1, %{id: item.id, item: item})
   end
 end

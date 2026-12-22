@@ -26,7 +26,7 @@ defmodule ExdockWeb.StatusModalViewModelTest do
     assert %{node: "node_b", state: :error} in node_entries
 
     assert %{fetched: 3, total: 7, active?: true} =
-             Enum.find(view_model.progress, &(&1.title == "Fetch Registry"))
+             Enum.find(view_model.progress, &(&1.title == "Registry checks"))
 
     assert %{actions: actions} = Enum.find(view_model.action_groups, &(&1.title == "Images"))
     assert %{entries: entries} = Enum.find(actions, &(&1.label == "Pull"))

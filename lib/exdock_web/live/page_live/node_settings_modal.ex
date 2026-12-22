@@ -1,49 +1,63 @@
 defmodule ExdockWeb.PageLive.NodeSettingsModal do
+  @moduledoc "Settings dialog of one node, shared by every page that lists nodes."
+
   use ExdockWeb, :html
 
   attr :id, :string, required: true
+  attr :modal_id, :string, required: true
   attr :form, :any, required: true
   attr :settings, :any, required: true
   attr :node, :any, required: true
 
   def render(assigns) do
     ~H"""
-    <div class="overflow-auto">
-      <p class="modal-title mb-0">
-        Node Settings
-        <p class="font-mono font-semibold text-center"><span class="text-low-visibility">{@node}</span></p>
-      </p>
+    <.modal
+      id={@modal_id}
+      title="Node settings"
+      subtitle={to_string(@node)}
+      icon="hero-server-stack"
+      max_width="max-w-lg"
+    >
+      <.form
+        for={@form}
+        id={@id <> "-form"}
+        phx-submit={"change_node_settings" |> JS.push() |> hide_modal(@modal_id)}
+      >
+        <.input type="hidden" field={@form[:node]} id={"nodesettings_node_input#{@node}"} />
+        <.input type="hidden" field={@form[:key]} id={"nodesettings_key_input#{@node}"} />
+        <div data-modal-focus>
+          <.input
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            label="Web UI address"
+            field={@form[:val]}
+            id={"web_ui_input#{@node}"}
+            value={@settings.web_ui}
+            placeholder="https://node.example:9443"
+            bg_color="bg-primary"
+            text_color="text-high-visibility"
+            custom_classes="px-3 py-2 font-mono text-sm"
+            aria-describedby={@id <> "-help"}
+          />
+        </div>
+        <p id={@id <> "-help"} class="mt-2 text-xs leading-5 text-low-visibility">
+          Adds a link to this node's own interface, such as Portainer. Leave it empty to remove the link.
+        </p>
 
-      <div class="mt-4 pt-3 p-2 border-t border-primary overflow-auto">
-        <.form for={@form} id={@id <> "-form"} phx-submit="change_node_settings">
-          <div class="flex flex-row w-full">
-            <div class="flex me-4 min-w-24">
-              <p class="font-mono whitespace-nowrap text-mid-visibility mt-1">Web UI</p>
-            </div>
-
-            <div class="flex grow">
-              <.input type="hidden" field={@form[:node]} id={"nodesettings_node_input"<> to_string(@node)} />
-              <.input type="hidden" field={@form[:key]} id={"nodesettings_key_input"<> to_string(@node)} />
-              <.input
-                type="text"
-                field={@form[:val]}
-                id={"web_ui_input" <> to_string(@node)}
-                placeholder={if @settings.web_ui == "", do: "currently not set", else: @settings.web_ui}
-                bg_color="bg-primary"
-                text_color="text-high-visibility"
-                custom_classes="text-start text-xs tracking-tighter font-mono max-sm:min-w-56 max-md:min-w-64 min-w-96 flex grow h-8"
-              />
-            </div>
-
-            <div class="flex justify-end ">
-              <button class="ms-2 me-2 btn-secondary">
-                <span class="px-4"> set </span>
-              </button>
-            </div>
-          </div>
-        </.form>
-      </div>
-    </div>
+        <div class="mt-5 flex justify-end gap-2">
+          <button
+            id={@id <> "-cancel"}
+            type="button"
+            class="btn-tertiary px-4 py-2 text-xs"
+            phx-click={JS.exec("data-cancel", to: "##{@modal_id}")}
+          >
+            Cancel
+          </button>
+          <button id={@id <> "-save"} type="submit" class="btn-primary px-4 py-2 text-xs">Save</button>
+        </div>
+      </.form>
+    </.modal>
     """
   end
 end

@@ -332,19 +332,3 @@
   filter: grayscale(1) brightness(0) invert(1);
   opacity: 0.88;
 }
-
-.modal-title {
-  color: var(--text-high);
-  text-align: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 1.125rem;
-  line-height: 1.75rem;
-  font-weight: 650;
-}
-
-.modal-content {
-  color: var(--text-mid);
-  text-align: start;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  letter-spacing: -0.025em;
-}

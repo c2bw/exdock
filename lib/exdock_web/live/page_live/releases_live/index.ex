@@ -129,10 +129,16 @@ defmodule ExdockWeb.ReleasesLive.Index do
             </div>
           </section>
 
-          <.modal id="repositories_manager" max_width="max-w-[52rem]">
+          <.modal
+            id="repositories_manager"
+            title="Sources & releases"
+            subtitle="Open tracked repositories or refresh their release information one at a time."
+            icon="hero-code-bracket-square"
+            count={length(@repositories)}
+            max_width="max-w-3xl"
+          >
             <ExdockWeb.ReleasesLive.Manager.render
               id="repositories_manager-component"
-              modal_id="repositories_manager"
               repositories={@repositories}
               clock_now={@page_clock_now}
             />

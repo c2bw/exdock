@@ -10,7 +10,7 @@ defmodule ExdockWeb.EfficientComponents do
     Change @rest attribute to named ones to prevent constant sending of classes for each update.
   """
   attr :id, :string, required: true, doc: "The DOM identifier of the container tag."
-  attr :class, :string, default: ""
+  attr :class, :any, default: nil
   attr :phx_window_keydown, :any
   attr :phx_key, :any
   attr :phx_click_away, :any

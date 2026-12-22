@@ -16,28 +16,14 @@ defmodule ExdockWeb.PageLive.SettingsPage do
 
   def render(assigns) do
     ~H"""
-    <div id={@id} class="settings-modal max-h-[min(82vh,54rem)] overflow-y-auto pr-1">
-      <header class="settings-modal-header">
-        <span class="control-icon-tile settings-modal-icon" aria-hidden="true">
-          <.icon name="hero-adjustments-horizontal" class="h-5 w-5" />
-        </span>
-        <div>
-          <h2 class="text-lg font-semibold tracking-tight text-high-visibility">Settings</h2>
-          <p class="mt-0.5 text-xs text-low-visibility">
-            Configure how Exdock monitors and manages your environment.
-          </p>
-        </div>
-      </header>
-
-      <div class="space-y-3">
-        <.user_settings settings={@server_configuration.user_settings} />
-        <.managers render={@render?} repository_overrides={@server_configuration.repository_overrides} />
-        <.configuration
-          form={@configuration_form}
-          render={@render?}
-          server_configuration={@server_configuration}
-        />
-      </div>
+    <div id={@id} class="space-y-3">
+      <.user_settings settings={@server_configuration.user_settings} />
+      <.managers render={@render?} repository_overrides={@server_configuration.repository_overrides} />
+      <.configuration
+        form={@configuration_form}
+        render={@render?}
+        server_configuration={@server_configuration}
+      />
     </div>
     """
   end
@@ -118,7 +104,13 @@ defmodule ExdockWeb.PageLive.SettingsPage do
       </div>
 
       <div :if={@render}>
-        <.modal id="manage-repositories-overrides">
+        <.modal
+          id="manage-repositories-overrides"
+          title="Repository overrides"
+          subtitle="Map container images to their source repositories for release discovery and metadata."
+          icon="hero-link"
+          count={map_size(@repository_overrides)}
+        >
           <.live_component
             module={ExdockWeb.PageLive.RepositoryOverridesManager}
             id="repositories-overrides-manager"

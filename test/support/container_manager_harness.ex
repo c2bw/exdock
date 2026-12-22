@@ -16,7 +16,7 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
   @impl true
   def mount(_params, _session, socket) do
     core = core_fixture()
-    {:ok, Phoenix.Component.assign(socket, core: core, clock_now: core.fetched_at, last_event: "")}
+    {:ok, Phoenix.Component.assign(socket, core: core, clock_now: core.fetched_at, last_event: "", render?: true)}
   end
 
   @impl true
@@ -48,6 +48,10 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
   def handle_info(:refresh_container_manager, socket) do
     send_update(ExdockWeb.Commons.ContainerManager, id: "container-manager")
     {:noreply, socket}
+  end
+
+  def handle_info({:render_manager, render?}, socket) do
+    {:noreply, Phoenix.Component.assign(socket, :render?, render?)}
   end
 
   def handle_info(:advance_clock, socket) do
@@ -84,7 +88,7 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
         id="container-manager"
         modal_id="container-manager-modal"
         component_id="container-manager-component"
-        render?={true}
+        render?={@render?}
         nodename="harness_node"
         container_name="api"
         core={@core}
@@ -107,7 +111,7 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
         created: DateTime.to_iso8601(now),
         restartpolicy: %{},
         image_name_with_id: "repo/api:latest@sha256:api",
-        env: [],
+        env: ["API_TOKEN=s3cret=value", "EMPTY"],
         cmd: "",
         entrypoint: "",
         ports: [],
@@ -129,7 +133,7 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
         finished_at: nil,
         health: nil
       },
-      json_compressed_inspect: :zlib.gzip("{}"),
+      json_compressed_inspect: :zlib.gzip(~s({"Env":["API_TOKEN=s3cret=value"]})),
       image_data: %ImageData{
         status: :updated,
         present_on_node: true,

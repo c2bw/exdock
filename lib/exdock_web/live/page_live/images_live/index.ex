@@ -35,13 +35,14 @@ defmodule ExdockWeb.ImagesLive.Index do
       context={ExdockWeb.PageLive.LivePage.shell_context(assigns)}
     >
       <:aside>
-        <ExdockWeb.ImagesLive.AsideUserInput.render
-          id="aside-user-input"
-          registries={@image_presentation.registries}
-        />
+        <ExdockWeb.ImagesLive.AsideUserInput.render id="aside-user-input" />
         <ExdockWeb.ImagesLive.AsideImageInfo.render
           id="aside-image-info"
           summary={@image_presentation.summary}
+        />
+        <ExdockWeb.ImagesLive.Registries.render
+          id="sidebar-registries"
+          registries={@image_presentation.registries}
         />
       </:aside>
 
@@ -68,7 +69,14 @@ defmodule ExdockWeb.ImagesLive.Index do
       </.empty_state>
 
       <%= for {nodename, info} <- @image_node_rows do %>
-        <.modal id={IdUtils.create_id("nodeimagesmodal#{nodename}")} max_width="max-w-7xl">
+        <.modal
+          id={IdUtils.create_id("nodeimagesmodal#{nodename}")}
+          title="Images"
+          subtitle={nodename}
+          icon="hero-square-2-stack"
+          count={length(Map.get(@images, nodename, []))}
+          max_width="max-w-7xl"
+        >
           <.live_component
             module={ExdockWeb.ImagesLive.NodeImages}
             id={IdUtils.create_id("nodeimagescomponent#{nodename}")}

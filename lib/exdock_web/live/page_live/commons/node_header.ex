@@ -75,14 +75,13 @@ defmodule ExdockWeb.Commons.NodeHeader do
         monitoring_enabled?={@monitoring_enabled?}
       />
 
-      <.modal id={@modal_id}>
-        <ExdockWeb.PageLive.NodeSettingsModal.render
-          id={IdUtils.create_id("node-settings-component" <> @id)}
-          form={@settings_form}
-          settings={@node_settings}
-          node={@nodename}
-        />
-      </.modal>
+      <ExdockWeb.PageLive.NodeSettingsModal.render
+        id={IdUtils.create_id("node-settings-component" <> @id)}
+        modal_id={@modal_id}
+        form={@settings_form}
+        settings={@node_settings}
+        node={@nodename}
+      />
     </div>
     """
   end

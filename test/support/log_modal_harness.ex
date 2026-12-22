@@ -15,7 +15,8 @@ defmodule ExdockWeb.LogModalHarness do
         message_data: "node-b",
         start_time: timestamp,
         hidden: true
-      }
+      },
+      %Log{id: "node-down", message_id: :node_disconnected, message_data: "node-c", start_time: timestamp}
     ]
 
     {:ok, Phoenix.Component.assign(socket, :logs, logs)}

@@ -74,7 +74,13 @@ defmodule ExdockWeb.PageLive.Status do
 
   def dialog(assigns) do
     ~H"""
-    <.modal id="status-component-modal">
+    <.modal
+      id="status-component-modal"
+      title="System status"
+      subtitle="What Exdock is doing right now, and anything that went wrong."
+      icon="hero-signal"
+      max_width="max-w-2xl"
+    >
       <ExdockWeb.PageLive.StatusModal.render
         id="status-component-modal-lc"
         dash={@status.dash}

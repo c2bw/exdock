@@ -1,4 +1,6 @@
 defmodule ExdockWeb.PageLive.StatusModal do
+  @moduledoc "Status modal content: one row per kind of job, then recent problems."
+
   use ExdockWeb, :html
 
   alias Exdock.Status.Dashboard.Row
@@ -13,152 +15,171 @@ defmodule ExdockWeb.PageLive.StatusModal do
     assigns = assign(assigns, :view_model, ViewModel.build(assigns.dash, assigns.has_errors, assigns.errors_log))
 
     ~H"""
-    <div id={@id} class="overflow-auto">
-      <p class="modal-title mb-1">Detailed Status</p>
+    <div id={@id} class="space-y-5">
+      <ul class="modal-card divide-y divide-primary">
+        <.check
+          title="Nodes"
+          icon="hero-server-stack"
+          state={nodes_state(@view_model.nodes)}
+          summary={if(@view_model.nodes.awaiting?, do: "Waiting for data", else: "All refreshed")}
+        >
+          <ul :if={@view_model.nodes.awaiting?} class="mt-2 flex flex-wrap gap-1.5">
+            <li
+              :for={entry <- @view_model.nodes.entries}
+              data-state={entry.state}
+              class={[
+                "rounded-md border border-primary px-2 py-0.5 font-mono text-xs",
+                if(entry.state == :error, do: "text-error", else: "text-mid-visibility")
+              ]}
+            >
+              {entry.node}{if(entry.state == :error, do: " failed")}
+            </li>
+          </ul>
+        </.check>
 
-      <%= if @view_model.has_errors? do %>
-        <p class="font-thin text-xs font-mono text-center text-low-visibility mb-1">
-          <button id="clear-status-errors" class="inline" phx-click="clear_errors">
-            clear alerts
-          </button>
-        </p>
-      <% end %>
+        <.check
+          :for={progress <- @view_model.progress}
+          title={progress.title}
+          icon={progress.icon}
+          state={if(progress.active?, do: :working, else: :ok)}
+          summary={
+            if(progress.active?,
+              do: "#{progress.fetched} of #{progress.total} #{progress.unit}",
+              else: "Idle"
+            )
+          }
+        >
+          <progress
+            :if={progress.active?}
+            class="status-progress mt-2"
+            max={max(progress.total, 1)}
+            value={progress.fetched}
+            aria-label={progress.title}
+          />
+        </.check>
 
-      <div class="flex flex-col space-y-2">
-        <div class="flex">
-          <p class="font-mono font-semibold text-sm">
-            <%= if @view_model.nodes.awaiting? do %>
-              Nodes - Awaiting
-              <span class="text-sm">
-                [<span class="text-xs font-normal">
-                  <%= for entry <- @view_model.nodes.entries do %>
-                    <span class={entry.state == :error && "text-error"}>{entry.node}</span>
-                  <% end %>
-                </span>]
-              </span>
-            <% else %>
-              <span class="text-sm">
-                Nodes [ <span class="text-xs text-success">All nodes refreshed</span> ]
-              </span>
+        <.check
+          :for={group <- @view_model.action_groups}
+          title={group.title}
+          icon={group.icon}
+          state={group_state(group)}
+          summary={group_summary(group)}
+        >
+          <ul :if={!group.empty?} class="mt-2 max-h-56 space-y-1 overflow-y-auto">
+            <%= for action <- group.actions, entry <- action.entries do %>
+              <li
+                data-state={row_state(entry.row)}
+                class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-lg bg-secondary px-2.5 py-1.5 text-xs"
+              >
+                <span class="w-16 shrink-0 font-semibold text-low-visibility">{action.label}</span>
+                <span class="min-w-0 break-all font-mono font-semibold text-high-visibility">{entry.item}</span>
+                <span class="text-low-visibility">on {entry.node}</span>
+                <span
+                  :if={action.show_message? and status_message(entry.row) != nil}
+                  class={["w-full break-words", state_color(row_state(entry.row))]}
+                >
+                  {status_message(entry.row)}
+                </span>
+              </li>
             <% end %>
-          </p>
+          </ul>
+        </.check>
+      </ul>
+
+      <section aria-labelledby={@id <> "-problems-title"}>
+        <div class="flex min-h-8 items-center justify-between gap-3">
+          <h3 id={@id <> "-problems-title"} class="modal-section-title">Recent problems</h3>
+          <button
+            :if={@view_model.has_errors?}
+            id="clear-status-errors"
+            type="button"
+            class="quiet-button"
+            phx-click="clear_errors"
+          >
+            Clear alerts
+          </button>
         </div>
 
-        <.progress_status :for={progress <- @view_model.progress} progress={progress} />
-
-        <.action_group :for={group <- @view_model.action_groups} group={group} />
-
-        <div class="flex flex-col">
-          <div class="flex">
-            <p class="inline font-mono font-semibold text-sm">
-              Errors and warnings log
-              <%= if @view_model.errors_log == [] do %>
-                <span class="font-bold text-success"> no alerts</span>
-              <% end %>
-            </p>
-          </div>
-
-          <%= if @view_model.errors_log != [] do %>
-            <div class="flex w-full max-h-44 overflow-auto">
-              <table class="m-0 table-auto w-full font-mono bg-primary rounded border-primary border">
-                <tbody class="first-row-divider-subtle text-low-visibility text-left font-mono divide-y divide-primary whitespace-nowrap">
-                  <%= for {time_string, error_message} <- @view_model.errors_log do %>
-                    <tr class="first-divider-subtle-x text-error">
-                      <td class="ps-1 pe-1 text-start text-xs tracking-tighter">
-                        {time_string}
-                      </td>
-                      <td class="ps-1 pe-1 text-start text-xs tracking-tighter">
-                        {error_message}
-                      </td>
-                    </tr>
-                  <% end %>
-                </tbody>
-              </table>
-            </div>
-          <% end %>
-        </div>
-      </div>
+        <p :if={@view_model.errors_log == []} class="mt-1 text-xs text-low-visibility">
+          No errors or warnings have been recorded.
+        </p>
+        <ul
+          :if={@view_model.errors_log != []}
+          id={@id <> "-problems"}
+          class="modal-card mt-2 max-h-72 divide-y divide-primary overflow-y-auto"
+        >
+          <li :for={{time, message} <- @view_model.errors_log} class="px-3 py-2 text-xs">
+            <time class="tabular-nums text-low-visibility">{time}</time>
+            <p class="mt-0.5 break-words font-mono leading-5 text-error">{message}</p>
+          </li>
+        </ul>
+      </section>
     </div>
     """
   end
 
-  attr :progress, :map, required: true
+  attr :title, :string, required: true
+  attr :icon, :string, required: true
+  attr :state, :atom, required: true
+  attr :summary, :string, required: true
+  slot :inner_block
 
-  defp progress_status(assigns) do
+  defp check(assigns) do
     ~H"""
-    <div class="flex">
-      <p class="font-mono font-semibold text-sm">
-        {@progress.title}
-        <%= if @progress.active? do %>
-          <span class="text-xs font-normal">
-            {@progress.fetched} of {@progress.total} {@progress.unit} processed
-          </span>
-        <% else %>
-          <span class="font-bold text-success">OK</span>
-        <% end %>
-      </p>
-    </div>
-    """
-  end
-
-  attr :group, :map, required: true
-
-  defp action_group(assigns) do
-    ~H"""
-    <div class="flex flex-col">
-      <div class="flex">
-        <p class="inline font-mono font-semibold text-sm">
-          {@group.title}
-          <%= if @group.empty? do %>
-            <span class="font-bold text-success"> OK </span>
-          <% end %>
+    <li class="px-4 py-3">
+      <div class="flex items-center gap-3">
+        <.icon name={@icon} class="size-5 shrink-0 text-low-visibility" />
+        <p class="min-w-0 flex-1 text-sm font-semibold text-high-visibility">{@title}</p>
+        <p class={["flex items-center gap-1.5 text-xs font-semibold tabular-nums", state_color(@state)]}>
+          <.icon name={state_icon(@state)} class={["size-4", @state == :working && "motion-safe:animate-spin"]} />
+          {@summary}
         </p>
       </div>
-
-      <div class="flex flex-col">
-        <%= for action <- @group.actions do %>
-          <%= if action.entries != [] do %>
-            <div class="flex flex-col">
-              <div class="flex justify-center bg-primary border-primary border">
-                <p class="inline font-mono font-semibold text-xs text-mid-visibility text-center">
-                  {action.label}
-                </p>
-              </div>
-
-              <div class="flex w-full max-h-44 overflow-auto">
-                <table class="m-0 table-auto w-full font-mono bg-primary rounded border-primary border">
-                  <tbody class="first-row-divider-subtle text-low-visibility text-left font-mono divide-y divide-primary whitespace-nowrap">
-                    <%= for entry <- action.entries do %>
-                      <tr class={status_row_class(entry.row)}>
-                        <td class={["ps-2 pe-2 text-start", action.item_class]}>{entry.item}</td>
-                        <td class="ps-2 pe-2 text-start text-xs">{"[#{entry.node}]"}</td>
-                        <%= if action.show_message? and status_message(entry.row) do %>
-                          <td class="ps-2 pe-2 text-start text-xs w-full">
-                            {status_message(entry.row)}
-                          </td>
-                        <% end %>
-                      </tr>
-                    <% end %>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          <% end %>
-        <% end %>
-      </div>
-    </div>
+      <div class="ps-8">{render_slot(@inner_block)}</div>
+    </li>
     """
   end
+
+  defp nodes_state(%{awaiting?: false}), do: :ok
+  defp nodes_state(%{entries: entries}), do: if(Enum.any?(entries, &(&1.state == :error)), do: :error, else: :working)
+
+  defp group_state(%{empty?: true}), do: :ok
+
+  defp group_state(group) do
+    states = for action <- group.actions, entry <- action.entries, do: row_state(entry.row)
+
+    cond do
+      :error in states -> :error
+      :warning in states -> :warning
+      true -> :working
+    end
+  end
+
+  defp group_summary(%{empty?: true}), do: "Idle"
+
+  defp group_summary(group) do
+    count = group.actions |> Enum.map(&length(&1.entries)) |> Enum.sum()
+
+    case group_state(group) do
+      :working -> "#{count} in progress"
+      _attention -> "Needs attention"
+    end
+  end
+
+  defp row_state(%Row{state: {:error, _error}}), do: :error
+  defp row_state(%Row{state: {:warning, _warning}}), do: :warning
+  defp row_state(%Row{}), do: :working
+
+  defp state_icon(:ok), do: "hero-check-circle"
+  defp state_icon(:working), do: "hero-arrow-path"
+  defp state_icon(_attention), do: "hero-exclamation-triangle"
+
+  defp state_color(:ok), do: "text-success-icon"
+  defp state_color(:working), do: "text-eye"
+  defp state_color(:warning), do: "text-warning"
+  defp state_color(:error), do: "text-error"
 
   defp status_message(%Row{message: {:string, message}}), do: message
   defp status_message(%Row{message: nil}), do: nil
   defp status_message(%Row{message: message}), do: inspect(message)
-
-  defp status_row_class(%Row{state: {:error, _error}}),
-    do: "first-divider-subtle-x text-error"
-
-  defp status_row_class(%Row{state: {:warning, _warning}}),
-    do: "first-divider-subtle-x text-amber-600 dark:text-amber-400"
-
-  defp status_row_class(%Row{}), do: "first-divider-subtle-x"
 end

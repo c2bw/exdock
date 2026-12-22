@@ -64,14 +64,13 @@ defmodule ExdockWeb.Commons.NodeSummary do
         </div>
       </div>
 
-      <.modal id={@modal_id}>
-        <ExdockWeb.PageLive.NodeSettingsModal.render
-          id={IdUtils.create_id("node-settings-component" <> @id)}
-          form={@node_settings_form}
-          settings={@node_settings}
-          node={@nodename}
-        />
-      </.modal>
+      <ExdockWeb.PageLive.NodeSettingsModal.render
+        id={IdUtils.create_id("node-settings-component" <> @id)}
+        modal_id={@modal_id}
+        form={@node_settings_form}
+        settings={@node_settings}
+        node={@nodename}
+      />
     </div>
     """
   end

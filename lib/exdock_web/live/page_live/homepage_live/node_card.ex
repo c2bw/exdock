@@ -76,14 +76,13 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
         </p>
       </article>
 
-      <.modal id={@modal_id}>
-        <ExdockWeb.PageLive.NodeSettingsModal.render
-          id={IdUtils.create_id("node-settings-component" <> @id)}
-          form={@settings_form}
-          settings={@node_settings}
-          node={@nodename}
-        />
-      </.modal>
+      <ExdockWeb.PageLive.NodeSettingsModal.render
+        id={IdUtils.create_id("node-settings-component" <> @id)}
+        modal_id={@modal_id}
+        form={@settings_form}
+        settings={@node_settings}
+        node={@nodename}
+      />
     </li>
     """
   end

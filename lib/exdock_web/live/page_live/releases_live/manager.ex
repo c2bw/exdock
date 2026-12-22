@@ -6,7 +6,6 @@ defmodule ExdockWeb.ReleasesLive.Manager do
   alias ExdockWeb.ReleasesLive.Manager.RepositorySourceRow
 
   attr :id, :string, required: true
-  attr :modal_id, :string, required: true
   attr :repositories, :list, required: true
   attr :clock_now, :any, required: true
 
@@ -20,37 +19,15 @@ defmodule ExdockWeb.ReleasesLive.Manager do
 
     ~H"""
     <div id={@id} class="min-w-0">
-      <header class="flex items-start gap-3 pr-10">
-        <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-eye">
-          <.icon name="hero-code-bracket-square" class="size-5" />
-        </span>
-
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id={@modal_id <> "-title"} class="text-lg font-semibold tracking-tight text-high-visibility">
-              Sources & releases
-            </h2>
-
-            <span class="rounded-full border border-secondary bg-primary px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-mid-visibility">
-              {@repository_count}
-            </span>
-          </div>
-
-          <p id={@modal_id <> "-description"} class="mt-1 max-w-2xl text-xs leading-5 text-low-visibility">
-            Review tracked repositories, open their source pages, and refresh release information individually.
-          </p>
-        </div>
-      </header>
-
-      <section class="mt-5" aria-label="Repository sources">
+      <section aria-label="Repository sources">
         <div
           id="repositories-manager-list"
-          class="h-[34rem] max-h-[70vh] space-y-0.5 overflow-y-auto rounded-xl border border-secondary bg-primary p-1"
+          class="space-y-0.5 rounded-xl border border-secondary bg-primary p-1"
         >
           <div
             :if={@repository_count == 0}
             id="repositories-manager-empty"
-            class="flex h-full flex-col items-center justify-center px-5 text-center"
+            class="flex flex-col items-center justify-center px-5 py-12 text-center"
           >
             <span class="mx-auto grid size-10 place-items-center rounded-xl border border-secondary bg-secondary text-low-visibility">
               <.icon name="hero-link-slash" class="size-5" />

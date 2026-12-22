@@ -233,11 +233,23 @@ defmodule ExdockWeb.Layouts do
 
   defp shared_page_modals(assigns) do
     ~H"""
-    <.modal id="about-page">
+    <.modal
+      id="about-page"
+      title="About Exdock"
+      subtitle="Monitor and update your Docker containers across several nodes."
+      icon="hero-information-circle"
+      max_width="max-w-3xl"
+    >
       <ExdockWeb.PageLive.AboutPage.render id="about-page-component" />
     </.modal>
 
-    <.modal id="settings-page">
+    <.modal
+      id="settings-page"
+      title="Settings"
+      subtitle="Configure how Exdock monitors and manages your environment."
+      icon="hero-adjustments-horizontal"
+      max_width="max-w-3xl"
+    >
       <ExdockWeb.PageLive.SettingsPage.render
         id="settings-page-component"
         configuration_form={@configuration_form}

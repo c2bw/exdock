@@ -47,7 +47,13 @@ defmodule ExdockWeb.PageLive.Log do
         </button>
       </div>
 
-      <.modal id="log-component-modal">
+      <.modal
+        id="log-component-modal"
+        title="Activity log"
+        subtitle="The latest jobs and changes across your nodes, newest first."
+        icon="hero-queue-list"
+        max_width="max-w-3xl"
+      >
         <.live_component
           module={ExdockWeb.PageLive.LogModal}
           id="log-component-modal-lc"

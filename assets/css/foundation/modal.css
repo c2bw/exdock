@@ -1,0 +1,241 @@
+/* Shared modal frame: fixed header, scrolling body, full screen on phones.
+   `plain` modals keep their own header and are not affected. */
+.modal-panel {
+  --modal-max-height: calc(100dvh - 3rem);
+  max-height: var(--modal-max-height);
+  overflow: hidden;
+  border: 1px solid var(--line-default);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: var(--text-high);
+  box-shadow: 0 24px 60px rgb(var(--shadow-color) / 0.45);
+}
+
+.modal-frame {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--modal-max-height) - 2px);
+}
+
+/* Receives focus on open so that no action is one key press away. */
+.modal-content-focus:focus { outline: none; }
+
+.modal-frame-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.875rem;
+  border-bottom: 1px solid var(--line-subtle);
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--accent-soft) 45%, transparent), transparent 55%),
+    var(--surface-base);
+  padding: 0.875rem 1rem 0.875rem 1.25rem;
+}
+
+.modal-frame-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line-default));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent-soft) 66%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.modal-count {
+  border: 1px solid var(--line-default);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  padding: 0.0625rem 0.5rem;
+  color: var(--text-mid);
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-frame-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.25rem;
+}
+
+.modal-card {
+  border: 1px solid var(--line-subtle);
+  border-radius: 0.75rem;
+  background: var(--surface-base);
+}
+
+.modal-section-title {
+  color: var(--text-high);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25rem;
+}
+
+/* Two-step destructive actions ------------------------------------------- */
+.danger-button,
+.quiet-button {
+  display: inline-flex;
+  height: 1.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.danger-button { color: var(--status-danger); }
+.danger-button:not(:disabled):hover { background: color-mix(in srgb, var(--status-danger) 14%, transparent); }
+.danger-button[data-solid] {
+  border-color: color-mix(in srgb, var(--status-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--status-danger) 20%, transparent);
+  color: var(--text-high);
+}
+.danger-button[data-solid]:not(:disabled):hover { background: color-mix(in srgb, var(--status-danger) 34%, transparent); }
+.danger-button:disabled { color: var(--text-low); opacity: 0.55; }
+.quiet-button { border-color: var(--line-default); background: var(--surface-raised); color: var(--text-mid); }
+.quiet-button:hover { border-color: var(--accent); color: var(--text-high); }
+
+/* Activity log ------------------------------------------------------------ */
+.log-timeline-item { position: relative; display: flex; gap: 0.75rem; padding-bottom: 0.875rem; }
+.log-timeline-item::before {
+  position: absolute;
+  top: 1.75rem;
+  bottom: 0;
+  left: 0.875rem;
+  width: 1px;
+  background: var(--line-subtle);
+  content: "";
+}
+.log-timeline-item:last-child::before { display: none; }
+
+.log-timeline-icon {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line-default);
+  border-radius: 999px;
+  background: var(--surface-base);
+}
+
+.log-filter {
+  border: 1px solid var(--line-default);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  color: var(--text-low);
+  font-size: 0.75rem;
+  font-weight: 650;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.log-filter:hover { border-color: var(--accent); color: var(--text-high); }
+.log-filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-bright); }
+
+/* Container manager ------------------------------------------------------- */
+.container-manager-surface { display: flex; flex-direction: column; height: min(56rem, calc(100dvh - 3rem - 2px)); }
+.container-manager-tabs {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line-default);
+  background: var(--surface-base);
+  padding-inline: 1.25rem;
+}
+.container-manager-panels { min-height: 0; flex: 1; }
+.container-manager-panel { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; }
+.container-manager-panel[hidden] { display: none; }
+
+.container-manager-modal .container-manager-tab:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 2px solid transparent;
+  padding: 0.625rem 0.75rem;
+  color: var(--text-low);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.container-manager-modal .container-manager-tab:not(:disabled):hover {
+  border-color: var(--line-strong);
+  box-shadow: none;
+  color: var(--text-high);
+  filter: none;
+  transform: none;
+}
+.container-manager-modal .container-manager-tab[aria-selected="true"]:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.details-grid > div { display: grid; gap: 0.125rem 1rem; padding: 0.625rem 1rem; }
+.details-grid > div + div { border-top: 1px solid var(--line-subtle); }
+.details-grid dt { color: var(--text-low); font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; }
+.details-grid dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-high);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .details-grid > div { grid-template-columns: 8rem minmax(0, 1fr); }
+}
+
+/* Phones: modals fill the screen and wide tables become cards. ------------- */
+@media (max-width: 39.99rem) {
+  .modal-viewport-framed { padding: 0; }
+  .modal-panel { --modal-max-height: 100dvh; min-height: 100dvh; border: 0; border-radius: 0; }
+  .modal-frame { max-height: 100dvh; }
+  .modal-frame-header,   /* The manager header is tall here, so everything scrolls below sticky tabs. */
+  .container-manager-surface { display: block; height: 100dvh; overflow-y: auto; }
+  .container-manager-tabs { position: sticky; top: 0; z-index: 10; padding-inline: 0.5rem; }
+  .container-manager-tab > [class*="hero-"] { display: none; }
+  .container-manager-panel { height: auto; min-height: 60dvh; overflow: visible; padding: 1rem; }
+}
+
+@media (max-width: 63.99rem) {
+  .card-table, .card-table > tbody { display: block; min-width: 0; }
+  .card-table > thead { display: none; }
+  .card-table > tbody > tr:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem;
+  }
+  .card-table > tbody > tr.hidden:not(:only-child) { display: none; }
+  .card-table > tbody > tr > td { width: auto; max-width: 100%; border: 0; padding: 0; text-align: start; }
+  .card-table td[data-label]::before { margin-right: 0.375rem; color: var(--text-low); content: attr(data-label); font-weight: 500; }
+  .card-table td[data-wide] { flex: 1 1 100%; min-width: 0; }
+  .card-table td[data-end] { margin-left: auto; }
+}
+
+/* Status progress --------------------------------------------------------- */
+.status-progress {
+  display: block;
+  width: 100%;
+  height: 0.375rem;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+.status-progress::-webkit-progress-bar { background: var(--surface-muted); }
+.status-progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); transition: width 200ms ease; }
+.status-progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }

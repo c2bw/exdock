@@ -44,9 +44,15 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#activity-toggle[aria-controls='activity-panel']")
       assert has_element?(view, "#activity-panel #activity-log")
       assert has_element?(view, "#activity-panel[phx-click-away]")
-      refute has_element?(view, "#left-sidebar #activity-log")
+      assert has_element?(view, "#left-sidebar #sidebar-activity")
+      assert has_element?(view, "#sidebar-activity-open-detail")
+      assert has_element?(view, "#activity-log-open-detail")
+      # Outside both lists, so it opens while the panel is hidden.
+      assert has_element?(view, "#log-component-modal")
+      refute has_element?(view, "#activity-panel #log-component-modal")
+      refute has_element?(view, "#left-sidebar #log-component-modal")
 
-      view |> element("#open-detailed-log") |> render_click()
+      view |> element("#sidebar-activity-open-detail") |> render_click()
       assert has_element?(view, "#log-modal-entries")
     end
 

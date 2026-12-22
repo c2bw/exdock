@@ -1,6 +1,11 @@
 /* Shared left sidebar ------------------------------------------------------ */
+/* Sticky creates a stacking context, so it needs to sit above the navbar for the
+   modals rendered inside the sidebar to cover the whole page. */
 .sidebar-shell {
-  position: relative;
+  position: sticky;
+  z-index: 45;
+  top: 3rem;
+  height: calc(100dvh - 3rem);
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 24%, transparent), transparent 12rem),
     var(--surface-base);
@@ -27,9 +32,8 @@
 @media (max-width: 1023px) {
   .sidebar-shell {
     position: fixed;
-    z-index: 45;
-    top: 3rem;
     bottom: 0;
+    height: auto;
     left: -18rem;
     width: min(18rem, 85vw);
     visibility: hidden;

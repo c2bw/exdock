@@ -1,19 +1,14 @@
 defmodule ExdockWeb.HomepageLive.Overview do
-  @moduledoc "Cluster totals and the list of containers that need a decision."
+  @moduledoc "Cluster totals and the prompt to check containers for updates."
 
   use ExdockWeb, :html
 
-  alias ExdockWeb.PageLive.Utils.{IdUtils, URLParam}
-
-  @visible_attention_items 6
-
   attr :info, :map, required: true
   attr :nodes_count, :integer, required: true
-  attr :attention, :list, required: true
+  attr :problems, :integer, required: true
 
   def render(assigns) do
     running = assigns.info.containers.running
-    problems = Enum.count(assigns.attention, &(&1.kind != :outdated))
 
     assigns =
       assign(assigns,
@@ -21,10 +16,7 @@ defmodule ExdockWeb.HomepageLive.Overview do
         total: assigns.info.containers.combined,
         images: assigns.info.images,
         updates: running.counters.status.outdated.count,
-        unchecked: running.counters.status.unknown.count,
-        problems: problems,
-        visible: Enum.take(assigns.attention, @visible_attention_items),
-        hidden_count: max(length(assigns.attention) - @visible_attention_items, 0)
+        unchecked: running.counters.status.unknown.count
       )
 
     ~H"""
@@ -68,26 +60,6 @@ defmodule ExdockWeb.HomepageLive.Overview do
         <.tile id="overview-nodes" label="Nodes connected" value={@nodes_count} icon="hero-server-stack" />
       </dl>
 
-      <div :if={@attention != []} id="attention-list" class="overflow-hidden rounded-xl border border-secondary bg-primary-lighter">
-        <h2 class="border-b border-secondary px-4 py-3 text-sm font-semibold text-high-visibility">Needs a decision</h2>
-        <ul class="divide-y divide-primary">
-          <li :for={item <- @visible} id={IdUtils.create_id("attention-#{item.node}-#{item.name}")}>
-            <.link
-              navigate={~p"/containers/#{URLParam.encode(item.node)}"}
-              class="flex items-center gap-3 px-4 py-2.5 transition-colors bg-hover"
-            >
-              <.icon name={kind_icon(item.kind)} class={["size-4 shrink-0", kind_tone(item.kind)]} />
-              <span class="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-high-visibility">{item.name}</span>
-              <span class="hidden font-mono text-xs text-low-visibility sm:inline">{item.node}</span>
-              <span class={["shrink-0 text-xs font-semibold", kind_tone(item.kind)]}>{kind_label(item.kind)}</span>
-            </.link>
-          </li>
-        </ul>
-        <p :if={@hidden_count > 0} class="border-t border-secondary px-4 py-2.5 text-xs text-low-visibility">
-          {@hidden_count} more, listed on their node pages
-        </p>
-      </div>
-
       <div
         :if={@unchecked > 0}
         id="unchecked-notice"
@@ -129,15 +101,4 @@ defmodule ExdockWeb.HomepageLive.Overview do
     </div>
     """
   end
-
-  defp kind_label(:errored), do: "Image check failed"
-  defp kind_label(:restarting), do: "Restarting"
-  defp kind_label(:outdated), do: "Update available"
-
-  defp kind_icon(:errored), do: "hero-exclamation-triangle"
-  defp kind_icon(:restarting), do: "hero-arrow-path"
-  defp kind_icon(:outdated), do: "hero-arrow-down-on-square"
-
-  defp kind_tone(:outdated), do: "text-warning"
-  defp kind_tone(_kind), do: "text-error"
 end

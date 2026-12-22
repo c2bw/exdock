@@ -52,7 +52,7 @@ defmodule ExdockWeb.HomepageLive.Index do
       <Overview.render
         info={@cluster_info.info}
         nodes_count={length(@nodes_list)}
-        attention={@homepage_presentation.attention}
+        problems={@homepage_presentation.problems}
       />
 
       <ul id="node-cards" class="grid grid-cols-1 gap-4 xl:grid-cols-2">

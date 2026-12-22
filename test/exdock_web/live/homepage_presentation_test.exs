@@ -17,23 +17,15 @@ defmodule ExdockWeb.HomepagePresentationTest do
     assert updated.resource_rows == presentation.resource_rows
   end
 
-  test "lists containers needing a decision by urgency, then priority" do
+  test "counts containers whose running state or image check has failed" do
     containers = [
       ContainerFixture.read_model(name: "current", image_status: :updated),
-      ContainerFixture.read_model(name: "unchecked", image_status: :unknown),
-      ContainerFixture.read_model(name: "low", image_status: :outdated, priority: 1),
-      ContainerFixture.read_model(name: "high", image_status: :outdated, priority: 5),
-      ContainerFixture.read_model(name: "stopped", image_status: :outdated, is_running: false),
+      ContainerFixture.read_model(name: "outdated", image_status: :outdated),
+      ContainerFixture.read_model(name: "stopped", image_status: :empty_remote_digest, is_running: false),
       ContainerFixture.read_model(name: "broken", image_status: :empty_remote_digest)
     ]
 
-    presentation = Presentation.build(%{by_node_string: %{}}, %{}, %{"node-a" => containers})
-
-    assert Enum.map(presentation.attention, &{&1.name, &1.kind}) == [
-             {"broken", :errored},
-             {"high", :outdated},
-             {"low", :outdated}
-           ]
+    assert Presentation.build(%{by_node_string: %{}}, %{}, %{"node-a" => containers}).problems == 1
   end
 
   test "container projection changes preserve cached node rows" do

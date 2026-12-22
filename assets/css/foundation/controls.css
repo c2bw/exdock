@@ -20,6 +20,21 @@
 .control-lift-action:hover { transform: translateY(-1px); }
 .control-lift-action:active { transform: translateY(0); }
 
+/* Clickable node cards: the dashboard cards and the node page header. The border
+   lives here because the unlayered border utilities override hover variants. */
+.node-card {
+  border: 1px solid var(--line-subtle);
+  border-radius: 0.75rem;
+  background: var(--surface-raised);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.node-card:hover,
+.node-card:has(:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
 /* Container manager interactions ----------------------------------------- */
 .container-manager-modal button:not(:disabled) {
   transition-property: color, background-color, border-color, box-shadow, filter, transform;

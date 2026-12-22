@@ -40,10 +40,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
     <div class="space-y-3">
       <header
         id={"#{@id}-header"}
-        class={[
-          "group relative space-y-4 rounded-xl border border-secondary bg-primary-lighter p-4 transition-colors duration-200",
-          "hover:border-[var(--accent)] hover:bg-secondary focus-within:border-[var(--accent)]"
-        ]}
+        class="node-card group relative space-y-4 p-4"
       >
         <%!-- Covers the card, so clicking anywhere but the actions returns to the node list. --%>
         <.link

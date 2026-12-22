@@ -42,7 +42,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
     <li>
       <article
         id={"#{@id}-header"}
-        class="flex h-full cursor-pointer flex-col gap-4 rounded-xl border border-secondary bg-primary-lighter p-4 transition-colors duration-150 hover:border-[var(--accent)]"
+        class="node-card flex h-full cursor-pointer flex-col gap-4 p-4"
         phx-click={Phoenix.LiveView.JS.navigate(@path)}
       >
         <header class="flex items-center gap-3">

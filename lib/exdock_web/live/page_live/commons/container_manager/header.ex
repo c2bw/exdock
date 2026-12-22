@@ -37,7 +37,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Header do
             </span>
 
             <div class="min-w-0">
-              <p class="mb-0.5 text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-low-visibility">
+              <p class="mb-0.5 text-xs font-semibold uppercase tracking-[0.16em] text-low-visibility">
                 Container Manager
               </p>
 
@@ -47,7 +47,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Header do
                 </h1>
 
                 <span class={[
-                  "rounded-full border px-2 py-0.5 text-[0.675rem] font-semibold uppercase tracking-wider",
+                  "rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-wider",
                   @core.is_running && "border-emerald-500/30 bg-emerald-500/10 text-success",
                   !@core.is_running && "border-primary bg-secondary text-low-visibility"
                 ]}>
@@ -99,7 +99,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Header do
 
         <div class="grid grid-cols-2 gap-2 sm:flex sm:items-stretch">
           <div class="group w-full rounded-xl border border-primary bg-primary-lighter p-2.5 shadow-sm transition-colors hover:border-[var(--accent)] sm:w-44 sm:flex-none">
-            <p class="mb-1.5 text-center text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">Auto update</p>
+            <p class="mb-1.5 text-center text-xs font-semibold uppercase tracking-wider text-low-visibility">Auto update</p>
 
             <ContainerPolicyControls.auto_update_stepper
               id={@id <> "-auto-update"}
@@ -112,7 +112,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Header do
           </div>
 
           <div class="group w-full rounded-xl border border-primary bg-primary-lighter p-2.5 shadow-sm transition-colors hover:border-[var(--accent)] sm:w-32 sm:flex-none">
-            <p class="mb-1.5 text-center text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">Priority</p>
+            <p class="mb-1.5 text-center text-xs font-semibold uppercase tracking-wider text-low-visibility">Priority</p>
 
             <ContainerPolicyControls.priority_stepper
               id={@id <> "-priority"}

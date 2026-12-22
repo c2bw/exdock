@@ -42,7 +42,7 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
               Repository overrides
             </h2>
 
-            <span class="rounded-full border border-primary bg-primary px-2 py-0.5 text-[0.675rem] font-semibold text-mid-visibility">
+            <span class="rounded-full border border-primary bg-primary px-2 py-0.5 text-xs font-semibold text-mid-visibility">
               {@override_count}
             </span>
           </div>
@@ -58,13 +58,13 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
           <div>
             <h3 id="current-overrides-heading" class="text-sm font-semibold text-high-visibility">Current rules</h3>
 
-            <p class="mt-0.5 text-[0.675rem] text-low-visibility">Image names are matched independently of their tag.</p>
+            <p class="mt-0.5 text-xs text-low-visibility">Image names are matched independently of their tag.</p>
           </div>
         </div>
 
         <div class="max-h-64 overflow-auto rounded-xl border border-primary bg-primary">
           <table class="w-full min-w-[34rem] border-collapse text-left">
-            <thead class="sticky top-0 z-10 bg-secondary text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">
+            <thead class="sticky top-0 z-10 bg-secondary text-xs font-semibold uppercase tracking-wider text-low-visibility">
               <tr>
                 <th class="px-4 py-2.5">Image</th>
 
@@ -80,7 +80,7 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
                   <.icon name="hero-link-slash" class="h-5 w-5 text-low-visibility" />
                   <p class="mt-2 text-xs font-medium text-mid-visibility">No custom rules yet</p>
 
-                  <p class="mt-0.5 text-[0.675rem] text-low-visibility">Import a rule below to add the first override.</p>
+                  <p class="mt-0.5 text-xs text-low-visibility">Import a rule below to add the first override.</p>
                 </td>
               </tr>
 
@@ -121,7 +121,7 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
           <div>
             <h3 id="import-overrides-heading" class="text-sm font-semibold text-high-visibility">Bulk import</h3>
 
-            <p class="mt-0.5 text-[0.675rem] leading-5 text-low-visibility">
+            <p class="mt-0.5 text-xs leading-5 text-low-visibility">
               Enter one rule per line using <code class="rounded bg-secondary px-1 py-0.5 font-mono text-mid-visibility">image -&gt; URL</code>.
             </p>
           </div>
@@ -140,7 +140,7 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
             custom_classes="font-mono text-xs leading-5"
           />
           <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-[0.675rem] text-low-visibility">Existing image rules with the same name will be updated.</p>
+            <p class="text-xs text-low-visibility">Existing image rules with the same name will be updated.</p>
 
             <button
               id="repository-overrides-import-button"

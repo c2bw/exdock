@@ -17,7 +17,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Status do
 
   defp status_summary(assigns) do
     ~H"""
-    <div class="ms-1 flex w-48 shrink-0 max-2xl:w-48 max-xl:w-44 max-lg:w-32 max-[864px]:hidden">
+    <div class="ms-1 flex w-48 min-w-0 shrink overflow-hidden max-xl:w-44 max-lg:w-32 max-[864px]:hidden">
       <div class="flex gap-x-1">
         <%= if @status.visible? do %>
           <.status_bars items={@status.items} />
@@ -57,7 +57,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Status do
 
   defp state_icons(assigns) do
     ~H"""
-    <div class="flex w-16 shrink-0 justify-end">
+    <div class="flex w-16 shrink-0 justify-end max-sm:hidden">
       <div class="flex flex-row flex-nowrap items-end justify-end gap-x-0.5 truncate font-mono">
         <.state_icon icon={@icons.restarting} />
         <.state_icon icon={@icons.recently_started} />

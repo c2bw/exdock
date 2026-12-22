@@ -125,7 +125,7 @@ defmodule ExdockWeb.Automation.Settings do
     <div class="automation-control-row">
       <div>
         <p class="automation-control-label">Automation cron string</p>
-        <p class="mt-0.5 font-mono text-xxs text-low-visibility">
+        <p class="mt-0.5 font-mono text-xs text-low-visibility">
           Current schedule: <span class="text-mid-visibility">{@current_cron}</span>
         </p>
       </div>
@@ -176,11 +176,11 @@ defmodule ExdockWeb.Automation.Settings do
           <.icon name="hero-clock" class="h-4 w-4" />
         </span>
         <div>
-          <p class="font-mono text-xxs font-bold uppercase tracking-wider text-low-visibility">Next run</p>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-low-visibility">Next run</p>
           <p id="automation-next-run" class="mt-1 font-mono text-xs text-mid-visibility">
             {if @next_run, do: Datetime.prettify(@next_run), else: "No future runs"}
           </p>
-          <p :if={@next_run} class="mt-0.5 font-mono text-xxs text-low-visibility">
+          <p :if={@next_run} class="mt-0.5 font-mono text-xs text-low-visibility">
             {@until_next_run} from now
           </p>
         </div>
@@ -191,7 +191,7 @@ defmodule ExdockWeb.Automation.Settings do
           <.icon name="hero-arrow-path-rounded-square" class="h-4 w-4" />
         </span>
         <div>
-          <p class="font-mono text-xxs font-bold uppercase tracking-wider text-low-visibility">Run scope</p>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-low-visibility">Run scope</p>
           <p class="mt-1 font-mono text-xs leading-5 text-mid-visibility">
             <%= case @enabled do %>
               <% true -> %>

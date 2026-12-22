@@ -13,7 +13,7 @@ defmodule ExdockWeb.ImagesLive.ImagesList do
       class="grow max-h-[48rem] overflow-auto rounded-lg border border-tertiary bg-see-through shadow-inner"
     >
       <table class="m-0 w-full min-w-[60rem] table-auto text-left font-mono">
-        <thead class="sticky top-0 z-10 border-b border-secondary bg-primary-lighter text-xxs font-bold uppercase leading-6 tracking-wider text-low-visibility shadow-sm">
+        <thead class="sticky top-0 z-10 border-b border-secondary bg-primary-lighter text-xs font-bold uppercase leading-6 tracking-wider text-low-visibility shadow-sm">
           <tr>
             <th class="w-[5.25rem] border-r border-secondary px-2 py-0.5">
               <span class="sr-only">Delete image</span>
@@ -60,7 +60,7 @@ defmodule ExdockWeb.ImagesLive.ImagesList do
               phx-value-nodename={@nodename}
               phx-value-imageid={@image.id}
               phx-value-imagetags={@image.tags}
-              class="inline-flex h-6 w-full items-center justify-center gap-0.5 rounded-md border border-transparent px-1 font-mono text-xxs font-bold text-error-two transition-colors hover:border-red-500/30 hover:bg-red-500/10"
+              class="inline-flex h-6 w-full items-center justify-center gap-0.5 rounded-md border border-transparent px-1 font-mono text-xs font-bold text-error-two transition-colors hover:border-red-500/30 hover:bg-red-500/10"
               aria-label={"Delete image #{image_tags(@image)}"}
             >
               <.icon name="hero-trash" class="size-3.5" />Delete
@@ -72,7 +72,7 @@ defmodule ExdockWeb.ImagesLive.ImagesList do
               phx-value-nodename={@nodename}
               phx-value-imageid={@image.id}
               phx-value-imagetags={@image.tags}
-              class="inline-flex h-6 w-full cursor-not-allowed items-center justify-center gap-0.5 rounded-md border border-secondary bg-secondary px-1 font-mono text-xxs font-bold text-low-visibility opacity-60"
+              class="inline-flex h-6 w-full cursor-not-allowed items-center justify-center gap-0.5 rounded-md border border-secondary bg-secondary px-1 font-mono text-xs font-bold text-low-visibility opacity-60"
               disabled
               aria-label={"Image #{image_tags(@image)} is locked and cannot be deleted"}
             >
@@ -122,17 +122,17 @@ defmodule ExdockWeb.ImagesLive.ImagesList do
 
       <td class="w-20 px-2 text-center">
         <%= if image_in_use?(@image) do %>
-          <span class="inline-flex rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-xxs font-bold text-container-updated">
+          <span class="inline-flex rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-xs font-bold text-container-updated">
             In use
           </span>
         <% else %>
-          <span class="inline-flex rounded-full bg-amber-500/10 px-1.5 py-0.5 text-xxs font-bold text-warning">
+          <span class="inline-flex rounded-full bg-amber-500/10 px-1.5 py-0.5 text-xs font-bold text-warning">
             Unused
           </span>
         <% end %>
       </td>
 
-      <td class="w-40 px-2 text-xxs tabular-nums text-mid-visibility">
+      <td class="w-40 px-2 text-xs tabular-nums text-mid-visibility">
         <time datetime={DateTime.to_iso8601(@image.build_date)}>{format_build_date(@image.build_date)}</time>
       </td>
       <td class="w-20 px-2 text-right font-bold tabular-nums">{@image.size_human}</td>
@@ -140,7 +140,7 @@ defmodule ExdockWeb.ImagesLive.ImagesList do
         {reclaimable_space(@image.size, @image.shared_size)}
       </td>
       <td class="w-44 px-2">
-        <span class="block max-w-44 truncate text-xxs tracking-tight text-low-visibility" title={@image.id}>
+        <span class="block max-w-44 truncate text-xs tracking-tight text-low-visibility" title={@image.id}>
           {@image.id}
         </span>
       </td>

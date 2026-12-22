@@ -38,7 +38,7 @@ defmodule ExdockWeb.ImagesLive.NodeImages do
             <div class="flex items-center gap-2">
               <h2 class="font-mono text-base font-bold tracking-tight text-high-visibility">Images</h2>
               <span
-                class="rounded-md border border-secondary bg-primary px-1.5 py-0.5 font-mono text-xxs font-bold tabular-nums text-mid-visibility"
+                class="rounded-md border border-secondary bg-primary px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-mid-visibility"
                 aria-label={"#{@image_count} images"}
               >
                 {@image_count}
@@ -74,7 +74,7 @@ defmodule ExdockWeb.ImagesLive.NodeImages do
       </span>
       <div class="min-w-0 flex-1">
         <p class="font-mono text-xs font-semibold text-high-visibility">Unused images</p>
-        <p class="flex items-center gap-2 font-mono text-xxs text-low-visibility">
+        <p class="flex items-center gap-2 font-mono text-xs text-low-visibility">
           <span class="inline-flex items-center gap-1">
             <.icon name="hero-square-2-stack" class="size-3.5" />
             <span class="font-bold tabular-nums text-mid-visibility">{@info.images_count}</span>
@@ -92,7 +92,7 @@ defmodule ExdockWeb.ImagesLive.NodeImages do
       <button
         id={IdUtils.create_id("delete-unused-images-#{@node}")}
         class={[
-          "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 font-mono text-xxs font-bold transition-all",
+          "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 font-mono text-xs font-bold transition-all",
           if(@info.images_count > 0,
             do: "border-red-500/25 bg-red-500/5 text-error-two hover:border-red-500/45 hover:bg-red-500/10",
             else: "cursor-not-allowed border-secondary bg-secondary text-low-visibility opacity-60"

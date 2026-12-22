@@ -60,7 +60,7 @@
 .settings-section-description {
   margin-top: 0.125rem;
   color: var(--text-low);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
 }
 
@@ -93,7 +93,7 @@
   border-radius: 999px;
   padding: 0.25rem 0.65rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.025em;
   line-height: 1;
@@ -179,7 +179,7 @@
   padding-inline: 0.75rem;
   color: var(--text-low);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.025em;
 }

@@ -20,7 +20,7 @@ defmodule ExdockWeb.ImagesLive.AsideImageInfo do
                   Images
                 </p>
 
-                <p class="font-mono text-xxs text-low-visibility">Cluster inventory</p>
+                <p class="font-mono text-xs text-low-visibility">Cluster inventory</p>
               </div>
             </div>
             <span class="sidebar-count" aria-label={"#{@summary.total} images total"}>{@summary.total}</span>
@@ -72,7 +72,7 @@ defmodule ExdockWeb.ImagesLive.AsideImageInfo do
       <div class="min-w-0 flex-1">
         <p class="truncate font-mono text-xs font-semibold text-high-visibility">{@text}</p>
 
-        <p class="truncate font-mono text-[0.625rem] text-low-visibility">{@description}</p>
+        <p class="text-xs text-low-visibility">{@description}</p>
       </div>
 
       <span

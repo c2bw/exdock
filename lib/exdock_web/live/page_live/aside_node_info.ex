@@ -24,7 +24,7 @@ defmodule ExdockWeb.PageLive.AsideNodeInfo do
               Nodes
             </p>
 
-            <p class="font-mono text-xxs uppercase leading-tight tracking-[0.14em] text-low-visibility">
+            <p class="font-mono text-xs uppercase leading-tight tracking-[0.14em] text-low-visibility">
               Cluster
             </p>
           </div>

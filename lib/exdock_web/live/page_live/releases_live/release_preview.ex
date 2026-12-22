@@ -26,7 +26,7 @@ defmodule ExdockWeb.ReleasesLive.ReleasePreview do
       <% end %>
 
       <div class="mt-3 flex items-center justify-between border-t border-secondary pt-3">
-        <span class="font-mono text-[0.625rem] uppercase tracking-wider text-low-visibility">Release history</span>
+        <span class="font-mono text-xs uppercase tracking-wider text-low-visibility">Release history</span>
         <.link
           navigate={"/releases/#{URLParam.encode(@release.repository)}"}
           class="inline-flex items-center gap-1.5 rounded-lg border border-secondary bg-primary px-2.5 py-1.5 font-mono text-xs font-semibold text-mid-visibility transition hover:border-[var(--accent)] hover:text-eye"
@@ -59,7 +59,7 @@ defmodule ExdockWeb.ReleasesLive.ReleasePreview do
             <.icon name="hero-tag" class="size-3" /> {@release.version}
           </span>
 
-          <span class="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-low-visibility">
+          <span class="inline-flex items-center gap-1 text-xs font-semibold text-low-visibility">
             <.icon name="hero-clock" class="size-3.5" /> {@release.time_released
             |> Datetime.utc_to_timezone()
             |> Datetime.simple_diff(@clock_now)} ago
@@ -99,7 +99,7 @@ defmodule ExdockWeb.ReleasesLive.ReleasePreview do
   def page_info(assigns) do
     ~H"""
     <div class="flex items-center gap-2">
-      <span class="inline-flex items-center gap-1.5 rounded-md border border-secondary bg-primary px-2 py-1 font-mono text-[0.625rem] font-semibold text-mid-visibility">
+      <span class="inline-flex items-center gap-1.5 rounded-md border border-secondary bg-primary px-2 py-1 font-mono text-xs font-semibold text-mid-visibility">
         <.icon
           name={ReleasesLive.AsideInfo.page_state_to_icon(@page.state)}
           class={["size-3.5", ReleasesLive.AsideInfo.page_state_to_color(@page.state)]}
@@ -111,7 +111,7 @@ defmodule ExdockWeb.ReleasesLive.ReleasePreview do
           <time
             data-role="repository-last-fetched"
             datetime={DateTime.to_iso8601(@page.last_check)}
-            class="block text-[0.625rem] font-mono font-semibold text-low-visibility group-hover/check:hidden"
+            class="block text-xs font-mono font-semibold text-low-visibility group-hover/check:hidden"
           >
             {@page.last_check |> Datetime.utc_to_timezone() |> Datetime.prettify()}
           </time>
@@ -119,14 +119,14 @@ defmodule ExdockWeb.ReleasesLive.ReleasePreview do
           <time
             data-role="repository-last-fetched-relative"
             datetime={DateTime.to_iso8601(@page.last_check)}
-            class="hidden text-[0.625rem] font-mono font-semibold text-low-visibility group-hover/check:block"
+            class="hidden text-xs font-mono font-semibold text-low-visibility group-hover/check:block"
           >
             fetched {@page.last_check
             |> Datetime.utc_to_timezone()
             |> Datetime.elapsed_since(@clock_now)} ago
           </time>
         <% else %>
-          <p class="text-[0.625rem] font-mono font-semibold text-low-visibility">Not checked</p>
+          <p class="text-xs font-mono font-semibold text-low-visibility">Not checked</p>
         <% end %>
       </div>
 

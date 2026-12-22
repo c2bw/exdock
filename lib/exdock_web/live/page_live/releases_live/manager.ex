@@ -31,7 +31,7 @@ defmodule ExdockWeb.ReleasesLive.Manager do
               Sources & releases
             </h2>
 
-            <span class="rounded-full border border-secondary bg-primary px-2 py-0.5 font-mono text-[0.675rem] font-bold tabular-nums text-mid-visibility">
+            <span class="rounded-full border border-secondary bg-primary px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-mid-visibility">
               {@repository_count}
             </span>
           </div>
@@ -88,7 +88,7 @@ defmodule ExdockWeb.ReleasesLive.Manager do
                   />
                 </a>
 
-                <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[0.625rem] leading-3">
+                <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-xs leading-3">
                   <span class={[
                     "inline-flex items-center gap-1 font-semibold",
                     ReleasesLive.AsideInfo.page_state_to_color(row.state)

@@ -30,7 +30,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Overview do
         </span>
 
         <div class="min-w-0">
-          <span class="block text-[0.6rem] font-semibold uppercase leading-3 tracking-[0.14em] text-low-visibility">
+          <span class="block text-xs font-semibold uppercase leading-3 tracking-[0.14em] text-low-visibility">
             Node
           </span>
           <p class="truncate font-mono text-sm font-bold leading-5 tracking-tight text-high-visibility">
@@ -72,7 +72,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Overview do
         />
         <span class="font-mono font-semibold text-high-visibility">{@metric.value}</span>
       </p>
-      <span class="text-[0.6rem] uppercase leading-none tracking-wide text-low-visibility">
+      <span class="text-xs uppercase leading-none tracking-wide text-low-visibility">
         {@metric.label}
       </span>
     </div>
@@ -98,7 +98,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Overview do
     <div class="flex w-1/2">
       <p class="text-nowrap text-xs font-semibold tracking-tighter text-mid-visibility" title={@resource.label}>
         <.icon name={@resource.icon} class="mb-0.5 h-5 w-5 text-mid-visibility" />
-        <span class="me-1 text-[0.6rem] uppercase tracking-wide text-low-visibility">
+        <span class="me-1 text-xs uppercase tracking-wide text-low-visibility">
           {@resource.label}
         </span>
         <span class="font-mono">{@resource.value}</span>

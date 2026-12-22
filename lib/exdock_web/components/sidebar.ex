@@ -73,7 +73,7 @@ defmodule ExdockWeb.Components.Sidebar do
 
       <span class="min-w-0 flex-1 text-left">
         <span class="block truncate font-mono text-xs font-bold tracking-tight text-high-visibility">{@text}</span>
-        <span class="mt-0.5 block truncate font-mono text-xxs text-low-visibility">{@hint}</span>
+        <span class="mt-0.5 block truncate font-mono text-xs text-low-visibility">{@hint}</span>
       </span>
 
       <span class="sidebar-action-affordance">

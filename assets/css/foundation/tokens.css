@@ -227,10 +227,10 @@ body {
 .border-secondary { border-color: var(--line-subtle); }
 .border-tertiary { border-color: var(--line-strong); }
 .border-primary-hover:hover { border-color: var(--accent); }
-.divide-primary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-subtle); }
-.divide-secondary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-default); }
-.divide-tertiary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-strong); }
-.divide-quaternary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-subtle); }
+.divide-primary > :not([hidden]) { border-color: var(--line-subtle); }
+.divide-secondary > :not([hidden]) { border-color: var(--line-default); }
+.divide-tertiary > :not([hidden]) { border-color: var(--line-strong); }
+.divide-quaternary > :not([hidden]) { border-color: var(--line-subtle); }
 .log-entry-dividers > tr:not(:last-child) { border-bottom: 1px solid var(--line-subtle); }
 .first-row-divider-subtle > tr:first-child { border-bottom: 1px solid var(--line-subtle); }
 .first-divider-subtle > :first-child { border-bottom: 1px solid var(--line-subtle); }

@@ -12,7 +12,7 @@ defmodule ExdockWeb.HomepageLive.MassContainerManager.ContainerRow do
     ~H"""
     <tr
       id={@id}
-      class="bg-hover text-left text-[0.6875rem] text-mid-visibility transition-colors hover:cursor-pointer hover:text-high-visibility"
+      class="bg-hover text-left text-xs text-mid-visibility transition-colors hover:cursor-pointer hover:text-high-visibility"
       phx-click={show_lazy_modal("#{IdUtils.container_manager_id(@node, @key.name)}mass")}
     >
       <td class="px-3 py-1.5 text-center">

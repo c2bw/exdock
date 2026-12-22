@@ -42,7 +42,7 @@ defmodule ExdockWeb.ReleasesLive.List do
               />
             </div>
 
-            <p class="mt-1 font-mono text-[0.6875rem] text-low-visibility">
+            <p class="mt-1 font-mono text-xs text-low-visibility">
               {@release_count} releases <span class="mx-1 text-[var(--line-strong)]">•</span> newest first
             </p>
           </div>
@@ -60,7 +60,7 @@ defmodule ExdockWeb.ReleasesLive.List do
             <.icon name="hero-clock" class="size-4 text-eye" />
             <h2 class="font-mono text-xs font-semibold text-high-visibility">Version timeline</h2>
           </div>
-          <span class="font-mono text-[0.625rem] uppercase tracking-wider text-low-visibility">Published</span>
+          <span class="font-mono text-xs uppercase tracking-wider text-low-visibility">Published</span>
         </div>
 
         <div id="release-history-items" class="first-divider-subtle divide-y divide-primary">
@@ -95,13 +95,13 @@ defmodule ExdockWeb.ReleasesLive.List do
 
                     <span
                       :if={index == 0}
-                      class="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[0.625rem] font-bold uppercase tracking-wide text-eye"
+                      class="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wide text-eye"
                     >
                       Latest
                     </span>
                   </div>
 
-                  <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.625rem] text-low-visibility">
+                  <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-low-visibility">
                     <span class="inline-flex items-center gap-1">
                       <.icon name="hero-clock" class="size-3" /> {release.time_released
                       |> Datetime.utc_to_timezone()

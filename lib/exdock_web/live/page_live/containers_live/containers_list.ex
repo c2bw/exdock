@@ -72,6 +72,7 @@ defmodule ExdockWeb.ContainersLive.ContainersList do
             field={@filter_form[:query]}
             placeholder="Search name, stack, or image"
             aria-label="Search containers"
+            custom_classes="mt-0 h-9 px-3 text-sm text-high-visibility"
             autocomplete="off"
             phx-debounce="150"
           />

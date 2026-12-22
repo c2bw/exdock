@@ -25,14 +25,14 @@ defmodule ExdockWeb.Commons.ContainerManager.Repository do
           </div>
         </div>
 
-        <span class="max-w-full self-start truncate rounded-md border border-secondary bg-primary-lighter px-2 py-1 font-mono text-[0.675rem] text-mid-visibility">
+        <span class="max-w-full self-start truncate rounded-md border border-secondary bg-primary-lighter px-2 py-1 font-mono text-xs text-mid-visibility">
           {@core.image_tag}
         </span>
       </div>
 
       <div class="mt-4 rounded-lg border border-secondary bg-primary-lighter p-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
         <div class="min-w-0">
-          <p class="text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">Current destination</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-low-visibility">Current destination</p>
 
           <a
             id={@id <> "repository-current-url"}
@@ -82,7 +82,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Repository do
         </div>
       </.form>
 
-      <p class="mt-2 flex items-start gap-1.5 text-[0.675rem] leading-5 text-low-visibility">
+      <p class="mt-2 flex items-start gap-1.5 text-xs leading-5 text-low-visibility">
         <.icon name="hero-information-circle" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
         The rule follows the image name across tags and every container using that image.
       </p>

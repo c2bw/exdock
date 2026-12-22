@@ -63,7 +63,7 @@
   padding: 0.35rem 0.65rem;
   color: var(--text-low);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.025em;
   line-height: 1;
@@ -213,7 +213,7 @@
   border-radius: 0.55rem;
   padding-inline: 0.75rem;
   background: var(--surface-base);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: -0.015em;
   box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.08);
 }
@@ -235,7 +235,7 @@
   padding: 0.35rem 0.7rem;
   color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 750;
   box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.08);
 }
@@ -316,7 +316,7 @@
 .automation-table thead {
   background: color-mix(in srgb, var(--surface-muted) 78%, transparent);
   color: var(--text-low);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -339,7 +339,7 @@
   padding-inline: 0.5rem;
   color: var(--text-mid);
   background: var(--automation-row-background, var(--surface-base));
-  font-size: 0.65625rem;
+  font-size: 0.75rem;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -377,7 +377,7 @@
   align-items: center;
   gap: 0.4rem;
   color: var(--status-warning-bright);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
 }
 

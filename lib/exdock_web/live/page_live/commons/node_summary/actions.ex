@@ -26,13 +26,13 @@ defmodule ExdockWeb.Commons.NodeSummary.Actions do
 
         <button
           type="button"
-          class="btn-secondary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 px-2 text-xs"
+          class="btn-secondary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-xs"
           phx-click={show_modal(@modal_id)}
           aria-label="Configure node"
           title="Configure node"
         >
-          <.icon name="hero-adjustments-vertical" class="h-4 w-4" />
-          <span :if={@labels?} class="max-sm:hidden">Configure</span>
+          <.icon name="hero-adjustments-vertical" class="h-4 w-4 shrink-0" />
+          <span :if={@labels?} class="max-md:hidden">Configure</span>
         </button>
 
         <button
@@ -40,24 +40,24 @@ defmodule ExdockWeb.Commons.NodeSummary.Actions do
           type="button"
           phx-click="registry_fetch_node"
           phx-value-nodename={@model.actions.nodename}
-          class="btn-secondary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 px-2 text-xs"
+          class="btn-secondary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-xs"
           aria-label="Check this node for updates"
           title="Check this node for updates"
         >
-          <.icon name="hero-bars-arrow-down" class="h-4 w-4" />
-          <span :if={@labels?} class="max-sm:hidden">Check updates</span>
+          <.icon name="hero-bars-arrow-down" class="h-4 w-4 shrink-0" />
+          <span :if={@labels?} class="max-md:hidden">Check updates</span>
         </button>
 
         <button
           type="button"
           phx-click="node_refresh"
           phx-value-nodename={@model.actions.nodename}
-          class="btn-primary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 px-2 text-xs"
+          class="btn-primary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-xs"
           aria-label="Refresh node"
           title="Refresh node"
         >
-          <.icon name="hero-arrow-path" class="h-4 w-4 transition-transform duration-300 hover:rotate-45" />
-          <span :if={@labels?} class="max-sm:hidden">Refresh</span>
+          <.icon name="hero-arrow-path" class="h-4 w-4 shrink-0 transition-transform duration-300 hover:rotate-45" />
+          <span :if={@labels?} class="max-md:hidden">Refresh</span>
         </button>
       </div>
     </div>

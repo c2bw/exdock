@@ -86,7 +86,7 @@ defmodule ExdockWeb.Layouts do
         <% "error" -> %>
           <.page_state state={:error} />
         <% "loaded" -> %>
-          <div class="h-screen flex flex-1" id={@id} phx-hook="RenderStatistics">
+          <div class="flex min-h-dvh" id={@id} phx-hook="RenderStatistics">
             {render_slot(@inner_block)}
             <.shared_page_modals
               configuration_form={@configuration_form}
@@ -109,6 +109,9 @@ defmodule ExdockWeb.Layouts do
 
   @doc """
   Renders the shared navigation, status, and content frame for operational pages.
+
+  The document is the only page scroller, so the browser's own scrolling keys
+  work without focusing anything first. The sidebar sticks beside the content.
   """
   def operational_page(assigns) do
     assigns =
@@ -148,7 +151,7 @@ defmodule ExdockWeb.Layouts do
           <:inner_content>{render_slot(@aside)}</:inner_content>
         </ExdockWeb.PageLive.AsideComponent.render>
 
-        <main class="min-w-0 flex-1 overflow-y-auto p-4 lg:px-8 lg:pb-8">
+        <main class="relative min-w-0 flex-1 p-4 lg:px-8 lg:pb-8">
           <div class={@resolved_content_class}>
             {render_slot(@inner_block)}
           </div>

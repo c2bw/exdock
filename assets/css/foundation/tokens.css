@@ -76,6 +76,7 @@
 html {
   background: var(--surface-canvas);
   scrollbar-gutter: stable;
+  scroll-padding-top: 3rem; /* Keeps targets clear of the fixed navbar. */
 }
 
 body {

@@ -158,6 +158,7 @@ defmodule ExdockWeb.Layouts do
           id="activity-panel"
           class="activity-panel hidden"
           aria-labelledby="activity-panel-title"
+          phx-click-away={Sidebar.close_activity()}
           phx-window-keydown={Sidebar.close_activity()}
           phx-key="escape"
         >

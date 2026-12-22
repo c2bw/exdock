@@ -43,6 +43,7 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#left-sidebar nav[aria-label='Mobile navigation'] a[aria-current='page']")
       assert has_element?(view, "#activity-toggle[aria-controls='activity-panel']")
       assert has_element?(view, "#activity-panel #activity-log")
+      assert has_element?(view, "#activity-panel[phx-click-away]")
       refute has_element?(view, "#left-sidebar #activity-log")
 
       view |> element("#open-detailed-log") |> render_click()

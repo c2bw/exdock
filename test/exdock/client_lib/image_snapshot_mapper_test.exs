@@ -1,5 +1,6 @@
 defmodule Exdock.ClientLib.Image.SnapshotMapperTest do
-  use ExUnit.Case, async: true
+  # Captured logs include those of concurrently running tests.
+  use ExUnit.Case, async: false
 
   alias DockerEngineAPI.Model
   alias Exdock.ClientLib.Image.SnapshotMapper

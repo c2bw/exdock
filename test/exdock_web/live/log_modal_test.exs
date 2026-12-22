@@ -31,4 +31,16 @@ defmodule ExdockWeb.LogModalTest do
     view |> element("#log-filter-node-form") |> render_change(%{"node" => "node-a"})
     assert has_element?(view, "#log-modal-empty")
   end
+
+  # LiveView blurs a focused select whose options differ from the server's, which
+  # closes the open dropdown. The browser marks the prompt, so the server must too.
+  test "marks the current node choice, including the prompt", %{conn: conn} do
+    {:ok, view, _html} = live_isolated(conn, LogModalHarness)
+
+    assert has_element?(view, "#log-filter-node option[value=''][selected]")
+
+    view |> element("#log-filter-node-form") |> render_change(%{"node" => "node-c"})
+    refute has_element?(view, "#log-filter-node option[value=''][selected]")
+    assert has_element?(view, "#log-filter-node option[value='node-c'][selected]")
+  end
 end

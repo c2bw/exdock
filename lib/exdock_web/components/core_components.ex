@@ -485,7 +485,9 @@ defmodule ExdockWeb.CoreComponents do
         multiple={@multiple}
         {@rest}
       >
-        <option :if={@prompt} value="">{@prompt}</option>
+        <%!-- The browser marks the prompt itself. Without the same mark here, LiveView sees a
+        changed select on every update and blurs it, closing an open dropdown. --%>
+        <option :if={@prompt} value="" selected={@value in [nil, ""]}>{@prompt}</option>
         {Phoenix.HTML.Form.options_for_select(@options, @value)}
       </select>
 

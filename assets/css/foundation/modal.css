@@ -141,6 +141,45 @@
 .log-filter:hover { border-color: var(--accent); color: var(--text-high); }
 .log-filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-bright); }
 
+/* A node filter that looks like the button beside it, with its own chevron. */
+.log-filter-select { position: relative; }
+.log-filter-select label { display: none; }
+.log-filter-select select {
+  display: block;
+  width: auto;
+  max-width: 16rem;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  overflow: hidden;
+  border: 1px solid var(--line-default);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.25rem 2rem 0.25rem 0.75rem;
+  color: var(--text-low);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.log-filter-select select:hover { border-color: var(--accent); color: var(--text-high); }
+.log-filter-select select:has(option:not([value=""]):checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-bright); }
+.log-filter-select option { background: var(--surface-raised); color: var(--text-high); }
+.log-filter-select::after {
+  position: absolute;
+  top: calc(50% - 0.3125rem);
+  right: 0.875rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border: solid var(--text-low);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+
 /* Container manager ------------------------------------------------------- */
 .container-manager-surface { display: flex; flex-direction: column; height: min(56rem, calc(100dvh - 3rem - 2px)); }
 .container-manager-tabs {

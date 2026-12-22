@@ -58,7 +58,14 @@ defmodule ExdockWeb.PageLive.LogModal do
         >
           Problems only
         </button>
-        <.form :if={@nodes != []} for={@node_form} id="log-filter-node-form" phx-change="filter_log_node" phx-target={@myself}>
+        <.form
+          :if={@nodes != []}
+          for={@node_form}
+          id="log-filter-node-form"
+          class="log-filter-select"
+          phx-change="filter_log_node"
+          phx-target={@myself}
+        >
           <.input
             type="select"
             field={@node_form[:node]}

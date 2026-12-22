@@ -12,3 +12,4 @@ services:
       AUTH_KEY: "${AUTH_KEY:?AUTH_KEY is required}" #Must match the AUTH_KEY of the server
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/exdock/stacks:/opt/exdock/stacks # Compose files from Git; keep both sides identical

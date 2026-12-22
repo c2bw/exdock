@@ -32,11 +32,11 @@ defmodule Exdock.Server.Connection.ProtocolCompatibilityTest do
   end
 
   test "server decodes every client-originated frame" do
-    hello = %{"agent_version" => "1.1.0", "auth_token" => "token", "node" => "node"}
+    hello = %{"agent_version" => "1.2.0", "auth_token" => "token", "node" => "node"}
 
     metadata = %{
       "platform" => "linux/amd64",
-      "agent_version" => "1.1.0",
+      "agent_version" => "1.2.0",
       "elixir_version" => "1.18.4",
       "otp_release" => "27"
     }
@@ -46,7 +46,7 @@ defmodule Exdock.Server.Connection.ProtocolCompatibilityTest do
     result = Message.result("job-1", "container_start", "node", "container", nil)
     sample = Message.resource_sample("node", "container", %{read: 1})
 
-    assert {:hello, "1.1.0", "token", "node"} =
+    assert {:hello, "1.2.0", "token", "node"} =
              ServerProtocol.decode_message(ClientProtocol.encode_message({:hello, hello}))
 
     assert {:ready, "1", "digest", ^metadata} =

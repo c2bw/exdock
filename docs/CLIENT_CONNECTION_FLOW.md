@@ -80,7 +80,7 @@ After TLS succeeds, the client sends:
 
 ```elixir
 %{
-  "agent_version" => "1.1.0",
+  "agent_version" => "1.2.0",
   "auth_token" => "<uppercase SHA-256 Base16 token>",
   "node" => "<configured node name>"
 }
@@ -90,7 +90,7 @@ Before authentication, the server accepts only `hello`, `heartbeat`, and
 protocol error messages. It then validates, in order:
 
 1. The frame uses wire protocol version `4`.
-2. The agent release matches `~> 1.1.0`.
+2. The agent release matches `~> 1.2.0`.
 3. The token matches using constant-time comparison.
 4. The node name is valid.
 5. No connected client already owns that node name.
@@ -147,7 +147,7 @@ After the runtime starts, the client echoes:
   "digest" => "<received bundle digest>",
   "metadata" => %{
     "platform" => "linux/amd64",
-    "agent_version" => "1.1.0",
+    "agent_version" => "1.2.0",
     "elixir_version" => "<Elixir version>",
     "otp_release" => "<OTP release>"
   }

@@ -55,11 +55,20 @@ defmodule Exdock.ClientLib.CommandRunner do
     end
   end
 
-  @doc "Container mutations use the stable container name sent by the server."
+  @doc "Container mutations use the stable container name; stack operations use the Compose project."
   @spec mutation_target(map()) :: String.t() | nil
   def mutation_target(%{"kind" => kind, "args" => [target | _]})
       when kind in ["container_start", "container_stop", "container_restart", "container_recreate"] and is_binary(target),
       do: String.trim_leading(target, "/")
+
+  # Compose operations on one project must never overlap, even across a server
+  # restart that forgot about the first one.
+  def mutation_target(%{"kind" => kind, "args" => [%{"project" => project}]})
+      when kind in ["stack_deploy", "stack_preview"] and is_binary(project),
+      do: "stack:" <> project
+
+  def mutation_target(%{"kind" => "stack_remove", "args" => [project]}) when is_binary(project),
+    do: "stack:" <> project
 
   def mutation_target(_command), do: nil
 

@@ -59,7 +59,7 @@ LABEL org.opencontainers.image.title="Exdock agent" \
       org.opencontainers.image.licenses="MIT"
 
 # Install runtime dependencies and create the unprivileged release user.
-RUN apk add --no-cache docker-cli libstdc++ ncurses-libs openssl su-exec && \
+RUN apk add --no-cache docker-cli docker-cli-compose libstdc++ ncurses-libs openssl su-exec && \
   addgroup -S nonroot && \
   adduser -S nonroot -G nonroot
 

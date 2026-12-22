@@ -17,6 +17,7 @@ Runtime configuration is read from environment variables:
 | `SERVER_HOST` | `localhost` | Exdock server host. |
 | `SERVER_PORT` | `5000` | Exdock server TCP port. |
 | `AUTH_KEY` | Required in production | Shared secret used to authenticate the client. |
+| `STACKS_DIR` | `/opt/exdock/stacks` | Folder for the files of stacks deployed from Git. |
 
 Both the server and client hash `AUTH_KEY` with SHA-256 before comparing it.
 Production releases refuse to start when `AUTH_KEY` is missing or empty. Use a
@@ -44,6 +45,28 @@ _node
 node@host
 host:5000
 ```
+
+## Stacks from Git
+
+The agent image contains Docker Compose. To deploy stacks from Git, mount the
+stacks folder at the same path on the host and in the container:
+
+```yaml
+volumes:
+  - /var/run/docker.sock:/var/run/docker.sock
+  - /opt/exdock/stacks:/opt/exdock/stacks
+```
+
+Docker resolves a relative mount such as `./config.yml` on the host, so the two
+paths must be identical. Without the mount, the agent refuses to deploy. It
+closes the folder to other users of the host because it can hold decrypted
+secrets.
+
+Only files that came from Git are changed or deleted. Data that a container
+writes next to its Compose file is kept, and removing a stack keeps its volumes.
+
+To pull from a private registry, mount a Docker `config.json` that contains the
+credentials at `/home/nonroot/.docker/config.json`.
 
 ## TLS And Trust
 

@@ -99,6 +99,7 @@ services:
       AUTH_KEY: "${AUTH_KEY:?Set AUTH_KEY in .env}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/exdock/stacks:/opt/exdock/stacks # Compose files from Git; keep both sides identical
 volumes:
   exdock_data:
 ```
@@ -177,6 +178,7 @@ docker run -d --name exdock-agent --restart unless-stopped \
   --label exdock.protected=true \
   --env-file .env.agent \
   -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /opt/exdock/stacks:/opt/exdock/stacks \
   ghcr.io/c2bw/exdock_client:YOUR_RELEASE_TAG
 ```
 

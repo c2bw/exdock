@@ -8,7 +8,7 @@ defmodule Exdock.Server.Connection.ProtocolTest do
 
   @metadata %{
     "platform" => "linux/amd64",
-    "agent_version" => "1.1.0",
+    "agent_version" => "1.2.0",
     "elixir_version" => "1.18.4",
     "otp_release" => "27"
   }

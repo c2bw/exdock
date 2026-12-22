@@ -19,7 +19,7 @@ defmodule Exdock.TestSupport.NativeAgent do
       "digest" => bundle["digest"],
       "metadata" => %{
         "platform" => "linux/amd64",
-        "agent_version" => "1.1.0",
+        "agent_version" => "1.2.0",
         "elixir_version" => "1.20.2",
         "otp_release" => "29"
       }

@@ -248,8 +248,8 @@
   padding: 0;
 }
 
-:root.dark #sidebar-github-link img,
-:root[data-theme="dark"] #sidebar-github-link img {
+/* Both themes have dark surfaces, so the black logo is always inverted. */
+#sidebar-github-link img {
   filter: grayscale(1) brightness(0) invert(1);
   opacity: 0.88;
 }

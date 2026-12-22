@@ -47,22 +47,27 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
       >
         <header class="flex items-center gap-3">
           <.icon name="hero-server-stack" class="size-5 shrink-0 text-eye" />
-          <.link navigate={@path} class="min-w-0 flex-1">
-            <p class="truncate font-mono text-base font-bold text-high-visibility">{@nodename}</p>
-          </.link>
+          <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+            <.link navigate={@path} class="min-w-0">
+              <p class="truncate font-mono text-base font-bold text-high-visibility">{@nodename}</p>
+            </.link>
+            <span
+              :if={@model.staleness.icon}
+              class={["shrink-0 text-xs", @model.staleness.color]}
+              title="Time since this node was last refreshed"
+            >
+              Updated {@model.staleness.text}
+            </span>
+          </div>
           <span
             :if={@model.state_icons.restarting}
             class="inline-flex items-center gap-1 text-xs font-semibold text-eye-secondary"
           >
             <.icon name="hero-arrow-path" class="size-4" /> Restarting
           </span>
-          <span
-            :if={@model.staleness.icon}
-            class={["shrink-0 text-xs", @model.staleness.color]}
-            title="Time since this node was last refreshed"
-          >
-            {@model.staleness.text}
-          </span>
+          <div class="ms-auto shrink-0">
+            <Actions.render model={@model} modal_id={@modal_id} />
+          </div>
         </header>
 
         <Health.render model={@model} containers={@node_info.containers} />
@@ -81,10 +86,6 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
         <p :if={!@resources_enabled?} class="text-xs text-low-visibility">
           Resource monitoring is off. Turn on container resources in Settings to see load.
         </p>
-
-        <footer class="mt-auto border-t border-secondary pt-3">
-          <Actions.render model={@model} modal_id={@modal_id} labels?={true} />
-        </footer>
       </article>
 
       <.modal id={@modal_id}>

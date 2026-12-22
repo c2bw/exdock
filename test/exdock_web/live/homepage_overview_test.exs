@@ -5,33 +5,41 @@ defmodule ExdockWeb.HomepageOverviewTest do
 
   alias ExdockWeb.HomepageLive.Overview
 
-  test "shows totals and the unchecked prompt" do
-    document = render_overview(1, outdated: 7, unknown: 2)
+  test "leads with problems, then updates, then unchecked containers" do
+    assert tone([:problem, :outdated, :unknown]) == ["problem"]
+    assert tone([:outdated, :unknown, :updated]) == ["outdated"]
+    assert tone([:unknown, :updated, :stopped]) == ["unknown"]
+    assert tone([:updated, :stopped]) == ["updated"]
+    assert tone([]) == ["unknown"]
+  end
 
+  test "shows every container on the map and matching totals" do
+    document = render_overview([:problem, :outdated, :outdated, :updated, :stopped])
+
+    assert document |> LazyHTML.query("#fleet-map .fleet-cell") |> Enum.count() == 5
+    assert document |> LazyHTML.query(".cluster-ring-arc") |> Enum.count() == 4
+    assert text(document, "#overview-containers") =~ "of 5 running"
     assert text(document, "#overview-problems dd") =~ "1"
-    assert text(document, "#overview-updates dd") =~ "7"
-    assert text(document, "#unchecked-notice") =~ "2 running containers have"
+    assert text(document, "#overview-updates dd") =~ "2"
   end
 
-  test "omits the prompt when everything is current" do
-    document = render_overview(0, outdated: 0, unknown: 0)
-
-    assert LazyHTML.query(document, "#unchecked-notice") |> Enum.empty?()
+  test "offers the update check only while containers are unchecked" do
+    refute Enum.empty?(LazyHTML.query(render_overview([:unknown]), "#check-updates-button"))
+    assert Enum.empty?(LazyHTML.query(render_overview([:updated]), "#check-updates-button"))
   end
 
-  defp render_overview(problems, counts) do
-    status = Map.new(counts, fn {key, count} -> {key, %{count: count}} end)
+  defp tone(states), do: states |> render_overview() |> LazyHTML.query("#cluster-overview") |> LazyHTML.attribute("data-tone")
+
+  defp render_overview(states) do
+    cells = states |> Enum.with_index() |> Enum.map(fn {state, index} -> %{name: "app-#{index}", state: state} end)
 
     info = %{
-      containers: %{
-        running: %{containers_count: 9, stacks_count: 2, counters: %{status: status}},
-        combined: %{containers_count: 10, stacks_count: 3}
-      },
+      containers: %{running: %{stacks_count: 2}, combined: %{stacks_count: 3}},
       images: %{in_use: %{images_count: 5}, combined: %{images_count: 8}}
     }
 
     (&Overview.render/1)
-    |> render_component(%{info: info, nodes_count: 1, problems: problems})
+    |> render_component(%{info: info, nodes_count: 1, fleet: [{"node-a", cells}]})
     |> LazyHTML.from_fragment()
   end
 

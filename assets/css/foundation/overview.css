@@ -1,0 +1,113 @@
+.cluster-overview {
+  --tone: var(--status-unknown);
+  overflow: hidden;
+  border: 1px solid var(--line-subtle);
+  border-radius: 1rem;
+  background:
+    radial-gradient(38rem 20rem at 0% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 75%),
+    var(--surface-raised);
+}
+
+.cluster-overview[data-tone="problem"] { --tone: var(--status-danger); }
+.cluster-overview[data-tone="outdated"] { --tone: var(--status-warning-bright); }
+.cluster-overview[data-tone="updated"] { --tone: var(--status-success-bright); }
+
+.cluster-overview-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+@media (min-width: 40rem) {
+  .cluster-overview-body { grid-template-columns: auto minmax(0, 1fr); gap: 2rem; }
+  #fleet-map { grid-column: 1 / -1; }
+}
+
+@media (min-width: 80rem) {
+  .cluster-overview-body { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr); padding: 1.75rem 2rem; }
+  #fleet-map { grid-column: auto; }
+}
+
+/* One color per container state, shared by the ring, map, legend, and stats. */
+.cluster-overview [data-state="problem"] { --state: var(--status-danger); }
+.cluster-overview [data-state="outdated"] { --state: var(--status-warning-bright); }
+.cluster-overview [data-state="updated"] { --state: var(--status-success-bright); }
+.cluster-overview [data-state="unknown"] { --state: var(--status-unknown); }
+.cluster-overview [data-state="stopped"] { --state: var(--line-strong); }
+
+.cluster-ring {
+  position: relative;
+  width: 9rem;
+  height: 9rem;
+  justify-self: center;
+}
+
+.cluster-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.cluster-ring circle { fill: none; stroke-width: 9; }
+.cluster-ring-track { stroke: var(--surface-muted); }
+.cluster-ring-arc {
+  stroke: var(--state);
+  transition: stroke-dasharray 500ms ease-out, stroke-dashoffset 500ms ease-out;
+}
+
+.cluster-ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.fleet-node { display: block; }
+.fleet-cells { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+
+.fleet-cell {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--state);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.fleet-cells[data-dense] { gap: 0.2rem; }
+.fleet-cells[data-dense] .fleet-cell { width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; }
+.fleet-cell:hover { transform: scale(1.15); filter: brightness(1.15); }
+
+/* Stopped containers are outlines, so they differ by shape as well as color. */
+.fleet-cell[data-state="stopped"],
+.fleet-key[data-state="stopped"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--state); }
+
+.fleet-key { width: 0.625rem; height: 0.625rem; border-radius: 0.2rem; background: var(--state); }
+
+.cluster-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-top: 1px solid var(--line-subtle);
+  background: var(--line-subtle);
+}
+
+.cluster-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--surface-raised);
+}
+
+.cluster-stat-icon { color: var(--state, var(--text-low)); }
+.cluster-stat[data-state] dd { color: var(--state); }
+.cluster-stat:last-child { grid-column: 1 / -1; }
+
+@media (min-width: 64rem) {
+  .cluster-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .cluster-stat:last-child { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cluster-ring-arc,
+  .fleet-cell { transition: none; }
+}

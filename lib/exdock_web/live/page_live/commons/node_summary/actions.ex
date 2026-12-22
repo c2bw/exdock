@@ -10,7 +10,7 @@ defmodule ExdockWeb.Commons.NodeSummary.Actions do
   def render(assigns) do
     ~H"""
     <div class="ms-auto flex shrink-0 justify-end">
-      <div class={["flex items-center justify-end gap-1.5", !@labels? && "pe-3"]}>
+      <div class="flex items-center justify-end gap-1.5">
         <div :if={@model.actions.web_ui != ""} class="flex items-center" phx-click="">
           <a
             href={@model.actions.web_ui}

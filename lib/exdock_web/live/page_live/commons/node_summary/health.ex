@@ -35,16 +35,17 @@ defmodule ExdockWeb.Commons.NodeSummary.Health do
     """
   end
 
+  # Colors match the container states on the dashboard map.
   defp segments(status_items, stopped) do
     items =
-      Enum.map(status_items, &%{label: segment_label(&1.label), count: &1.count, color: &1.bar_color}) ++
+      Enum.map(status_items, &Map.put(segment(&1.label), :count, &1.count)) ++
         [%{label: "stopped", count: stopped, color: "bg-[var(--line-strong)]"}]
 
     Enum.filter(items, &(&1.count > 0))
   end
 
-  defp segment_label("Errored"), do: "failed check"
-  defp segment_label("Unknown"), do: "not checked"
-  defp segment_label("Outdated"), do: "to update"
-  defp segment_label("Updated"), do: "up to date"
+  defp segment("Errored"), do: %{label: "failed check", color: "bg-[var(--status-danger)]"}
+  defp segment("Unknown"), do: %{label: "not checked", color: "bg-[var(--status-unknown)]"}
+  defp segment("Outdated"), do: %{label: "to update", color: "bg-[var(--status-warning-bright)]"}
+  defp segment("Updated"), do: %{label: "up to date", color: "bg-[var(--status-success-bright)]"}
 end

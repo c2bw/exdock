@@ -24,6 +24,7 @@
   --focus: #88c0d0;
   --shadow-color: 15 18 24;
   --ambient-glow: rgb(129 161 193 / 0.08);
+  --status-unknown: #88c0d0;
   --status-neutral: #94a3b8;
   --status-warning: #d9b26f;
   --status-warning-bright: #ebcb8b;
@@ -59,6 +60,7 @@
   --focus: #69df91;
   --shadow-color: 0 0 0;
   --ambient-glow: rgb(55 210 108 / 0.045);
+  --status-unknown: #60a5fa;
   --status-neutral: #94a3b8;
   --status-warning: #d19a24;
   --status-warning-bright: #fbbf24;

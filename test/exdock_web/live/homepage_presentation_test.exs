@@ -17,7 +17,7 @@ defmodule ExdockWeb.HomepagePresentationTest do
     assert updated.resource_rows == presentation.resource_rows
   end
 
-  test "counts containers whose running state or image check has failed" do
+  test "maps every container to one state, most urgent first" do
     containers = [
       ContainerFixture.read_model(name: "current", image_status: :updated),
       ContainerFixture.read_model(name: "outdated", image_status: :outdated),
@@ -25,7 +25,15 @@ defmodule ExdockWeb.HomepagePresentationTest do
       ContainerFixture.read_model(name: "broken", image_status: :empty_remote_digest)
     ]
 
-    assert Presentation.build(%{by_node_string: %{}}, %{}, %{"node-a" => containers}).problems == 1
+    assert Presentation.build(%{by_node_string: %{}}, %{}, %{"node-a" => containers}).fleet == [
+             {"node-a",
+              [
+                %{name: "broken", state: :problem},
+                %{name: "outdated", state: :outdated},
+                %{name: "current", state: :updated},
+                %{name: "stopped", state: :stopped}
+              ]}
+           ]
   end
 
   test "container projection changes preserve cached node rows" do

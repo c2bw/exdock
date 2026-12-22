@@ -104,8 +104,13 @@ defmodule Exdock.Server.State.ClientMessages.ContainerJobs do
 
   defp log_mutation_failure(action, node, subject, error) do
     verb = Catalog.failure_verb!(action)
-    log(:error, "Error #{verb} [#{subject}] on node [#{node}]: #{inspect(error)}")
+    log(:error, "Error #{verb} [#{subject_name(subject)}] on node [#{node}]: #{inspect(error)}")
   end
+
+  # Stack results describe the whole stack instead of naming one resource.
+  defp subject_name(%{"project" => project}), do: project
+  defp subject_name(subject) when is_map(subject), do: inspect(subject)
+  defp subject_name(subject), do: subject
 
   defp reduce_change(%State{} = state, mutation) do
     case State.Change.reduce(state, mutation) do

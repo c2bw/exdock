@@ -22,6 +22,8 @@ defmodule ExdockWeb.Router do
     live_session :authenticated,
       on_mount: [{ExdockWeb.UserAuth, :ensure_authenticated}] do
       live "/", HomepageLive.Index, :index
+      live "/stacks", StacksLive.Index
+      live "/stacks/:id", StacksLive.Index
       live "/images", ImagesLive.Index
       live "/releases", ReleasesLive.Index
       live "/releases/:repository_url", ReleasesLive.Index

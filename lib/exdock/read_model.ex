@@ -32,6 +32,16 @@ defmodule Exdock.ReadModel do
     end
   end
 
+  @doc "Git repositories and the stacks found in them."
+  @spec stacks() :: Exdock.GitOps.Overview.t()
+  defdelegate stacks(), to: Exdock.GitOps, as: :overview
+
+  @spec stack_files(integer()) :: [map()]
+  defdelegate stack_files(id), to: Exdock.GitOps, as: :files
+
+  @spec stack_history(integer()) :: [Exdock.GitOps.Deployment.t()]
+  defdelegate stack_history(id), to: Exdock.GitOps, as: :history
+
   @spec repository_data([Repository.t()], String.t()) :: Repository.t()
   def repository_data(repositories, repository_url)
       when is_list(repositories) and is_binary(repository_url) do

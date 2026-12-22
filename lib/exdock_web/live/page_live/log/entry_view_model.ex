@@ -13,7 +13,10 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
     container_restart: {"restart", "container"},
     container_logs: {"fetch container logs", "container"},
     image_delete: {"delete", "image"},
-    image_pull: {"pull", "image"}
+    image_pull: {"pull", "image"},
+    stack_deploy: {"deploy", "stack"},
+    stack_preview: {"preview", "stack"},
+    stack_remove: {"remove", "stack"}
   }
 
   @type container_status_entry :: %{

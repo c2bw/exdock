@@ -1,0 +1,98 @@
+defmodule ExdockWeb.StacksLive.Components do
+  @moduledoc "Pieces shared by the stack list and the page of one stack."
+
+  use ExdockWeb, :html
+
+  alias ExdockWeb.StacksLive.Presentation
+
+  attr :id, :string, required: true
+  attr :stack, :map, required: true
+
+  def status_badge(assigns) do
+    {label, tone} = Presentation.status(assigns.stack)
+    assigns = assign(assigns, label: label, tone: tone)
+
+    ~H"""
+    <span id={@id} class="stack-status" data-tone={@tone} data-status={@stack.status}>
+      <span class="stack-status-dot" aria-hidden="true"></span>{@label}
+    </span>
+    """
+  end
+
+  attr :url, :string, required: true
+  attr :commit, :string, required: true
+
+  def commit(assigns) do
+    assigns = assign(assigns, :href, Presentation.commit_url(assigns.url, assigns.commit))
+
+    ~H"""
+    <%= if @href do %>
+      <a href={@href} target="_blank" rel="noopener noreferrer" class="stack-commit transition hover:text-eye">
+        {Presentation.short(@commit)}
+      </a>
+    <% else %>
+      <span class="stack-commit">{Presentation.short(@commit)}</span>
+    <% end %>
+    """
+  end
+
+  attr :prefix, :string, required: true
+  attr :stack, :map, required: true
+
+  @doc "The one action that makes sense in the current state."
+  def main_action(assigns) do
+    ~H"""
+    <%= case @stack.status do %>
+      <% :takeover -> %>
+        <.link id={"#{@prefix}-review-#{@stack.id}"} navigate={~p"/stacks/#{@stack.id}"} class="btn-primary px-3 py-1.5 text-xs">
+          Review
+        </.link>
+      <% :confirm_removal -> %>
+        <button
+          id={"#{@prefix}-release-#{@stack.id}"}
+          type="button"
+          class="btn-tertiary px-3 py-1.5 text-xs"
+          phx-click="stack_release"
+          phx-value-id={@stack.id}
+        >
+          Keep containers
+        </button>
+        <.confirm_delete
+          id={"#{@prefix}-remove-#{@stack.id}"}
+          event="stack_approve_removal"
+          label="Remove"
+          question="Remove containers?"
+          description={"Remove stack #{@stack.project} from #{@stack.node}"}
+          phx-value-id={@stack.id}
+        />
+      <% :paused -> %>
+        <button
+          id={"#{@prefix}-resume-#{@stack.id}"}
+          type="button"
+          class="btn-primary px-3 py-1.5 text-xs phx-click-loading:opacity-60"
+          phx-click="stack_pause"
+          phx-value-id={@stack.id}
+          phx-value-paused="false"
+        >
+          Resume
+        </button>
+      <% status when status in [:deploying, :removing, :pending, :drifted] -> %>
+        <.icon name="hero-arrow-path" class="size-4 text-eye motion-safe:animate-spin" />
+      <% :waiting_for_node -> %>
+      <% status -> %>
+        <button
+          id={"#{@prefix}-deploy-#{@stack.id}"}
+          type="button"
+          class={[
+            "px-3 py-1.5 text-xs phx-click-loading:opacity-60",
+            if(status in [:failed, :retrying], do: "btn-primary", else: "btn-tertiary")
+          ]}
+          phx-click="stack_deploy"
+          phx-value-id={@stack.id}
+        >
+          {if(status in [:failed, :retrying], do: "Retry now", else: "Deploy again")}
+        </button>
+    <% end %>
+    """
+  end
+end

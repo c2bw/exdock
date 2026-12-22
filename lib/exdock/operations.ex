@@ -7,6 +7,7 @@ defmodule Exdock.Operations do
   and completion are delivered through `Exdock.Events`.
   """
 
+  alias Exdock.GitOps
   alias Exdock.Runtime
   alias Exdock.Runtime.Command
 
@@ -46,20 +47,34 @@ defmodule Exdock.Operations do
     do: submit(Command.Image.delete_unused(node))
 
   @spec recreate_containers([{node_id(), String.t()}], boolean()) :: result()
+  def recreate_containers(containers, pull_image) when is_list(containers) do
+    case GitOps.recreate(containers, pull_image) do
+      {[], others} -> submit(Command.Container.recreate(others, pull_image))
+      {replies, []} -> first_error(replies)
+      {replies, others} -> first_error(replies ++ [submit(Command.Container.recreate(others, pull_image))])
+    end
+  end
+
   def recreate_containers(containers, pull_image),
     do: submit(Command.Container.recreate(containers, pull_image))
 
   @spec start_container(node_id(), String.t()) :: result()
-  def start_container(node, name),
-    do: submit(Command.Container.start(node, name))
+  def start_container(node, name) do
+    with :unmanaged <- GitOps.start(node, name), do: submit(Command.Container.start(node, name))
+  end
 
   @spec stop_container(node_id(), String.t()) :: result()
-  def stop_container(node, name),
-    do: submit(Command.Container.stop(node, name))
+  def stop_container(node, name) do
+    # Recorded first, so the engine never sees a stopped container without
+    # knowing that the user wanted it.
+    :ok = GitOps.hold(node, name)
+    submit(Command.Container.stop(node, name))
+  end
 
   @spec restart_container(node_id(), String.t()) :: result()
-  def restart_container(node, name),
-    do: submit(Command.Container.restart(node, name))
+  def restart_container(node, name) do
+    with :unmanaged <- GitOps.start(node, name), do: submit(Command.Container.restart(node, name))
+  end
 
   @spec fetch_container_logs(node_id(), String.t()) :: result()
   def fetch_container_logs(node, name),
@@ -118,6 +133,38 @@ defmodule Exdock.Operations do
 
   @spec clear_errors() :: result()
   def clear_errors, do: submit(:clear_errors)
+
+  @spec connect_repository(map()) :: {:ok, term()} | {:error, Ecto.Changeset.t()}
+  defdelegate connect_repository(attrs), to: GitOps, as: :connect
+
+  @spec update_repository_credentials(integer(), map()) :: {:ok, term()} | {:error, term()}
+  defdelegate update_repository_credentials(id, attrs), to: GitOps, as: :update_credentials
+
+  @spec disconnect_repository(integer()) :: :ok
+  defdelegate disconnect_repository(id), to: GitOps, as: :disconnect
+
+  @spec check_repositories(integer() | :all) :: :ok | {:error, :unavailable}
+  defdelegate check_repositories(id), to: GitOps, as: :check
+
+  @spec deploy_stack(integer()) :: result()
+  defdelegate deploy_stack(id), to: GitOps, as: :deploy
+
+  @spec preview_stack(integer()) :: result()
+  defdelegate preview_stack(id), to: GitOps, as: :preview
+
+  @spec take_over_stack(integer()) :: result()
+  defdelegate take_over_stack(id), to: GitOps, as: :take_over
+
+  @spec pause_stack(integer(), boolean()) :: :ok
+  defdelegate pause_stack(id, paused?), to: GitOps, as: :pause
+
+  @spec approve_stack_removal(integer()) :: :ok
+  defdelegate approve_stack_removal(id), to: GitOps, as: :approve_removal
+
+  @spec release_stack(integer()) :: :ok | {:error, :in_git}
+  defdelegate release_stack(id), to: GitOps, as: :release
+
+  defp first_error(replies), do: Enum.find(replies, hd(replies), &match?({:error, _reason}, &1))
 
   defp submit(command) do
     operation_id = Ecto.UUID.generate()

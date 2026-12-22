@@ -1,0 +1,68 @@
+/* Stacks from Git: rows, repositories, and the page of one stack. */
+.stack-row, .stack-source {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  padding: 0.625rem 0.75rem;
+}
+.stack-row { grid-template-columns: minmax(0, 1fr) auto minmax(7rem, auto); }
+.stack-source { grid-template-columns: auto minmax(0, 1fr) auto; }
+.stack-row-actions { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+
+.stack-status {
+  --tone: var(--status-neutral);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--text-mid);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stack-status-dot { width: 0.5rem; height: 0.5rem; flex: none; border-radius: 999px; background: var(--tone); transition: background-color 200ms ease; }
+.stack-status[data-tone="busy"] .stack-status-dot { animation: stack-pulse 1.4s ease-in-out infinite; }
+@keyframes stack-pulse { 50% { opacity: 0.35; } }
+
+[data-tone="good"] { --tone: var(--status-success-bright); }
+[data-tone="busy"] { --tone: var(--status-info); }
+[data-tone="attention"] { --tone: var(--status-warning-bright); }
+[data-tone="bad"] { --tone: var(--status-danger); }
+
+.stack-notice {
+  display: flex;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  padding: 0.5rem 0.75rem;
+  color: var(--text-mid);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+ul.stack-notice { flex-direction: column; }
+.stack-source > .stack-notice { grid-column: 1 / -1; }
+
+.stack-commit { flex: none; color: var(--text-mid); font-family: var(--font-mono, monospace); font-size: 0.75rem; }
+
+.stack-details-summary { cursor: pointer; padding: 0.625rem 0.875rem; color: var(--text-mid); font-size: 0.8125rem; }
+.stack-code {
+  max-height: 28rem;
+  overflow: auto;
+  border-top: 1px solid var(--line-subtle);
+  background: var(--surface-base);
+  padding: 0.75rem 0.875rem;
+  color: var(--text-mid);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 40rem) {
+  .stack-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .stack-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .stack-row-actions:empty { display: none; }
+  .stack-source { grid-template-columns: auto minmax(0, 1fr); }
+  .stack-source > :nth-child(3) { grid-column: 2; justify-content: flex-start; }
+}

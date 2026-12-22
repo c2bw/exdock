@@ -6,5 +6,6 @@
 @import "./foundation/automation.css";
 @import "./foundation/release-markdown.css";
 @import "./foundation/releases.css";
+@import "./foundation/stacks.css";
 @import "./foundation/controls.css";
 @import "./foundation/modal.css";

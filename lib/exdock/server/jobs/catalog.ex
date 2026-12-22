@@ -18,6 +18,9 @@ defmodule Exdock.Server.Jobs.Catalog do
           | :container_logs
           | :image_delete
           | :image_pull
+          | :stack_deploy
+          | :stack_preview
+          | :stack_remove
 
   @type client_result_handler :: :node_refresh | :container | nil
   @type status_adapter ::
@@ -29,6 +32,7 @@ defmodule Exdock.Server.Jobs.Catalog do
           | :container_logs
           | :image_delete
           | :image_pull
+          | :stack_action
 
   @type entry :: %{
           required(:client_result_handler) => client_result_handler(),
@@ -96,7 +100,12 @@ defmodule Exdock.Server.Jobs.Catalog do
         failure_verb: "pulling image",
         linkable_remote_mutation?: true,
         mirror_message?: true
-      )
+      ),
+    # The GitOps engine never starts two operations for one stack, and two
+    # deployments can differ in their files, so stack work is never linked.
+    stack_deploy: entry.(:stack_action, client_result_handler: :container, failure_verb: "deploying stack"),
+    stack_preview: entry.(:stack_action, client_result_handler: :container, failure_verb: "previewing stack"),
+    stack_remove: entry.(:stack_action, client_result_handler: :container, failure_verb: "removing stack")
   }
 
   @spec all() :: %{job_name() => entry()}

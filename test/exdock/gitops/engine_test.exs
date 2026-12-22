@@ -1,0 +1,409 @@
+defmodule Exdock.GitOps.EngineTest do
+  use Exdock.DataCase
+
+  import Exdock.GitOpsRuntimeFake, only: [report: 3, succeed: 4, fail: 4, settle: 1, spec: 1]
+
+  alias Exdock.{GitOpsRuntimeFake, GitRepo}
+  alias Exdock.GitOps.{Engine, Source, Store}
+  alias Exdock.Runtime.Command
+
+  @moduletag :tmp_dir
+  @moduletag :capture_log
+
+  setup %{tmp_dir: tmp} do
+    Application.put_env(:exdock, :gitops_cache_dir, Path.join(tmp, "cache"))
+    start_supervised!({Exdock.Database.Vault, name: Exdock.Database.Vault})
+    GitOpsRuntimeFake.install(self())
+
+    on_exit(fn ->
+      Application.delete_env(:exdock, :gitops_cache_dir)
+      :persistent_term.erase(Exdock.GitOps.Managed)
+      :persistent_term.erase(GitOpsRuntimeFake)
+    end)
+
+    repo = GitRepo.create!(Path.join(tmp, "repo"))
+    GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+    {:ok, source} = Store.save_source(%Source{}, %{"url" => "file://" <> repo, "branch" => "main"})
+    :ok = Exdock.GitOps.subscribe()
+    clock = start_supervised!({Agent, fn -> ~U[2030-01-01 00:00:00Z] end})
+    tasks = start_supervised!(Task.Supervisor)
+
+    engine =
+      start_supervised!(
+        {Engine,
+         runtime: GitOpsRuntimeFake,
+         tasks: tasks,
+         interval: to_timeout(hour: 1),
+         confirm_after: 0,
+         now: fn -> Agent.get(clock, & &1) end}
+      )
+
+    wait_for_check()
+    %{engine: engine, repo: repo, source: source, clock: clock}
+  end
+
+  describe "deploying" do
+    test "waits for the node and then deploys what Git contains", %{engine: engine} do
+      refute_deploy()
+      assert %{status: :waiting_for_node} = stack(engine)
+
+      report(engine, "nas", [])
+      {id, command} = assert_deploy()
+      assert %{"project" => "web", "files" => [%{"content" => "v1"}], "held" => []} = spec(command)
+      assert %{status: :deploying} = stack(engine)
+
+      succeed(engine, id, "nas", result(["app"]))
+      assert %{status: :synced, deployed?: true, current?: true} = stack(engine)
+      report(engine, "nas", [container("app")])
+      refute_deploy()
+    end
+
+    test "a commit is deployed without a click", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {_id, command} = assert_deploy()
+      assert [%{"content" => "v2"}] = spec(command)["files"]
+    end
+
+    test "only the stack that changed is deployed", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1", "nas/db/compose.yaml" => "x"})
+      check(engine)
+      {_id, command} = assert_deploy()
+      assert command.project == "db"
+      refute_deploy()
+    end
+
+    test "a failed deployment is retried a few times and then waits for a commit",
+         %{engine: engine, repo: repo, clock: clock} do
+      report(engine, "nas", [])
+
+      for _attempt <- 1..3 do
+        {id, _command} = assert_deploy()
+        fail(engine, id, "nas", "port is already allocated")
+        refute_deploy()
+        advance(clock, 3600)
+        report(engine, "nas", [])
+      end
+
+      refute_deploy()
+      assert %{status: :failed, last_error: "port is already allocated"} = stack(engine)
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "fixed"})
+      check(engine)
+      assert_deploy()
+    end
+
+    test "a user can retry a failed stack at once", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      fail(engine, id, "nas", "no")
+      assert %{status: :retrying} = stack(engine)
+      stack_id = stack(engine).id
+      assert {:ok, requested} = Engine.request(stack_id, :manual, [], engine)
+      assert {^requested, _command} = assert_deploy()
+    end
+
+    test "losing the node neither counts as a failure nor as success", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      send(engine, {:nodechange, :down, "nas"})
+      fail(engine, id, "nas", :nodedown)
+      assert %{status: :waiting_for_node, last_error: nil} = stack(engine)
+      report(engine, "nas", [])
+      assert_deploy()
+    end
+
+    test "shows Compose output while it runs", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      message = Exdock.Server.Jobs.Message.new(id, :stack_deploy, "nas", "app Pulling\napp Pulled")
+      send(engine, Exdock.Server.Jobs.Event.job_message(message))
+      assert ["app Pulling", "app Pulled"] = stack(engine).progress
+    end
+
+    test "a server without a node report does nothing after a restart", %{engine: engine} do
+      deploy_first_version(engine)
+      send(engine, {:nodechange, :down, "nas"})
+      send(engine, :tick)
+      settle(engine)
+      refute_deploy()
+    end
+  end
+
+  describe "containers a user stopped" do
+    test "stay stopped through new commits", %{engine: engine, repo: repo} do
+      deploy_first_version(engine, ["app", "db"])
+      Store.hold("nas", "web", "db", "web-db-1")
+      report(engine, "nas", [container("app"), stopped("db")])
+      report(engine, "nas", [container("app"), stopped("db")])
+      refute_deploy()
+      assert %{status: :synced, held: [%{service: "db"}]} = stack(engine)
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {_id, command} = assert_deploy()
+      assert spec(command)["held"] == ["db"]
+    end
+
+    test "are stopped again when Docker started them, for example after a reboot", %{engine: engine} do
+      deploy_first_version(engine, ["app", "db"])
+      Store.hold("nas", "web", "db", "web-db-1")
+      report(engine, "nas", [container("app"), container("db")])
+      refute_stop()
+      report(engine, "nas", [container("app"), container("db")])
+      assert_receive {:command, _id, %Command.Container{action: :stop_container, node: "nas", name: "web-db-1"}}
+    end
+
+    test "are not recreated by an image update", %{engine: engine} do
+      deploy_first_version(engine, ["app", "db"])
+      Store.hold("nas", "web", "db", "web-db-1")
+      Engine.update_images([{"nas", "web", "db"}], engine)
+      settle(engine)
+      refute_deploy()
+    end
+  end
+
+  describe "changes made outside Exdock" do
+    test "are repaired once a second report confirms them", %{engine: engine} do
+      deploy_first_version(engine)
+      report(engine, "nas", [stopped("app")])
+      refute_deploy()
+      report(engine, "nas", [stopped("app")])
+      assert_deploy()
+    end
+
+    test "a container that is only briefly stopped is left alone", %{engine: engine} do
+      deploy_first_version(engine)
+      report(engine, "nas", [stopped("app")])
+      report(engine, "nas", [container("app")])
+      report(engine, "nas", [stopped("app")])
+      refute_deploy()
+    end
+
+    test "deleted and replaced containers are repaired too", %{engine: engine} do
+      deploy_first_version(engine)
+      report(engine, "nas", [])
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      succeed(engine, id, "nas", result(["app"]))
+      foreign = %{container("app") | id: "someone-elses"}
+      report(engine, "nas", [foreign])
+      report(engine, "nas", [foreign])
+      refute_deploy()
+    end
+
+    test "finished one-shot services are not started again", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      migrate = %{wire("migrate") | "state" => "exited", "restart" => "no"}
+      succeed(engine, id, "nas", %{result(["app"]) | "containers" => [wire("app"), migrate]})
+      finished = %{stopped("migrate") | exit_code: 0, restart: "no"}
+      report(engine, "nas", [container("app"), finished])
+      report(engine, "nas", [container("app"), finished])
+      report(engine, "nas", [container("app")])
+      report(engine, "nas", [container("app")])
+      refute_deploy()
+    end
+
+    test "a container that keeps stopping is not restarted forever", %{engine: engine, clock: clock} do
+      deploy_first_version(engine)
+
+      for _repair <- 1..3 do
+        report(engine, "nas", [stopped("app")])
+        report(engine, "nas", [stopped("app")])
+        {id, _command} = assert_deploy()
+        succeed(engine, id, "nas", result(["app"]))
+        advance(clock, 901)
+        settle(engine)
+        Store.update_stack(Store.stack_for("nas", "web"), deployed_at: Agent.get(clock, & &1))
+      end
+
+      report(engine, "nas", [stopped("app")])
+      report(engine, "nas", [stopped("app")])
+      refute_deploy()
+      assert %{status: :failed, drift: ["app is stopped"]} = stack(engine)
+    end
+  end
+
+  describe "user decisions" do
+    test "a paused stack is left completely alone", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      Store.update_stack(Store.stack_for("nas", "web"), paused: true)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      report(engine, "nas", [stopped("app")])
+      report(engine, "nas", [stopped("app")])
+      refute_deploy()
+      assert %{status: :paused} = stack(engine)
+    end
+
+    test "containers Exdock did not create are not replaced without approval", %{engine: engine} do
+      report(engine, "nas", [container("app")])
+      refute_deploy()
+      assert %{status: :takeover, id: id} = stack(engine)
+      assert {:error, :needs_takeover} = Engine.request(id, :manual, [], engine)
+
+      assert {:ok, preview} = Engine.preview(id, engine)
+      assert_receive {:command, ^preview, %Command.Stack{action: :preview_stack}}
+      succeed(engine, preview, "nas", %{"output" => "app Recreate"})
+      assert %{status: :takeover, preview: {:ok, %{"output" => "app Recreate"}}} = stack(engine)
+      refute_deploy()
+
+      assert {:ok, _id} = Engine.request(id, :takeover, [], engine)
+      assert_deploy()
+    end
+
+    test "a first deployment that failed halfway needs no approval", %{engine: engine, clock: clock} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      fail(engine, id, "nas", "no space left")
+      advance(clock, 120)
+      report(engine, "nas", [container("app")])
+      assert_deploy()
+    end
+  end
+
+  describe "stacks deleted from Git" do
+    test "are removed from the node and then forgotten", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/other/compose.yaml" => "x"})
+      check(engine)
+      assert_receive {:command, id, %Command.Stack{action: :remove_stack, project: "web"}}
+      succeed(engine, id, "nas", %{"project" => "web", "containers" => []})
+      assert Store.stack_for("nas", "web") == nil
+    end
+
+    test "wait for approval when the node would become empty", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"README.md" => "x"})
+      check(engine)
+      refute_receive {:command, _id, %Command.Stack{action: :remove_stack}}, 20
+      assert %{status: :confirm_removal, id: id} = stack(engine)
+
+      Store.update_stack(Store.stack(id), removal_approved: true)
+      Engine.refresh(engine)
+      assert_receive {:command, _id, %Command.Stack{action: :remove_stack, project: "web"}}
+    end
+  end
+
+  describe "image updates" do
+    test "pull only the requested services and record both builds", %{engine: engine} do
+      deploy_first_version(engine, ["app", "db"])
+      Engine.update_images([{"nas", "web", "app"}, {"nas", "unknown", "x"}], engine)
+      {id, command} = assert_deploy()
+      assert spec(command)["pull"] == ["app"]
+      updated = %{wire("app") | "id" => "new", "image_id" => "sha256:new"}
+
+      data = %{
+        result(["app", "db"])
+        | "previous" => [wire("app"), wire("db")],
+          "containers" => [updated, wire("db")]
+      }
+
+      succeed(engine, id, "nas", data)
+
+      assert [%{reason: "images", image_changes: [change]} | _] = Store.deployments(Store.stack_for("nas", "web"))
+      assert %{"service" => "app", "from_id" => "sha256:app", "to_id" => "sha256:new"} = change
+    end
+
+    test "a failed update leaves the stack in sync and reports the error", %{engine: engine} do
+      deploy_first_version(engine)
+      Engine.update_images([{"nas", "web", "app"}], engine)
+      {id, _command} = assert_deploy()
+      fail(engine, id, "nas", "registry is down")
+      report(engine, "nas", [container("app")])
+      assert %{status: :synced, last_error: "registry is down"} = stack(engine)
+      refute_deploy()
+    end
+  end
+
+  test "a repository disconnected during a deployment is forgotten quietly", %{engine: engine, source: source} do
+    report(engine, "nas", [])
+    {id, _command} = assert_deploy()
+    Store.delete_source(source)
+    succeed(engine, id, "nas", result(["app"]))
+    assert %{stacks: [], sources: []} = Engine.overview(engine)
+  end
+
+  defp deploy_first_version(engine, services \\ ["app"]) do
+    report(engine, "nas", [])
+    {id, _command} = assert_deploy()
+    succeed(engine, id, "nas", result(services))
+    report(engine, "nas", Enum.map(services, &container/1))
+    refute_deploy()
+  end
+
+  defp assert_deploy do
+    assert_receive {:command, id, %Command.Stack{action: :deploy_stack} = command}, 1_000
+    {id, command}
+  end
+
+  defp refute_deploy, do: refute_received({:command, _id, %Command.Stack{action: :deploy_stack}})
+  defp refute_stop, do: refute_received({:command, _id, %Command.Container{action: :stop_container}})
+
+  defp check(engine) do
+    flush_overviews()
+    :ok = Engine.check(:all, engine)
+    wait_for_check()
+    settle(engine)
+  end
+
+  defp wait_for_check do
+    receive do
+      {:exdock_event, :stacks, _revision, %{data: %{sources: [%{checking?: false, checked_at: %DateTime{}}]}}} -> :ok
+      {:exdock_event, :stacks, _revision, _data} -> wait_for_check()
+    after
+      5_000 -> flunk("the repository was not read")
+    end
+  end
+
+  defp flush_overviews do
+    receive do
+      {:exdock_event, :stacks, _revision, _data} -> flush_overviews()
+    after
+      0 -> :ok
+    end
+  end
+
+  defp stack(engine), do: Enum.find(Engine.overview(engine).stacks, &(&1.project == "web"))
+  defp advance(clock, seconds), do: Agent.update(clock, &DateTime.add(&1, seconds))
+
+  defp result(services) do
+    %{
+      "project" => "web",
+      "output" => "done",
+      "services" => services,
+      "previous" => [],
+      "containers" => Enum.map(services, &wire/1)
+    }
+  end
+
+  defp wire(service) do
+    %{
+      "id" => "id-" <> service,
+      "name" => "web-#{service}-1",
+      "service" => service,
+      "image" => service <> ":1",
+      "image_id" => "sha256:" <> service,
+      "state" => "running",
+      "restart" => "unless-stopped",
+      "exit_code" => 0
+    }
+  end
+
+  defp container(service) do
+    %{
+      id: "id-" <> service,
+      name: "web-#{service}-1",
+      project: "web",
+      service: service,
+      running?: true,
+      exit_code: 0,
+      restart: "unless-stopped"
+    }
+  end
+
+  defp stopped(service), do: %{container(service) | running?: false, exit_code: 137}
+end

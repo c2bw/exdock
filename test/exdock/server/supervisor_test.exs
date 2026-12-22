@@ -25,6 +25,7 @@ defmodule Exdock.Server.SupervisorTest do
       :logging,
       :notifier,
       :connection_supervisor,
+      :gitops_supervisor,
       :client_registry,
       :tcp_server,
       :handler_supervisor,
@@ -58,7 +59,7 @@ defmodule Exdock.Server.SupervisorTest do
              Map.fetch!(restarted_processes, name) != Map.fetch!(original_processes, name)
            end)
 
-    assert length(Supervisor.which_children(supervisor_pid)) == 10
+    assert length(Supervisor.which_children(supervisor_pid)) == 11
   end
 
   defp backend_processes do
@@ -72,6 +73,7 @@ defmodule Exdock.Server.SupervisorTest do
       tcp_server: Process.whereis(TCPServer),
       handler_supervisor: NodeWire.Server.child(Exdock.AgentServer, DynamicSupervisor),
       tcp_supervisor: Process.whereis(Exdock.AgentServer),
+      gitops_supervisor: Process.whereis(Exdock.GitOps.Supervisor),
       handshake_supervisor: NodeWire.Server.child(Exdock.AgentServer, Task.Supervisor),
       vault: Process.whereis(Exdock.Database.Vault),
       broadcast: Process.whereis(Exdock.Server.Broadcast),

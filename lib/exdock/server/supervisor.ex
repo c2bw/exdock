@@ -27,7 +27,8 @@ defmodule Exdock.Server.Supervisor do
       {Exdock.Server.Jobs.Supervisor, []},
       {Exdock.Server.Logging, name: Exdock.Server.Logging},
       {Exdock.Server.Notifier, name: Exdock.Server.Notifier},
-      {Exdock.Server.Connection.Supervisor, {auth_key, tcp_port}}
+      {Exdock.Server.Connection.Supervisor, {auth_key, tcp_port}},
+      Exdock.GitOps.Supervisor
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)

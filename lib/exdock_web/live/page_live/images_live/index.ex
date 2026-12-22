@@ -47,7 +47,7 @@ defmodule ExdockWeb.ImagesLive.Index do
         />
       </:aside>
 
-      <div class="text-high-visibility h-full overflow-y-auto mb-48">
+      <div class="text-high-visibility">
         <ul class="space-y-1 mb-8">
           <%!-- Node Level --%>
           <%= for {nodename, info} <- @image_node_rows do %>

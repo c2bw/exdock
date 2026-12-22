@@ -83,7 +83,7 @@ defmodule ExdockWeb.ContainersLive.Index do
         />
       </div>
 
-      <div class="text-high-visibility h-full overflow-y-auto mb-48">
+      <div class="text-high-visibility">
         <.live_component
           module={ExdockWeb.ContainersLive.ContainersList}
           id="containers_list_component"

@@ -129,7 +129,7 @@ defmodule ExdockWeb.Layouts do
           <:inner_content>{render_slot(@aside)}</:inner_content>
         </ExdockWeb.PageLive.AsideComponent.render>
 
-        <main class="flex-1 pt-4 p-8 overflow-x-auto">
+        <main class="min-w-0 flex-1 overflow-y-auto p-4 lg:px-8 lg:pb-8">
           <div class={@resolved_content_class}>
             <nav class="text-high-visibility text-l grid grid-cols-1 gap-4 border-b-2 border-primary">
               <ExdockWeb.PageLive.Status.render id="status-component" status={@status} />
@@ -145,7 +145,7 @@ defmodule ExdockWeb.Layouts do
 
   defp operational_content_class(width, extra_class) do
     [
-      "flex flex-col space-y-4 h-full overflow-auto",
+      "flex flex-col space-y-4",
       width == :wide && "max-lg:min-w-[24rem] max-xl:min-w-[42rem] max-2xl:min-w-[58rem] min-w-[70rem]",
       width == :compact && "max-lg:min-w-[38rem] max-xl:min-w-[44rem] min-w-[54rem]",
       extra_class

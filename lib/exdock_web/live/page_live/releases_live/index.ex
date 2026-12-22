@@ -72,7 +72,7 @@ defmodule ExdockWeb.ReleasesLive.Index do
         />
       </:aside>
 
-      <div class="text-high-visibility h-full overflow-y-auto mb-48">
+      <div class="text-high-visibility">
         <%= if assigns[:page_repository_url] do %>
           <ExdockWeb.ReleasesLive.List.render
             id="releases-list"

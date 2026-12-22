@@ -108,7 +108,7 @@ defmodule ExdockWeb.ReleasesLive.Index do
                 title="Manage repositories"
                 class="group rounded-lg border border-secondary bg-primary px-3 py-2 text-center transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-[inset_0_0_0_1px_var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
-                <span class="flex items-center gap-1 text-[0.625rem] uppercase tracking-wider text-low-visibility transition-colors group-hover:text-high-visibility">
+                <span class="flex items-center gap-1 text-xs uppercase tracking-wider text-low-visibility transition-colors group-hover:text-high-visibility">
                   Sources
                   <.icon
                     name="hero-chevron-right"
@@ -120,7 +120,7 @@ defmodule ExdockWeb.ReleasesLive.Index do
               </button>
 
               <div class="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-center">
-                <span class="text-[0.625rem] uppercase tracking-wider text-low-visibility">Releases</span>
+                <span class="text-xs uppercase tracking-wider text-low-visibility">Releases</span>
 
                 <span class="mt-0.5 block font-bold text-eye">
                   {@repository_overview.total_release_count}
@@ -137,6 +137,29 @@ defmodule ExdockWeb.ReleasesLive.Index do
               clock_now={@page_clock_now}
             />
           </.modal>
+
+          <.empty_state
+            :if={@repository_overview.previews == []}
+            id="releases-empty"
+            icon="hero-rocket-launch"
+            title={if(@repositories == [], do: "No repositories tracked yet", else: "No releases fetched yet")}
+          >
+            <%= if @repositories == [] do %>
+              Exdock finds repositories from the images your containers use. Connect a node, or map an image to its repository in Settings.
+            <% else %>
+              {length(@repositories)} repositories are tracked. Fetch their releases to compare versions.
+            <% end %>
+            <:action :if={@repositories != []}>
+              <button
+                id="releases-empty-fetch"
+                type="button"
+                phx-click="releases_fetch_all"
+                class="btn-primary px-3 py-1.5 text-xs phx-click-loading:opacity-60"
+              >
+                Fetch releases
+              </button>
+            </:action>
+          </.empty_state>
 
           <div id="release-preview-list" class="grid grid-cols-1 gap-3 2xl:grid-cols-2">
             <%= for {page, release, count} <- @repository_overview.previews do %>

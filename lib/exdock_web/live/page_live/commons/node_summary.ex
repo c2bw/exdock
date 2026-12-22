@@ -27,6 +27,7 @@ defmodule ExdockWeb.Commons.NodeSummary do
   attr :containers, :any, default: []
   attr :containers_extended, :map, default: %{}
   attr :resource_rows, :list, default: nil
+  attr :monitoring_enabled?, :boolean, default: true
   attr :show_hardware_usage, :boolean, default: false
   attr :clock_now, :any, required: true
   attr :modals_to_render, :map, default: %{}
@@ -65,7 +66,9 @@ defmodule ExdockWeb.Commons.NodeSummary do
         ></span>
         <div class="relative flex min-h-12 list-none cursor-pointer flex-nowrap items-center rounded-xl text-high-visibility">
           <Overview.render model={@view_model} /> <Status.render model={@view_model} />
-          <Actions.render model={@view_model} modal_id={@modal_id} />
+          <div class="ms-auto pe-3">
+            <Actions.render model={@view_model} modal_id={@modal_id} labels?={true} />
+          </div>
         </div>
       </div>
 
@@ -74,6 +77,7 @@ defmodule ExdockWeb.Commons.NodeSummary do
         id={"#{@id}-hardware-usage"}
         platform={@view_model.platform}
         rows={@view_model.resource_rows}
+        monitoring_enabled?={@monitoring_enabled?}
       />
 
       <.modal id={@modal_id}>

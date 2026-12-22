@@ -63,6 +63,10 @@ defmodule ExdockWeb.ImagesLive.Index do
         </ul>
       </div>
 
+      <.empty_state :if={@image_node_rows == []} id="no-image-nodes" icon="hero-square-2-stack" title="No images to show">
+        Images are listed per node. Connect a node to see what it stores.
+      </.empty_state>
+
       <%= for {nodename, info} <- @image_node_rows do %>
         <.modal id={IdUtils.create_id("nodeimagesmodal#{nodename}")} max_width="max-w-7xl">
           <.live_component

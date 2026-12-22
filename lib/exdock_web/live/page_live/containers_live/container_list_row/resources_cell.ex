@@ -6,8 +6,11 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ResourcesCell do
   attr :metrics, :list, required: true
 
   def render(assigns) do
+    assigns = assign(assigns, :measured?, Enum.any?(assigns.metrics, &(&1.value != "-")))
+
     ~H"""
-    <div :if={@metrics != []} class="container-resource-metrics">
+    <span :if={@metrics != [] and not @measured?} class="text-low-visibility">Not measured</span>
+    <div :if={@measured?} class="container-resource-metrics">
       <div
         :for={metric <- @metrics}
         class="container-resource-metric"

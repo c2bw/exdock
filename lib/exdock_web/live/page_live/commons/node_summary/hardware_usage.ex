@@ -6,9 +6,11 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
   attr :id, :string, required: true
   attr :platform, :string, default: nil
   attr :rows, :list, required: true
+  attr :monitoring_enabled?, :boolean, default: true
 
   def render(assigns) do
     assigns = assign(assigns, :metrics, List.flatten(assigns.rows))
+    assigns = assign(assigns, :measured?, Enum.any?(assigns.metrics, &(&1.value != "-")))
 
     ~H"""
     <section
@@ -25,7 +27,7 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
             <h2 id={"#{@id}-title"} class="truncate text-xs font-semibold text-high-visibility">
               Hardware Usage
             </h2>
-            <p class="truncate text-[0.65rem] leading-4 text-low-visibility">
+            <p class="truncate text-xs leading-4 text-low-visibility">
               Aggregate usage across this node's containers
             </p>
           </div>
@@ -35,7 +37,7 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
           <span
             :if={@platform}
             id={"#{@id}-platform"}
-            class="inline-flex items-center gap-1 rounded-full border border-tertiary bg-secondary px-2 py-0.5 font-mono text-[0.6rem] font-semibold text-mid-visibility"
+            class="inline-flex items-center gap-1 rounded-full border border-tertiary bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-mid-visibility"
           >
             <.icon name="hero-computer-desktop" class="h-3 w-3" />
             {@platform}
@@ -46,6 +48,16 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
       <div class="grid grid-cols-2 gap-px bg-tertiary sm:grid-cols-4">
         <.metric :for={metric <- @metrics} metric={metric} />
       </div>
+      <p
+        :if={not @measured?}
+        id={"#{@id}-notice"}
+        class="border-t border-tertiary px-3 py-2.5 text-xs text-low-visibility"
+      >
+        {if(@monitoring_enabled?,
+          do: "Waiting for the first measurements from this node.",
+          else: "Resource monitoring is off. Turn on container resources in Settings to see load."
+        )}
+      </p>
     </section>
     """
   end
@@ -56,7 +68,7 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
     ~H"""
     <div class="group bg-primary-lighter px-3 py-2.5 transition-colors duration-150 hover:bg-secondary">
       <div class="mb-1.5 flex items-center justify-between">
-        <span class="text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-low-visibility">
+        <span class="text-xs font-semibold uppercase tracking-[0.12em] text-low-visibility">
           {@metric.label}
         </span>
         <.icon
@@ -67,7 +79,7 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
       <p class="font-mono text-base font-semibold leading-5 tracking-tight text-high-visibility">
         {@metric.value}
       </p>
-      <p class="mt-0.5 truncate font-mono text-[0.625rem] leading-4 text-low-visibility">
+      <p class="mt-0.5 truncate font-mono text-xs leading-4 text-low-visibility">
         {@metric.detail}
       </p>
     </div>

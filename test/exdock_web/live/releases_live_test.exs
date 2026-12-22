@@ -23,6 +23,8 @@ defmodule ExdockWeb.ReleasesLiveTest do
       assert has_element?(view, "#repositories_manager-title", "Sources & releases")
       refute has_element?(view, "[aria-label='Sources summary']")
       assert has_element?(view, "#repositories-manager-empty")
+      assert has_element?(view, "#releases-empty")
+      refute has_element?(view, "#releases-empty-fetch")
       assert has_element?(view, "#about-page")
       assert has_element?(view, "#settings-page")
     end

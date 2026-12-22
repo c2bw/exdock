@@ -34,12 +34,12 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
           </div>
 
           <div class="space-y-1">
-            <.page_state name="Ready" description="Releases available" page={:ok} count={@releases_page_count} />
-            <.page_state name="Unknown" description="Awaiting status" page={:unknown} count={@releases_page_count} />
-            <.page_state name="Not found" description="No releases page" page={:not_found} count={@releases_page_count} />
-            <.page_state name="Rate limited" description="Provider throttled" page={:rate_limit} count={@releases_page_count} />
-            <.page_state name="Unsupported" description="Provider unsupported" page={:unsupported} count={@releases_page_count} />
-            <.page_state name="Error" description="Release fetch failed" page={:error} count={@releases_page_count} />
+            <.state_row name="Ready" description="Releases available" page={:ok} count={@releases_page_count} />
+            <.state_row name="Unknown" description="Awaiting status" page={:unknown} count={@releases_page_count} />
+            <.state_row name="Not found" description="No releases page" page={:not_found} count={@releases_page_count} />
+            <.state_row name="Rate limited" description="Provider throttled" page={:rate_limit} count={@releases_page_count} />
+            <.state_row name="Unsupported" description="Provider unsupported" page={:unsupported} count={@releases_page_count} />
+            <.state_row name="Error" description="Release fetch failed" page={:error} count={@releases_page_count} />
           </div>
         </section>
       <% end %>
@@ -47,7 +47,7 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
     """
   end
 
-  defp page_state(assigns) do
+  defp state_row(assigns) do
     assigns =
       assign(assigns,
         icon: page_state_to_icon(assigns.page),
@@ -86,6 +86,10 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
     <% end %>
     """
   end
+
+  @doc "A repository that was never checked has no state to report yet."
+  def page_state(%{last_check: nil}), do: :unknown
+  def page_state(%{state: state}), do: state
 
   def page_state_to_icon(:unknown), do: "hero-question-mark-circle"
   def page_state_to_icon(:ok), do: "hero-check-circle"

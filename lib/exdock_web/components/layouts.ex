@@ -143,6 +143,7 @@ defmodule ExdockWeb.Layouts do
           nodes_list={@nodes_list}
           current_node={@nodename}
           current_page={@id}
+          log={@log}
           show_render_stats?={@server_configuration.user_settings.rendering_statistics}
           client_latency={@client_latency}
           js_render_time={@js_render_time}
@@ -176,11 +177,12 @@ defmodule ExdockWeb.Layouts do
               <.icon name="hero-x-mark" class="size-4" />
             </button>
           </header>
-          <ExdockWeb.PageLive.Log.render id="activity-log" modals_to_render={@modals_to_render} log={@log} />
+          <ExdockWeb.PageLive.Log.render id="activity-log" log={@log} />
         </section>
       </div>
 
       <ExdockWeb.PageLive.Status.dialog status={@status} />
+      <ExdockWeb.PageLive.Log.detail_modal modals_to_render={@modals_to_render} log={@log} />
     </.live_page>
     """
   end

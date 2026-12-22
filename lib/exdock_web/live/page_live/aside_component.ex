@@ -11,6 +11,7 @@ defmodule ExdockWeb.PageLive.AsideComponent do
   attr :nodes_list, :list, required: true
   attr :current_node, :string, default: nil
   attr :current_page, :string, default: nil
+  attr :log, :list, required: true
   attr :show_render_stats?, :boolean, required: true
   attr :client_latency, :any, required: true
   attr :js_render_time, :any, required: true
@@ -45,7 +46,8 @@ defmodule ExdockWeb.PageLive.AsideComponent do
         current_node={@current_node}
         nodes_count={@nodes_list |> length()}
       /> <%!-- Page-specific controls --%> {render_slot(@inner_content)}
-      <div class="grow" />
+      <%!-- Latest activity, filling the remaining height --%>
+      <ExdockWeb.PageLive.Log.sidebar id="sidebar-activity" log={@log} />
       <%!-- Render statistics --%>
       <ExdockWeb.PageLive.RenderStatistics.render
         id="aside-render-statistics"

@@ -14,6 +14,7 @@ defmodule ExdockWeb.ContainerPolicyControls do
   attr :priority, :integer, required: true
   attr :target, :any, required: true
   attr :variant, :atom, default: :default, values: [:default, :compact]
+  attr :value_class, :string, default: nil, doc: "badge styling for the current value"
 
   def priority_stepper(assigns) do
     ~H"""
@@ -32,7 +33,14 @@ defmodule ExdockWeb.ContainerPolicyControls do
         <.icon name="hero-minus" class="h-4 w-4" />
       </button>
 
-      <span class={priority_value_class(@variant)}>{@priority}</span>
+      <span class={
+        if(@value_class,
+          do: ["min-w-8 rounded-md px-2 py-1 text-center text-xs font-bold tabular-nums text-high-visibility", @value_class],
+          else: priority_value_class(@variant)
+        )
+      }>
+        {@priority}
+      </span>
 
       <button
         id={@id <> "-increase"}

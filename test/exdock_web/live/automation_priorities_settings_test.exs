@@ -170,14 +170,14 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
     test "priority table can hide and show default priority rows", %{conn: conn} do
       {:ok, view, _html} = live_isolated(conn, ControlsHarness)
 
-      assert has_element?(view, "button[phx-click='toggle_default_priorities_visibility']", "showing default")
+      assert has_element?(view, "#toggle-default-priorities[aria-pressed='false']")
       assert has_element?(view, "#priority-container-rows td", "worker")
 
       view
       |> element("button[phx-click='toggle_default_priorities_visibility']")
       |> render_click()
 
-      assert has_element?(view, "button[phx-click='toggle_default_priorities_visibility']", "hiding default")
+      assert has_element?(view, "#toggle-default-priorities[aria-pressed='true']")
       refute has_element?(view, "#priority-container-rows td", "worker")
 
       view

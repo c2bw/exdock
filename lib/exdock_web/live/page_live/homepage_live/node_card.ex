@@ -12,6 +12,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
   attr :node_settings, :any, required: true
   attr :node_last_fetch, :any, required: true
   attr :node_info, :map, required: true
+  attr :cells, :list, required: true
   attr :resource_rows, :list, required: true
   attr :resources_enabled?, :boolean, required: true
   attr :clock_now, :any, required: true
@@ -58,17 +59,14 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
           </div>
         </header>
 
-        <Health.render model={@model} containers={@node_info.containers} />
+        <Health.render model={@model} containers={@node_info.containers} cells={@cells} />
 
-        <dl :if={@resources_enabled?} id={"#{@id}-resources"} class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-          <div :for={metric <- @metrics} class="flex min-w-0 items-center gap-2" title={metric.detail}>
-            <.icon name={metric.icon} class="size-5 shrink-0 text-eye" />
-            <div class="min-w-0">
-              <dt class="text-xs text-low-visibility">{metric.label}</dt>
-              <dd class="truncate font-mono text-sm font-semibold tabular-nums text-high-visibility">
-                {metric.value}
-              </dd>
-            </div>
+        <dl :if={@resources_enabled?} id={"#{@id}-resources"} class="node-resources">
+          <div :for={metric <- @metrics} class="node-resource" title={metric.detail}>
+            <dt class="flex items-center gap-1.5 text-xs text-low-visibility">
+              <.icon name={metric.icon} class="size-4 shrink-0 text-eye" /> {metric.label}
+            </dt>
+            <dd class="node-resource-value">{metric.value}</dd>
           </div>
         </dl>
         <p :if={!@resources_enabled?} class="text-xs text-low-visibility">

@@ -68,6 +68,7 @@ defmodule ExdockWeb.ContainersLive.Index do
           node_metadata={@node.metadata}
           node_last_fetch={@node_last_fetch}
           node_info={@node_info}
+          containers_core={@containers_core}
           containers_extended={@containers_extended}
           monitoring_enabled?={@server_configuration.user_settings.container_resources}
           clock_now={@page_clock_now}

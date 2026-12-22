@@ -30,12 +30,17 @@
   #fleet-map { grid-column: auto; }
 }
 
-/* One color per container state, shared by the ring, map, legend, and stats. */
-.cluster-overview [data-state="problem"] { --state: var(--status-danger); }
-.cluster-overview [data-state="outdated"] { --state: var(--status-warning-bright); }
-.cluster-overview [data-state="updated"] { --state: var(--status-success-bright); }
-.cluster-overview [data-state="unknown"] { --state: var(--status-unknown); }
-.cluster-overview [data-state="stopped"] { --state: var(--line-strong); }
+/* One color per container state, shared by the ring, squares, legends, and stats. */
+.container-key[data-state="problem"],
+:is(.cluster-overview, .container-cells) [data-state="problem"] { --state: var(--status-danger); }
+.container-key[data-state="outdated"],
+:is(.cluster-overview, .container-cells) [data-state="outdated"] { --state: var(--status-warning-bright); }
+.container-key[data-state="updated"],
+:is(.cluster-overview, .container-cells) [data-state="updated"] { --state: var(--status-success-bright); }
+.container-key[data-state="unknown"],
+:is(.cluster-overview, .container-cells) [data-state="unknown"] { --state: var(--status-unknown); }
+.container-key[data-state="stopped"],
+:is(.cluster-overview, .container-cells) [data-state="stopped"] { --state: var(--line-strong); }
 
 .cluster-ring {
   position: relative;
@@ -62,25 +67,47 @@
 }
 
 .fleet-node { display: block; }
-.fleet-cells { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+.fleet-node .container-cells { margin-top: 0.4rem; }
 
-.fleet-cell {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.375rem;
+.container-cells { --cell: 1.125rem; --cell-gap: 0.25rem; display: flex; flex-wrap: wrap; gap: var(--cell-gap); }
+.container-cells[data-size="large"] { --cell: 1.5rem; --cell-gap: 0.3rem; }
+.container-cells[data-size="small"] { --cell: 0.8rem; --cell-gap: 0.2rem; }
+.container-cells[data-size="tiny"] { --cell: 0.5625rem; --cell-gap: 0.15rem; }
+
+.container-cell {
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: calc(var(--cell) / 4);
   background: var(--state);
   transition: transform 150ms ease, filter 150ms ease;
 }
-
-.fleet-cells[data-dense] { gap: 0.2rem; }
-.fleet-cells[data-dense] .fleet-cell { width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; }
-.fleet-cell:hover { transform: scale(1.15); filter: brightness(1.15); }
+.container-cell:hover { transform: scale(1.15); filter: brightness(1.15); }
 
 /* Stopped containers are outlines, so they differ by shape as well as color. */
-.fleet-cell[data-state="stopped"],
-.fleet-key[data-state="stopped"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--state); }
+.container-cell[data-state="stopped"],
+.container-key[data-state="stopped"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--state); }
 
-.fleet-key { width: 0.625rem; height: 0.625rem; border-radius: 0.2rem; background: var(--state); }
+.container-key { width: 0.625rem; height: 0.625rem; border-radius: 0.2rem; background: var(--state); }
+
+/* Load of one node on its dashboard card. Columns follow the card's own width. */
+.node-card:has(> .node-resources) { container-type: inline-size; }
+.node-resources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: auto; }
+.node-resource { min-width: 0; border: 1px solid var(--line-default); border-radius: 0.625rem; background: var(--surface-base); padding: 0.5rem 0.625rem; }
+.node-resource-value {
+  margin-top: 0.125rem;
+  overflow: hidden;
+  color: var(--text-high);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (min-width: 26rem) {
+  .node-resources { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 .cluster-stats {
   display: grid;
@@ -109,5 +136,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cluster-ring-arc,
-  .fleet-cell { transition: none; }
+  .container-cell { transition: none; }
 }

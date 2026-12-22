@@ -63,6 +63,7 @@ defmodule ExdockWeb.HomepageLive.Index do
           node_settings={Configuration.node_settings(@server_configuration, nodename)}
           node_last_fetch={Datetime.get_node_last_fetch(@nodes, nodename)}
           node_info={node_info}
+          cells={Presentation.cells(@homepage_presentation, nodename)}
           resource_rows={Map.get(@homepage_presentation.resource_rows, nodename, [])}
           resources_enabled?={@server_configuration.user_settings.container_resources}
           clock_now={@page_clock_now}

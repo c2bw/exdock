@@ -6,9 +6,8 @@ defmodule ExdockWeb.HomepageLive.Overview do
 
   use ExdockWeb, :html
 
+  alias ExdockWeb.Commons.ContainerCells
   alias ExdockWeb.PageLive.Utils.URLParam
-
-  @states [:problem, :outdated, :updated, :unknown, :stopped]
 
   attr :info, :map, required: true
   attr :nodes_count, :integer, required: true
@@ -76,21 +75,9 @@ defmodule ExdockWeb.HomepageLive.Overview do
             aria-label={"#{nodename}: #{length(containers)} containers"}
           >
             <span class="block truncate font-mono text-xs text-low-visibility">{nodename}</span>
-            <span class="fleet-cells" data-dense={@total > 80}>
-              <span
-                :for={container <- containers}
-                class="fleet-cell"
-                data-state={container.state}
-                title={"#{container.name}: #{state_label(container.state)}"}
-              />
-            </span>
+            <ContainerCells.cells cells={containers} size={if(@total > 80, do: :small, else: :large)} />
           </.link>
-          <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-low-visibility">
-            <li :for={arc <- @arcs} class="inline-flex items-center gap-1.5">
-              <span class="fleet-key" data-state={arc.state} aria-hidden="true" />
-              {arc.count} {state_label(arc.state)}
-            </li>
-          </ul>
+          <ContainerCells.legend cells={Enum.flat_map(@fleet, &elem(&1, 1))} />
         </div>
       </div>
 
@@ -196,7 +183,7 @@ defmodule ExdockWeb.HomepageLive.Overview do
 
   defp arcs(counts, total) do
     {arcs, _offset} =
-      @states
+      ContainerCells.states()
       |> Enum.filter(&(count(counts, &1) > 0))
       |> Enum.map_reduce(0.0, fn state, offset ->
         count = count(counts, state)
@@ -210,10 +197,4 @@ defmodule ExdockWeb.HomepageLive.Overview do
   end
 
   defp count(counts, state), do: Map.get(counts, state, 0)
-
-  defp state_label(:problem), do: "need attention"
-  defp state_label(:outdated), do: "to update"
-  defp state_label(:updated), do: "up to date"
-  defp state_label(:unknown), do: "not checked"
-  defp state_label(:stopped), do: "stopped"
 end

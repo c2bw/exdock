@@ -8,16 +8,14 @@ defmodule ExdockWeb.HomepageLive.Presentation do
   """
 
   alias Exdock.ReadModel.Container
+  alias ExdockWeb.Commons.ContainerCells
   alias ExdockWeb.Commons.NodeSummary.ResourceSummary
 
-  @type container_state :: :problem | :outdated | :updated | :unknown | :stopped
   @type t :: %__MODULE__{
           node_rows: [{String.t(), map()}],
           resource_rows: map(),
-          fleet: [{String.t(), [%{name: String.t(), state: container_state()}]}]
+          fleet: [{String.t(), [ContainerCells.cell()]}]
         }
-
-  @known_image_statuses [:unknown, :outdated, :updated]
 
   defstruct node_rows: [], resource_rows: %{}, fleet: []
 
@@ -44,29 +42,18 @@ defmodule ExdockWeb.HomepageLive.Presentation do
     }
   end
 
+  @spec cells(t(), String.t()) :: [ContainerCells.cell()]
+  def cells(%__MODULE__{fleet: fleet}, node), do: Enum.find_value(fleet, [], fn {name, cells} -> name == node && cells end)
+
   # One entry per container, grouped by node and ordered by state so that equal
   # states sit together on the map.
   defp fleet(containers_by_node) do
     containers_by_node
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(fn {node, containers} ->
-      cells = Enum.map(containers, &%{name: Container.key(&1).name, state: container_state(&1)})
-      {to_string(node), Enum.sort_by(cells, &{state_order(&1.state), &1.name})}
+      {to_string(node), containers |> Enum.map(&{Container.key(&1).name, &1.core}) |> ContainerCells.build()}
     end)
   end
-
-  defp container_state(container) do
-    status = Container.image_status(container)
-
-    cond do
-      Container.restarting?(container) -> :problem
-      not Container.running?(container) -> :stopped
-      status in @known_image_statuses -> status
-      true -> :problem
-    end
-  end
-
-  defp state_order(state), do: Enum.find_index([:problem, :outdated, :updated, :unknown, :stopped], &(&1 == state))
 
   defp node_rows(%{by_node_string: nodes}) when is_map(nodes), do: Enum.sort(nodes)
   defp node_rows(_cluster_info), do: []

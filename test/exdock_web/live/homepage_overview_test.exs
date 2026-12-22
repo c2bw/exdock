@@ -16,7 +16,7 @@ defmodule ExdockWeb.HomepageOverviewTest do
   test "shows every container on the map and matching totals" do
     document = render_overview([:problem, :outdated, :outdated, :updated, :stopped])
 
-    assert document |> LazyHTML.query("#fleet-map .fleet-cell") |> Enum.count() == 5
+    assert document |> LazyHTML.query("#fleet-map .container-cell") |> Enum.count() == 5
     assert document |> LazyHTML.query(".cluster-ring-arc") |> Enum.count() == 4
     assert text(document, "#overview-containers") =~ "of 5 running"
     assert text(document, "#overview-problems dd") =~ "1"

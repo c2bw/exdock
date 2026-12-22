@@ -4,6 +4,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
   use ExdockWeb, :html
 
   alias Exdock.Datetime
+  alias ExdockWeb.Commons.ContainerCells
   alias ExdockWeb.Commons.NodeSummary.{Actions, HardwareUsage, Health, Indicators, ViewModel}
   alias ExdockWeb.PageLive.Utils.IdUtils
 
@@ -13,6 +14,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
   attr :node_metadata, :map, required: true
   attr :node_last_fetch, :any, required: true
   attr :node_info, :map, required: true
+  attr :containers_core, :map, required: true
   attr :containers_extended, :map, required: true
   attr :monitoring_enabled?, :boolean, required: true
   attr :clock_now, :any, required: true
@@ -32,6 +34,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
             fetch_staleness: Datetime.elapsed_to_staleness(assigns.node_last_fetch, assigns.clock_now),
             since_last_fetch: Datetime.elapsed_since(assigns.node_last_fetch, assigns.clock_now)
           }),
+        cells: assigns.containers_core |> Enum.map(fn {key, core} -> {key.name, core} end) |> ContainerCells.build(),
         modal_id: IdUtils.create_id("node-settings" <> assigns.id),
         settings_form: to_form(%{"node" => assigns.nodename, "key" => "web_ui", "val" => ""})
       )
@@ -65,7 +68,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
           </div>
         </div>
 
-        <Health.render model={@model} containers={@node_info.containers} />
+        <Health.render model={@model} containers={@node_info.containers} cells={@cells} />
       </header>
 
       <HardwareUsage.render

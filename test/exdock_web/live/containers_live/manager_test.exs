@@ -35,7 +35,7 @@ defmodule ExdockWeb.ContainersLive.ManagerTest do
     assert has_element?(view, "#container-manager-componentlogs-form")
     assert has_element?(view, "form[phx-submit='repository-url-update']")
     assert has_element?(view, "#container-manager-componentrepository-override")
-    assert has_element?(view, "#container-manager-componentrepository-url-form")
+    assert has_element?(view, "#container-manager-componentrepository-url-form [phx-update='ignore'] input[name='new_url']")
 
     assert has_element?(
              view,

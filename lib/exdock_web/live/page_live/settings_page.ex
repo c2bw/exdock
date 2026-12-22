@@ -153,16 +153,18 @@ defmodule ExdockWeb.PageLive.SettingsPage do
             </span>
             <span>JSON</span>
           </div>
-          <.input
-            type="textarea"
-            field={@form[:server_configuration]}
-            id="server_configuration_textarea"
-            placeholder="{}"
-            bg_color="bg-primary"
-            text_color="text-mid-visibility"
-            custom_classes="settings-configuration-textarea h-72 overflow-auto border-0 p-3 text-start text-xs tracking-tight font-mono sm:h-80"
-            spellcheck="false"
-          />
+          <.keep_draft id="server-configuration-field" saved={@form[:server_configuration].value}>
+            <.input
+              type="textarea"
+              field={@form[:server_configuration]}
+              id="server_configuration_textarea"
+              placeholder="{}"
+              bg_color="bg-primary"
+              text_color="text-mid-visibility"
+              custom_classes="settings-configuration-textarea h-72 overflow-auto border-0 p-3 text-start text-xs tracking-tight font-mono sm:h-80"
+              spellcheck="false"
+            />
+          </.keep_draft>
         </div>
 
         <button

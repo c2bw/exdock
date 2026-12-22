@@ -105,17 +105,19 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
         </div>
 
         <.form for={@form} id="repository-overrides-import-form" phx-submit="import_repository_overrides" class="mt-3">
-          <.input
-            type="textarea"
-            field={@form[:repositories_input]}
-            id="repositories_input"
-            label="Override rules"
-            rows="6"
-            placeholder="alpine:latest -> https://github.com/alpinelinux/docker-alpine"
-            bg_color="bg-primary-lighter"
-            text_color="text-high-visibility"
-            custom_classes="font-mono text-xs leading-5"
-          />
+          <.keep_draft id="repositories-input-field" saved={@repository_overrides}>
+            <.input
+              type="textarea"
+              field={@form[:repositories_input]}
+              id="repositories_input"
+              label="Override rules"
+              rows="6"
+              placeholder="alpine:latest -> https://github.com/alpinelinux/docker-alpine"
+              bg_color="bg-primary-lighter"
+              text_color="text-high-visibility"
+              custom_classes="font-mono text-xs leading-5"
+            />
+          </.keep_draft>
           <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-xs text-low-visibility">Existing image rules with the same name will be updated.</p>
 

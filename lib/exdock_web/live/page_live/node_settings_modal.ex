@@ -25,9 +25,7 @@ defmodule ExdockWeb.PageLive.NodeSettingsModal do
       >
         <.input type="hidden" field={@form[:node]} id={"nodesettings_node_input#{@node}"} />
         <.input type="hidden" field={@form[:key]} id={"nodesettings_key_input#{@node}"} />
-        <%!-- Live updates would reset the text being typed, so they are ignored until
-             the saved address changes, which changes the id and replaces the field. --%>
-        <div id={"#{@id}-field-#{:erlang.phash2(@settings.web_ui)}"} phx-update="ignore" data-modal-focus>
+        <.keep_draft id={"#{@id}-field"} saved={@settings.web_ui} data-modal-focus>
           <.input
             type="text"
             inputmode="url"
@@ -42,7 +40,7 @@ defmodule ExdockWeb.PageLive.NodeSettingsModal do
             custom_classes="px-3 py-2 font-mono text-sm"
             aria-describedby={@id <> "-help"}
           />
-        </div>
+        </.keep_draft>
         <p id={@id <> "-help"} class="mt-2 text-xs leading-5 text-low-visibility">
           Adds a link to this node's own interface, such as Portainer. Leave it empty to remove the link.
         </p>

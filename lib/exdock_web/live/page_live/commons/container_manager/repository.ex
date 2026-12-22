@@ -60,18 +60,20 @@ defmodule ExdockWeb.Commons.ContainerManager.Repository do
           value={@core.image_tag}
         />
         <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <.input
-            type="url"
-            field={@repository_form[:new_url]}
-            id={@id <> "new_url"}
-            label="New repository URL"
-            placeholder="https://github.com/organization/project"
-            autocomplete="url"
-            required
-            bg_color="bg-primary-lighter"
-            text_color="text-high-visibility"
-            custom_classes="font-mono text-xs"
-          />
+          <.keep_draft id={@id <> "new-url-field"} saved={{@core.image_tag, @core.repository_url}}>
+            <.input
+              type="url"
+              field={@repository_form[:new_url]}
+              id={@id <> "new_url"}
+              label="New repository URL"
+              placeholder="https://github.com/organization/project"
+              autocomplete="url"
+              required
+              bg_color="bg-primary-lighter"
+              text_color="text-high-visibility"
+              custom_classes="font-mono text-xs"
+            />
+          </.keep_draft>
           <button
             id={@id <> "repository-save"}
             type="submit"

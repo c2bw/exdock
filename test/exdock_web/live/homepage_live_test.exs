@@ -78,6 +78,7 @@ defmodule ExdockWeb.HomepageLiveTest do
       # The field keeps a draft through live updates until the saved address changes.
       field = "##{node_settings_form_id} [phx-update='ignore'] input[name='val']"
       assert has_element?(view, field)
+      assert has_element?(view, "#server-configuration-import-form [phx-update='ignore'] #server_configuration_textarea")
 
       view
       |> form("##{node_settings_form_id}", %{
@@ -185,6 +186,7 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#repository-overrides tr[id]")
       assert has_element?(view, "#repository-overrides-import-form")
       assert has_element?(view, "#repository-overrides-import-button")
+      assert has_element?(view, "#repository-overrides-import-form [phx-update='ignore'] #repositories_input")
     end
 
     test "submits repository overrides through the rendered settings form", %{conn: conn} do

@@ -227,6 +227,23 @@ defmodule ExdockWeb.CoreComponents do
   end
 
   @doc """
+  Keeps what someone is typing when the page receives a live update.
+
+  The fields inside are left alone until `saved`, the stored value they edit,
+  changes. They are then replaced, which also clears them after a save.
+  """
+  attr :id, :string, required: true
+  attr :saved, :any, required: true
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def keep_draft(assigns) do
+    ~H"""
+    <div id={"#{@id}-#{:erlang.phash2(@saved)}"} phx-update="ignore" {@rest}>{render_slot(@inner_block)}</div>
+    """
+  end
+
+  @doc """
   Explains why a page has nothing to show and what to do next.
   """
   attr :id, :string, required: true

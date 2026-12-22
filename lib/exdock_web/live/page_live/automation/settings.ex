@@ -138,16 +138,18 @@ defmodule ExdockWeb.Automation.Settings do
           phx-submit="set_cron"
         >
           <div class="automation-cron-field">
-            <.input
-              type="text"
-              field={@form[:cron_string]}
-              id="cron_input_string"
-              placeholder={@current_cron}
-              bg_color="bg-primary"
-              text_color="text-high-visibility"
-              custom_classes="text-start font-mono"
-              aria-label="Automation cron schedule"
-            />
+            <.keep_draft id="cron-input-field" saved={@current_cron}>
+              <.input
+                type="text"
+                field={@form[:cron_string]}
+                id="cron_input_string"
+                placeholder={@current_cron}
+                bg_color="bg-primary"
+                text_color="text-high-visibility"
+                custom_classes="text-start font-mono"
+                aria-label="Automation cron schedule"
+              />
+            </.keep_draft>
           </div>
           <button type="submit" class="control-lift-action automation-action-button">
             <.icon name="hero-check" class="h-3.5 w-3.5" />

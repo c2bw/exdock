@@ -16,47 +16,94 @@ defmodule ExdockWeb.ReleasesLiveTest do
       assert has_element?(view, "#releases-live-page")
       assert has_element?(view, "aside")
       assert has_element?(view, "#releases-fetch-button")
-      refute has_element?(view, "#releases-repositories-button")
-      assert has_element?(view, "#releases-sources-button[aria-controls='repositories_manager']", "Sources")
-      assert has_element?(view, "#repositories_manager #repositories_manager-component")
-      assert has_element?(view, "#repositories_manager-component > header")
-      assert has_element?(view, "#repositories_manager-title", "Sources & releases")
-      refute has_element?(view, "[aria-label='Sources summary']")
-      assert has_element?(view, "#repositories-manager-empty")
+      assert has_element?(view, "#releases-overview-header")
+      refute has_element?(view, "#releases-filters")
+      assert has_element?(view, "#releases-empty")
+      refute has_element?(view, "#releases-empty-fetch")
       assert has_element?(view, "#about-page")
       assert has_element?(view, "#settings-page")
     end
 
-    test "sources modal exposes repository links and refresh controls", %{conn: conn} do
-      %{repository: repository} = seed_repository_release()
-
+    test "lists every repository with its latest version and controls", %{conn: conn} do
+      %{repository: repository, version: version} = seed_repository_release()
+      encoded = ExdockWeb.PageLive.Utils.URLParam.encode(repository)
       {:ok, view, _html} = live(conn, ~p"/releases")
 
-      assert has_element?(
-               view,
-               "#repositories-manager-list a[href='#{repository}'][target='_blank'][rel='noopener noreferrer']"
-             )
-
-      assert has_element?(view, "#repositories-manager-list a[href='#{repository}']", repository)
+      assert has_element?(view, "#releases-group-unknown [data-role='release-row'] a[href='/releases/#{encoded}']")
+      assert has_element?(view, "[data-role='release-row'] .release-version", version)
 
       assert has_element?(
                view,
-               "#repositories-manager-list [data-role='repository-source'] button[phx-click='repository_releases_fetch'][phx-value-repository='#{repository}']"
+               "[data-role='release-row'] button[phx-click='repository_releases_fetch'][phx-value-repository='#{repository}']"
              )
 
-      assert has_element?(view, "#repositories-manager-list [data-role='repository-source']", "1 release")
+      refute has_element?(view, "#releases-empty")
     end
 
-    test "rebuilds cached release summaries when repository broadcasts arrive", %{conn: conn} do
+    test "filters repositories by status and text", %{conn: conn} do
       %{repository: repository} = seed_repository_release()
+      encoded = ExdockWeb.PageLive.Utils.URLParam.encode(repository)
+      row = "[data-role='release-row'] a[href='/releases/#{encoded}']"
       {:ok, view, _html} = live(conn, ~p"/releases")
 
-      assert has_element?(view, "#repositories-manager-list a[href='#{repository}']")
+      view |> element("#releases-filter-behind") |> render_click()
+      refute has_element?(view, row)
+      view |> element("#releases-filter-unknown") |> render_click()
+      assert has_element?(view, "#releases-filter-unknown[aria-pressed='true']")
+      assert has_element?(view, row)
+
+      view |> form("#releases-search-form", %{"filter" => %{"query" => "nothing-like-this"}}) |> render_change()
+      assert has_element?(view, "#releases-no-match")
+      view |> form("#releases-search-form", %{"filter" => %{"query" => "ALPINE"}}) |> render_change()
+      assert has_element?(view, row)
+
+      render_click(view, "releases_filter", %{"status" => "invented"})
+      assert has_element?(view, "#releases-filter-unknown[aria-pressed='true']")
+    end
+
+    test "shows the version a container runs next to the newer one", %{conn: conn} do
+      %{repository: repository, newest_version: newest} = seed_repository_releases()
+      {:ok, view, _html} = live(conn, ~p"/releases")
+
+      send(view.pid, {:containers, %{"node" => [running_container(repository, "example/app:v1.0")]}})
+
+      assert has_element?(view, "#releases-group-behind [data-role='release-row']", "v1.0")
+      assert has_element?(view, "#releases-group-behind .release-version-new", newest)
+    end
+
+    test "a repository without releases can be pointed to another address", %{conn: conn} do
+      # Another fetched repository keeps the page in its normal state.
+      seed_repository_release()
+      %{repository: repository} = seed_repository_releases()
+      wrong = "https://github.com/exdock/wrong-#{System.unique_integer([:positive])}"
+      {:ok, view, _html} = live(conn, ~p"/releases")
+      entry = Enum.find(entries(view), &(&1.repository.url == repository))
+
+      subscribe_to_operations!()
+      :ok = Exdock.Events.subscribe(:repositories)
+      render_submit(view, "release_repository_change", %{"repository" => repository, "new_url" => wrong})
+      assert %{status: :completed} = await_operation!(:set_image_repository_urls)
+
+      await_repository!(wrong)
+      _ = :sys.get_state(Exdock.Server.Broadcast)
+      assert %{status: :no_releases, images: images} = Enum.find(entries(view), &(&1.repository.url == wrong))
+      assert images == entry.images
+      row = ExdockWeb.PageLive.Utils.IdUtils.create_id("release_row_#{wrong}")
+      assert has_element?(view, "##{row}-form[phx-submit] [phx-update='ignore'] input[name='new_url']")
+
+      render_submit(view, "release_repository_change", %{"repository" => "unknown", "new_url" => wrong})
+      assert has_element?(view, "#flash-error", "Invalid repository change")
+    end
+
+    test "updates when repository broadcasts arrive", %{conn: conn} do
+      seed_repository_release()
+      {:ok, view, _html} = live(conn, ~p"/releases")
+      assert has_element?(view, "[data-role='release-row']")
 
       send(view.pid, {:repositories, []})
 
-      assert has_element?(view, "#repositories-manager-empty")
-      refute has_element?(view, "#repositories-manager-list a[href='#{repository}']")
+      assert has_element?(view, "#releases-empty")
+      refute has_element?(view, "[data-role='release-row']")
     end
 
     test "renders selected repository release list", %{conn: conn} do
@@ -71,9 +118,8 @@ defmodule ExdockWeb.ReleasesLiveTest do
       assert has_element?(view, "#release-history-items [data-role='release-history-item']")
       assert has_element?(view, "#sidebar-repositories-summary")
       assert has_element?(view, "#sidebar-repositories-summary", "Releases available")
-      assert has_element?(view, "p", version)
+      assert has_element?(view, "[data-role='release-history-item'] details[open]", version)
       assert has_element?(view, "time[data-role='repository-last-fetched']")
-      assert has_element?(view, "time[data-role='repository-last-fetched-relative']", "fetched")
       assert has_element?(view, "article[data-role='release-markdown'].release-markdown")
     end
 
@@ -101,6 +147,16 @@ defmodule ExdockWeb.ReleasesLiveTest do
       invalid_repository = Base.url_encode64(<<255>>, padding: false)
 
       assert {:error, {:live_redirect, %{to: "/releases"}}} = live(conn, "/releases/#{invalid_repository}")
+    end
+
+    test "hides pre-releases until asked", %{conn: conn} do
+      %{repository: repository} = seed_repository_releases(["v2.0.0-rc.1"])
+      encoded = ExdockWeb.PageLive.Utils.URLParam.encode(repository)
+      {:ok, view, _html} = live(conn, ~p"/releases/#{encoded}")
+
+      refute has_element?(view, "[data-role='release-history-item']", "v2.0.0-rc.1")
+      view |> element("#release-prerelease-toggle") |> render_click()
+      assert has_element?(view, "[data-role='release-history-item']", "v2.0.0-rc.1")
     end
 
     test "selected repository release list is newest-first and exposes repository fetch", %{conn: conn} do
@@ -164,7 +220,7 @@ defmodule ExdockWeb.ReleasesLiveTest do
     %{repository: repository, version: version}
   end
 
-  defp seed_repository_releases do
+  defp seed_repository_releases(extra_versions \\ []) do
     repository = "https://github.com/exdock/releases-#{System.unique_integer([:positive])}"
     newest_version = "v9.#{System.unique_integer([:positive])}.0"
     oldest_version = "v1.#{System.unique_integer([:positive])}.0"
@@ -172,6 +228,7 @@ defmodule ExdockWeb.ReleasesLiveTest do
     releases = [
       repository_release(repository, oldest_version, ~U[2026-01-01 12:00:00Z]),
       repository_release(repository, newest_version, ~U[2026-06-01 12:00:00Z])
+      | Enum.map(extra_versions, &repository_release(repository, &1, ~U[2026-03-01 12:00:00Z]))
     ]
 
     seed_repository_reference(repository)
@@ -223,6 +280,18 @@ defmodule ExdockWeb.ReleasesLiveTest do
       Exdock.Runtime.Coordinator.node_is_up(node_id, %{"platform" => "linux/amd64"})
 
     assert_repository_reference!(repository)
+  end
+
+  defp await_repository!(url) do
+    assert_receive {:exdock_event, :repositories, _revision, %{source: :repositories, data: repositories}}, 2_000
+    unless Enum.any?(repositories, &(&1.url == url)), do: await_repository!(url)
+  end
+
+  defp entries(view), do: :sys.get_state(view.pid).socket.assigns.repository_overview.entries
+
+  defp running_container(repository, image_tag) do
+    core = %{image_tag: image_tag, image_status: :updated, repository_url: repository, is_deleted: false}
+    %Exdock.ReadModel.Container{node: "node", name: "app", id: "app", core: core, extended: %{}}
   end
 
   defp html_position(html, text) do

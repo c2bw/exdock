@@ -1,6 +1,6 @@
 defmodule ExdockWeb.PageLive.Log do
   @moduledoc """
-  LiveComponent for rendering server log lines in page sidebars/modals.
+  LiveComponent for rendering server log lines in the activity panel.
 
   It receives already-collected log data from the parent LiveView and stays
   presentation-only.
@@ -18,34 +18,42 @@ defmodule ExdockWeb.PageLive.Log do
 
   def render(assigns) do
     ~H"""
-    <div class="flex border border-primary rounded bg-above-primary">
-      <div class="w-full">
-        <p
-          class="text-left mx-0 border-b border-primary bg-hover text-high-visibility hover:cursor-pointer"
-          phx-click={show_lazy_modal("log-component-modal")}
-        >
-          <.icon name="hero-clipboard-document-list" class="w-5 h-5 mb-1 mr-0" /> <span class="font-mono font-semibold">Log</span>
-        </p>
-
-        <div class="log-scroll w-full overflow-y-auto overflow-x-hidden max-h-96">
-          <table class="ms-0 me-1 mb-1.5 mt-1 font-mono text-xs text-low-visibility font-semibold w-48 lg:w-56">
-            <tbody class="log-entry-dividers text-left whitespace-nowrap">
-              <%= for logline <- if(@log == [], do: [placeholder(:no_log)], else: filter_entries(@log)) do %>
-                <%= if not logline.hidden do %>
-                  <ExdockWeb.PageLive.Log.Entry.render
-                    id={"logentry#{logline.id}" |> IdUtils.create_id()}
-                    entry_data={logline.entry_data}
-                    message_id={logline.message_id}
-                    message_data={logline.message_data}
-                  />
-                <% end %>
+    <div id={@id} class="flex min-h-0 flex-1 flex-col">
+      <div class="log-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
+        <table class="w-full font-mono text-xs font-semibold text-low-visibility">
+          <tbody class="log-entry-dividers whitespace-nowrap text-left">
+            <%= for logline <- if(@log == [], do: [placeholder(:no_log)], else: filter_entries(@log)) do %>
+              <%= if not logline.hidden do %>
+                <ExdockWeb.PageLive.Log.Entry.render
+                  id={"logentry#{logline.id}" |> IdUtils.create_id()}
+                  entry_data={logline.entry_data}
+                  message_id={logline.message_id}
+                  message_data={logline.message_data}
+                />
               <% end %>
-            </tbody>
-          </table>
-        </div>
+            <% end %>
+          </tbody>
+        </table>
       </div>
 
-      <.modal id="log-component-modal">
+      <div class="border-t border-secondary p-3">
+        <button
+          id="open-detailed-log"
+          type="button"
+          class="btn-secondary w-full px-3 py-2 text-xs"
+          phx-click={show_lazy_modal("log-component-modal")}
+        >
+          Open detailed log
+        </button>
+      </div>
+
+      <.modal
+        id="log-component-modal"
+        title="Activity log"
+        subtitle="The latest jobs and changes across your nodes, newest first."
+        icon="hero-queue-list"
+        max_width="max-w-3xl"
+      >
         <.live_component
           module={ExdockWeb.PageLive.LogModal}
           id="log-component-modal-lc"

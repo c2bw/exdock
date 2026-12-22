@@ -19,14 +19,14 @@ defmodule ExdockWeb.HomepageLive.AsideUserInput do
           id="homepage-registry-fetch-button"
           click="registry_fetch"
           text="fetch registry"
-          hint="Sync available images"
+          hint="Check for updates"
           icon="hero-bars-arrow-down"
         />
         <ExdockWeb.Components.Sidebar.action
           id="homepage-node-refresh-button"
           click="node_refresh_cluster"
           text="refresh nodes"
-          hint="Update cluster state"
+          hint="Reload node state"
           icon="hero-arrow-path"
         />
         <div class="pt-0.5 text-center">

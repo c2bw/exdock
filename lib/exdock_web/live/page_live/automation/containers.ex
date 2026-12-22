@@ -91,7 +91,7 @@ defmodule ExdockWeb.Automation.Containers do
             <.icon name="hero-arrow-up-circle" class="h-4 w-4" /> outdated
           </span>
         <% else %>
-          <span class="text-xxs text-low-visibility">—</span>
+          <span class="text-xs text-low-visibility">—</span>
         <% end %>
       </td>
 

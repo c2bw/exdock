@@ -10,18 +10,16 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.BuildCell do
     <%= case @build.mode do %>
       <% :comparison -> %>
         <p class="container-build-comparison">
-          <span class="text-xxs tracking-tighter">local</span><span class="text-xxs font-semibold tracking-tighter text-mid-visibility">[{@build.local}]</span>
+          <span class="text-xs tracking-tighter">local</span><span class="text-xs font-semibold tracking-tighter text-mid-visibility">[{@build.local}]</span>
           <%= if @build.remote do %>
-            <span class="text-xxs tracking-tighter">remote</span><span class="text-xxs font-semibold tracking-tighter text-mid-visibility">[{@build.remote}]</span>
+            <span class="text-xs tracking-tighter">remote</span><span class="text-xs font-semibold tracking-tighter text-mid-visibility">[{@build.remote}]</span>
             → <span class="font-semibold tracking-tighter text-high-visibility">{@build.age_days}</span>
-            <span class="text-xxs tracking-tighter">days</span>
+            <span class="text-xs tracking-tighter">days</span>
           <% end %>
         </p>
       <% :current -> %>
         <p class="container-build-date">
-          <span class="text-xs font-semibold tracking-tighter text-high-visibility">
-            {@build.local}
-          </span>
+          <time datetime={@build.local} title={@build.local}>{@build.relative}</time>
         </p>
     <% end %>
     """

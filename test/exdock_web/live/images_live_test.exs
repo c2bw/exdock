@@ -15,7 +15,7 @@ defmodule ExdockWeb.ImagesLiveTest do
       assert has_element?(view, "#images-live-page")
       assert has_element?(view, "aside")
       assert has_element?(view, "#images-node-refresh-button")
-      assert has_element?(view, "#images-registries-button")
+      assert has_element?(view, "#images-live-page")
       assert has_element?(view, "#about-page")
       assert has_element?(view, "#settings-page")
     end
@@ -37,7 +37,11 @@ defmodule ExdockWeb.ImagesLiveTest do
 
       assert has_element?(view, "##{modal_component_id} td", image_id)
       assert has_element?(view, "##{images_list_id} table")
-      assert has_element?(view, "##{cleanup_button_id}[phx-click='image_delete_unused']")
+      assert has_element?(view, "#sidebar-registries li")
+      # Deleting takes two steps, and the first one never sends the event.
+      assert has_element?(view, "##{cleanup_button_id}[phx-click*='image_delete_unused']")
+      assert has_element?(view, "##{cleanup_button_id}-confirm.hidden ##{cleanup_button_id}-cancel")
+      refute has_element?(view, "##{cleanup_button_id}-ask[phx-click*='image_delete']")
     end
 
     test "rebuilds cached image summaries when image broadcasts arrive", %{conn: conn} do
@@ -95,7 +99,7 @@ defmodule ExdockWeb.ImagesLiveTest do
       {:ok, view, _html} = live(conn, ~p"/images")
 
       view
-      |> element("button[phx-click='image_delete'][phx-value-imageid='#{image_id}']")
+      |> element("button[id$='-delete'][phx-value-imageid='#{image_id}']")
       |> render_click()
 
       assert has_element?(view, "#images-live-page")
@@ -130,7 +134,7 @@ defmodule ExdockWeb.ImagesLiveTest do
 
       assert has_element?(
                view,
-               "button[phx-click='image_delete'][phx-value-nodename='images_node'][phx-value-imageid='img-harness']"
+               "button[id$='-delete'][phx-value-nodename='images_node'][phx-value-imageid='img-harness']"
              )
 
       assert has_element?(
@@ -148,7 +152,7 @@ defmodule ExdockWeb.ImagesLiveTest do
       assert has_element?(view, "#last-images-list-event", "image_delete_lock:img-harness")
 
       view
-      |> element("button[phx-click='image_delete'][phx-value-imageid='img-harness']")
+      |> element("button[id$='-delete'][phx-value-imageid='img-harness']")
       |> render_click()
 
       assert has_element?(view, "#last-images-list-event", "image_delete:img-harness")

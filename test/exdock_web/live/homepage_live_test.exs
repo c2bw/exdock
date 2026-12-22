@@ -25,12 +25,29 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "aside[aria-label='Cluster controls']")
       assert has_element?(view, "#homepage-registry-fetch-button")
       assert has_element?(view, "#homepage-node-refresh-button")
-      assert has_element?(view, "#sidebar-resource-summary")
+      assert has_element?(view, "#cluster-overview #overview-updates")
+      assert has_element?(view, "#cluster-overview #overview-containers")
       assert has_element?(view, "#sidebar-footer nav[aria-label='Exdock resources']")
       assert has_element?(view, "#sidebar-about-button", "About")
       assert has_element?(view, "#sidebar-github-link", "GitHub")
       assert has_element?(view, "#about-page")
       assert has_element?(view, "#settings-page")
+    end
+
+    test "marks the current page and exposes the drawer and activity controls", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+
+      assert has_element?(view, "#nav-homepage-index[aria-current='page']")
+      refute has_element?(view, "#nav-images-index[aria-current]")
+      assert has_element?(view, "#sidebar-toggle[aria-controls='left-sidebar'][aria-expanded='false']")
+      assert has_element?(view, "#left-sidebar nav[aria-label='Mobile navigation'] a[aria-current='page']")
+      assert has_element?(view, "#activity-toggle[aria-controls='activity-panel']")
+      assert has_element?(view, "#activity-panel #activity-log")
+      assert has_element?(view, "#activity-panel[phx-click-away]")
+      refute has_element?(view, "#left-sidebar #activity-log")
+
+      view |> element("#open-detailed-log") |> render_click()
+      assert has_element?(view, "#log-modal-entries")
     end
 
     test "renders seeded node summary on load", %{conn: conn} do
@@ -42,7 +59,8 @@ defmodule ExdockWeb.HomepageLiveTest do
       node_settings_form_id = IdUtils.create_id("node-settings-component" <> summary_id) <> "-form"
 
       assert has_element?(view, "#homepage-index")
-      assert has_element?(view, "##{summary_id}-header")
+      assert has_element?(view, "#node-cards ##{summary_id}-header")
+      refute has_element?(view, "#no-nodes")
       assert has_element?(view, "##{summary_id}-header p", node)
       assert has_element?(view, "##{node_settings_form_id}")
     end
@@ -55,6 +73,12 @@ defmodule ExdockWeb.HomepageLiveTest do
       node_settings_form_id = IdUtils.create_id("node-settings-component" <> summary_id) <> "-form"
       web_ui = "https://#{node}.example"
       subscribe_to_operations!()
+      :ok = Exdock.Events.subscribe(:cluster)
+
+      # The field keeps a draft through live updates until the saved address changes.
+      field = "##{node_settings_form_id} [phx-update='ignore'] input[name='val']"
+      assert has_element?(view, field)
+      assert has_element?(view, "#server-configuration-import-form [phx-update='ignore'] #server_configuration_textarea")
 
       view
       |> form("##{node_settings_form_id}", %{
@@ -67,6 +91,15 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert %{status: :completed} = await_operation!(:change_node_setting)
       configuration = Exdock.ReadModel.page([]).server_configuration
       assert Exdock.Configuration.node_settings(configuration, node).web_ui == web_ui
+
+      # Wait for the broadcast with the saved address, then for the page to handle it.
+      assert_receive {:exdock_event, :cluster, _revision,
+                      %{source: :server_configuration, data: %{nodes_settings: %{^node => %{web_ui: ^web_ui}}}}},
+                     1_000
+
+      _ = :sys.get_state(Exdock.Server.Broadcast)
+      _ = :sys.get_state(view.pid)
+      assert has_element?(view, "#{field}[value='#{web_ui}']")
     end
 
     test "dispatches node/registry actions without leaving homepage", %{conn: conn} do
@@ -153,6 +186,7 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#repository-overrides tr[id]")
       assert has_element?(view, "#repository-overrides-import-form")
       assert has_element?(view, "#repository-overrides-import-button")
+      assert has_element?(view, "#repository-overrides-import-form [phx-update='ignore'] #repositories_input")
     end
 
     test "submits repository overrides through the rendered settings form", %{conn: conn} do

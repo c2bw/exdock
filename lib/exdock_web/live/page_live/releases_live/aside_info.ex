@@ -2,18 +2,14 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
   use ExdockWeb, :html
 
   attr :id, :string, required: true
-  attr :modals_to_render, :map, required: true
   attr :releases_page_count, :map, required: true
-  attr :log, :list, required: true
 
   def render(assigns) do
     repositories_count = assigns.releases_page_count |> Map.values() |> Enum.sum()
     assigns = assign(assigns, :repositories_count, repositories_count)
 
     ~H"""
-    <div class="flex flex-col flex-grow space-y-2 mt-4">
-      <div class="flex flex-grow items-end"></div>
-      <ExdockWeb.PageLive.Log.render id="aside-images-log" modals_to_render={@modals_to_render} log={@log} />
+    <div class="mt-4">
       <%= if @repositories_count > 0 do %>
         <section
           id="sidebar-repositories-summary"
@@ -31,19 +27,19 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
                   Repositories
                 </p>
 
-                <p class="font-mono text-xxs text-low-visibility">Release sources</p>
+                <p class="font-mono text-xs text-low-visibility">Release sources</p>
               </div>
             </div>
             <span class="sidebar-count" aria-label={"#{@repositories_count} repositories total"}>{@repositories_count}</span>
           </div>
 
           <div class="space-y-1">
-            <.page_state name="Ready" description="Releases available" page={:ok} count={@releases_page_count} />
-            <.page_state name="Unknown" description="Awaiting status" page={:unknown} count={@releases_page_count} />
-            <.page_state name="Not found" description="No releases page" page={:not_found} count={@releases_page_count} />
-            <.page_state name="Rate limited" description="Provider throttled" page={:rate_limit} count={@releases_page_count} />
-            <.page_state name="Unsupported" description="Provider unsupported" page={:unsupported} count={@releases_page_count} />
-            <.page_state name="Error" description="Release fetch failed" page={:error} count={@releases_page_count} />
+            <.state_row name="Ready" description="Releases available" page={:ok} count={@releases_page_count} />
+            <.state_row name="Unknown" description="Awaiting status" page={:unknown} count={@releases_page_count} />
+            <.state_row name="Not found" description="No releases page" page={:not_found} count={@releases_page_count} />
+            <.state_row name="Rate limited" description="Provider throttled" page={:rate_limit} count={@releases_page_count} />
+            <.state_row name="Unsupported" description="Provider unsupported" page={:unsupported} count={@releases_page_count} />
+            <.state_row name="Error" description="Release fetch failed" page={:error} count={@releases_page_count} />
           </div>
         </section>
       <% end %>
@@ -51,7 +47,7 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
     """
   end
 
-  defp page_state(assigns) do
+  defp state_row(assigns) do
     assigns =
       assign(assigns,
         icon: page_state_to_icon(assigns.page),
@@ -74,7 +70,7 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
         <div class="min-w-0 flex-1">
           <p class="truncate font-mono text-xs font-semibold text-high-visibility">{@name}</p>
 
-          <p class="truncate font-mono text-[0.625rem] text-low-visibility">{@description}</p>
+          <p class="text-xs text-low-visibility">{@description}</p>
         </div>
 
         <span
@@ -90,6 +86,10 @@ defmodule ExdockWeb.ReleasesLive.AsideInfo do
     <% end %>
     """
   end
+
+  @doc "A repository that was never checked has no state to report yet."
+  def page_state(%{last_check: nil}), do: :unknown
+  def page_state(%{state: state}), do: state
 
   def page_state_to_icon(:unknown), do: "hero-question-mark-circle"
   def page_state_to_icon(:ok), do: "hero-check-circle"

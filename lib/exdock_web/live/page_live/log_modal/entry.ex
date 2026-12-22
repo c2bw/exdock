@@ -1,146 +1,161 @@
 defmodule ExdockWeb.PageLive.LogModal.Entry do
+  @moduledoc "One item of the detailed activity timeline."
+
   use ExdockWeb, :html
-  alias ExdockWeb.PageLive.Log
-  alias ExdockWeb.PageLive.Log.EntryComponents
-  alias ExdockWeb.PageLive.Log.EntryViewModel
+
   alias Exdock.Datetime
+  alias ExdockWeb.PageLive.Log
+  alias ExdockWeb.PageLive.Log.{EntryComponents, EntryViewModel}
+  alias ExdockWeb.PageLive.LogModal.Timeline
 
   attr :id, :string, required: true
-  attr :entry_data, :any, required: true
-  attr :message_id, :atom, required: true
-  attr :message_data, :any, required: true
-  attr :start_time, :any, required: true
-  attr :end_time, :any, required: true
-  attr :automated, :boolean, required: true
+  attr :item, :map, required: true, doc: "a `Timeline` item"
 
   def render(assigns) do
+    [%{log: log, view: view} = entry | _rest] = assigns.item.entries
+
     assigns =
-      assigns
-      |> assign(:entry, EntryViewModel.build(assigns.message_id, assigns.message_data))
-      |> assign(:entry_status, EntryViewModel.status(assigns.entry_data))
+      assign(assigns,
+        log: log,
+        view: view,
+        problem?: Enum.any?(assigns.item.entries, &Timeline.problem?/1),
+        icon: entry_icon(entry)
+      )
 
     ~H"""
-    <tr id={@id} class="first-divider-subtle-x">
-      <td class="w-1/12 ps-2 pe-2 text-center">
-        <%= if @automated do %>
-          <span class="text-low-visibility">
-            <.icon name="hero-calendar" class="w-3 h-3 lg:w-4 lg:h-4 mb-0.5 mr-0" />
-          </span>
-        <% end %>
-      </td>
+    <li id={@id} class="log-timeline-item" data-kind={@item.kind} data-problem={@problem?}>
+      <span class={["log-timeline-icon", if(@problem?, do: "text-error", else: @icon.text_color)]} aria-hidden="true">
+        <.icon name={@icon.icon} class="size-4" />
+      </span>
 
-      <td class="w-1/12 ps-2 pe-2 text-center">
-        <EntryComponents.status_icon status={@entry_status} />
-      </td>
-
-      <td class="w-1/12 ps-2 pe-2 text-center">
-        <%= if not is_nil(@end_time)  do %>
-          <span class="text-xs tracking-tighter">
-            {DateTime.diff(@end_time, @start_time, :millisecond) / 1000}s
-          </span>
-        <% end %>
-      </td>
-
-      <td class="w-3/12 ps-2 pe-2 text-center">
-        <span class="text-xs tracking-tighter">{@start_time |> Datetime.utc_to_timezone() |> Datetime.prettify(:millisecond)}</span>
-      </td>
-
-      <td class="w-6/12 ps-2 pe-2">
-        <%= case @entry.kind do %>
-          <% :container_status -> %>
-            <.container_status_entry
-              name={@entry.name}
-              node={@entry.node}
-              old_status={@entry.old_status}
-              new_status={@entry.new_status}
-            />
-          <% :text -> %>
-            <.simple_text text={@entry.text} />
-          <% :releases_fetch -> %>
-            <.releases_entry text={@entry.text} new_releases_count={@entry.new_releases_count} />
-          <% :node_refresh -> %>
-            <%= if @entry.detailed? do %>
-              <.refresh_entry entry={@entry} />
+      <div class="min-w-0 flex-1 pt-0.5">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+          <div class="min-w-0 break-words text-sm font-medium text-high-visibility">
+            <%= if @item.kind == :changes do %>
+              {length(@item.entries)} container status changes
             <% else %>
-              <.text_with_list text={@entry.text} list={@entry.nodes} />
+              <.headline view={@view} />
             <% end %>
-          <% :list -> %>
-            <.text_with_list text={@entry.detailed_text} list={@entry.list} />
-          <% :node_action -> %>
-            <.simple_text text={@entry.detailed_text} />
-          <% :node_state -> %>
-            <p><span class={@entry.text_color}>{@entry.text}</span> [{@entry.node}]</p>
-          <% :limited_entries -> %>
-          <% :unknown -> %>
-        <% end %>
-      </td>
-    </tr>
+          </div>
+          <p class="flex shrink-0 items-center gap-2 text-xs tabular-nums text-low-visibility">
+            <span :if={@log.is_automated} class="inline-flex items-center gap-1">
+              <.icon name="hero-calendar" class="size-3.5" /> Automated
+            </span>
+            <span :if={@log.end_time}>{DateTime.diff(@log.end_time, @log.start_time, :millisecond) / 1000}s</span>
+            <time datetime={DateTime.to_iso8601(@log.start_time)}>
+              {@log.start_time |> Datetime.utc_to_timezone() |> Datetime.prettify()}
+            </time>
+          </p>
+        </div>
+
+        <ul :if={@item.kind == :changes} class="mt-1.5 space-y-1">
+          <li :for={change <- @item.entries}><.container_status view={change.view} /></li>
+        </ul>
+        <.details :if={@item.kind == :entry} id={"#{@id}-details"} view={@view} />
+      </div>
+    </li>
     """
   end
 
-  defp simple_text(assigns) do
+  defp entry_icon(%{log: %{entry_data: %{status: _status} = data}}), do: EntryViewModel.status(data)
+  defp entry_icon(%{view: %{kind: :node_state, text_color: color}}), do: %{icon: "hero-server-stack", text_color: color}
+  defp entry_icon(%{view: %{kind: :container_status}}), do: %{icon: "hero-cube", text_color: "text-eye"}
+  defp entry_icon(_entry), do: %{icon: "hero-information-circle", text_color: "text-low-visibility"}
+
+  attr :view, :map, required: true
+
+  defp headline(assigns) do
     ~H"""
-    <p>{@text}</p>
+    <%= case @view.kind do %>
+      <% :container_status -> %>
+        <.container_status view={@view} />
+      <% :releases_fetch -> %>
+        {@view.text} <EntryComponents.release_count count={@view.new_releases_count} />
+      <% :node_refresh -> %>
+        {@view.text} <EntryComponents.refresh_counts counts={@view.counts} />
+      <% :node_state -> %>
+        <span class={@view.text_color}>{@view.text}</span> {@view.node}
+      <% :unknown -> %>
+        {@view.message_id |> to_string() |> String.replace("_", " ")}
+      <% :limited_entries -> %>
+      <% _text -> %>
+        {Map.get(@view, :detailed_text, @view.text)}
+    <% end %>
     """
   end
 
-  defp text_with_list(assigns) do
-    ~H"""
-    <p>{@text} <span class="tracking-tighter">{@list |> inspect()}</span></p>
-    """
-  end
+  attr :view, :map, required: true
 
-  defp container_status_entry(assigns) do
+  defp container_status(assigns) do
     ~H"""
-    <p>
-      <span class={Log.container_status_to_text_color(@new_status)}>{@name}</span>
-      <EntryComponents.container_transition old_status={@old_status} new_status={@new_status} />
-      <span>{"node=[#{@node}]"}</span>
+    <p class="flex flex-wrap items-center gap-x-2 text-xs">
+      <span class={["break-all font-mono font-semibold", Log.container_status_to_text_color(@view.new_status)]}>
+        {@view.name}
+      </span>
+      <EntryComponents.container_transition old_status={@view.old_status} new_status={@view.new_status} />
+      <span class="text-mid-visibility">{status_label(@view.new_status)}</span>
+      <span class="text-low-visibility">on {@view.node}</span>
     </p>
     """
   end
 
-  defp releases_entry(assigns) do
-    ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48">
-      {@text}
-      <EntryComponents.release_count count={@new_releases_count} />
-    </p>
-    """
-  end
+  attr :id, :string, required: true
+  attr :view, :map, required: true
 
-  defp refresh_entry(assigns) do
+  defp details(%{view: %{kind: :node_refresh}} = assigns) do
     ~H"""
-    <details>
-      <summary>
-        <EntryComponents.refresh_counts counts={@entry.counts} />
-        {@entry.text}
-        <span class="tracking-tighter">{@entry.nodes |> inspect()}</span>
+    <p class="mt-0.5 break-words text-xs text-low-visibility">{Enum.join(@view.nodes, ", ")}</p>
+    <details :if={@view.detailed?} id={@id} class="mt-1 text-xs" phx-hook="CollapsibleState">
+      <summary class="w-fit cursor-pointer text-low-visibility transition-colors hover:text-[var(--accent)]">
+        Show {length(@view.changes)} {if(length(@view.changes) == 1, do: "change", else: "changes")}
       </summary>
-
-      <%= for {n,c,s} <- @entry.changes do %>
-        <p>
-          <%= case s do %>
-            <% {:new, _} -> %>
-              <.container_change_icon color="text-green-800" container={c} node={n} icon="hero-plus" />
-            <% {:ok, :vanished} -> %>
-              <.container_change_icon color="text-yellow-800" container={c} node={n} icon="hero-minus" />
-            <% {:ok, true} -> %>
-              <.container_change_icon color="text-lime-800" container={c} node={n} icon="hero-arrow-long-up" />
-            <% {:ok, false} -> %>
-              <.container_change_icon color="text-amber-800" container={c} node={n} icon="hero-arrow-long-down" />
-            <% {:error, _error} -> %>
-              <.container_change_icon color="text-error" container={c} node={n} icon="hero-exclamation-triangle" />
-          <% end %>
-        </p>
-      <% end %>
+      <ul class="mt-1.5 space-y-1">
+        <.change
+          :for={{node, container, status} <- @view.changes}
+          node={node}
+          container={container}
+          presentation={change_presentation(status)}
+        />
+      </ul>
     </details>
     """
   end
 
-  defp container_change_icon(assigns) do
+  defp details(%{view: %{kind: :list}} = assigns) do
     ~H"""
-    <span class={@color}><.icon name={@icon} class="w-3 h-3 ms-0 mb-0 mr-0" />{"#{@container} [#{@node}]"}</span>
+    <p class="mt-0.5 break-words font-mono text-xs text-low-visibility">{Enum.map_join(@view.list, ", ", &list_item/1)}</p>
     """
   end
+
+  defp details(assigns), do: ~H""
+
+  attr :node, :any, required: true
+  attr :container, :any, required: true
+  attr :presentation, :map, required: true
+
+  defp change(assigns) do
+    ~H"""
+    <li class="flex flex-wrap items-center gap-x-2">
+      <.icon name={@presentation.icon} class={["size-3.5", @presentation.color]} />
+      <span class="break-all font-mono font-semibold text-mid-visibility">{@container}</span>
+      <span class={@presentation.color}>{@presentation.label}</span>
+      <span class="text-low-visibility">on {@node}</span>
+    </li>
+    """
+  end
+
+  defp change_presentation({:new, _state}), do: %{icon: "hero-plus", color: "text-green-800", label: "added"}
+  defp change_presentation({:ok, :vanished}), do: %{icon: "hero-minus", color: "text-yellow-800", label: "removed"}
+  defp change_presentation({:ok, true}), do: %{icon: "hero-arrow-long-up", color: "text-lime-700", label: "started"}
+  defp change_presentation({:ok, false}), do: %{icon: "hero-arrow-long-down", color: "text-amber-700", label: "stopped"}
+  defp change_presentation({:error, _error}), do: %{icon: "hero-exclamation-triangle", color: "text-error", label: "failed"}
+
+  defp status_label(:updated), do: "up to date"
+  defp status_label(:outdated), do: "outdated"
+  defp status_label(:unknown), do: "not checked"
+  defp status_label(:new_container), do: "new"
+  defp status_label(_error), do: "check failed"
+
+  defp list_item(item) when is_binary(item), do: item
+  defp list_item(item), do: inspect(item)
 end

@@ -10,7 +10,6 @@ defmodule ExdockWeb.Commons.NodeSummary do
 
   alias Exdock.Datetime
   alias ExdockWeb.Commons.NodeSummary.Actions
-  alias ExdockWeb.Commons.NodeSummary.HardwareUsage
   alias ExdockWeb.Commons.NodeSummary.Overview
   alias ExdockWeb.Commons.NodeSummary.Status
   alias ExdockWeb.Commons.NodeSummary.ViewModel
@@ -23,13 +22,7 @@ defmodule ExdockWeb.Commons.NodeSummary do
   attr :node_settings, :any, required: true
   attr :node_last_fetch, :any, required: true
   attr :node_info, :map, required: true
-  attr :node_metadata, :map, default: %{}
-  attr :containers, :any, default: []
-  attr :containers_extended, :map, default: %{}
-  attr :resource_rows, :list, default: nil
-  attr :show_hardware_usage, :boolean, default: false
   attr :clock_now, :any, required: true
-  attr :modals_to_render, :map, default: %{}
 
   def render(assigns) do
     assigns =
@@ -65,25 +58,19 @@ defmodule ExdockWeb.Commons.NodeSummary do
         ></span>
         <div class="relative flex min-h-12 list-none cursor-pointer flex-nowrap items-center rounded-xl text-high-visibility">
           <Overview.render model={@view_model} /> <Status.render model={@view_model} />
-          <Actions.render model={@view_model} modal_id={@modal_id} />
+          <div class="ms-auto pe-3">
+            <Actions.render model={@view_model} modal_id={@modal_id} labels?={true} />
+          </div>
         </div>
       </div>
 
-      <HardwareUsage.render
-        :if={assigns[:show_hardware_usage] && @view_model.resource_rows != []}
-        id={"#{@id}-hardware-usage"}
-        platform={@view_model.platform}
-        rows={@view_model.resource_rows}
+      <ExdockWeb.PageLive.NodeSettingsModal.render
+        id={IdUtils.create_id("node-settings-component" <> @id)}
+        modal_id={@modal_id}
+        form={@node_settings_form}
+        settings={@node_settings}
+        node={@nodename}
       />
-
-      <.modal id={@modal_id}>
-        <ExdockWeb.PageLive.NodeSettingsModal.render
-          id={IdUtils.create_id("node-settings-component" <> @id)}
-          form={@node_settings_form}
-          settings={@node_settings}
-          node={@nodename}
-        />
-      </.modal>
     </div>
     """
   end

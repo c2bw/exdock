@@ -17,7 +17,6 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
     socket =
       socket
       |> assign(assigns)
-      |> assign(:override_count, length(overrides))
       |> assign_new(:form, fn -> to_form(%{}) end)
       |> stream(:overrides, overrides,
         reset: true,
@@ -31,40 +30,18 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
   def render(assigns) do
     ~H"""
     <div id="repository-overrides-manager" class="min-w-0">
-      <div class="flex items-start gap-3 pr-10">
-        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-eye">
-          <.icon name="hero-link" class="h-5 w-5" />
-        </span>
-
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id={@modal_id <> "-title"} class="text-lg font-semibold tracking-tight text-high-visibility">
-              Repository overrides
-            </h2>
-
-            <span class="rounded-full border border-primary bg-primary px-2 py-0.5 text-[0.675rem] font-semibold text-mid-visibility">
-              {@override_count}
-            </span>
-          </div>
-
-          <p id={@modal_id <> "-description"} class="mt-1 text-xs leading-5 text-low-visibility">
-            Map container images to their source repositories for release discovery and metadata.
-          </p>
-        </div>
-      </div>
-
-      <section aria-labelledby="current-overrides-heading" class="mt-6">
+      <section aria-labelledby="current-overrides-heading">
         <div class="mb-2 flex items-end justify-between gap-3">
           <div>
             <h3 id="current-overrides-heading" class="text-sm font-semibold text-high-visibility">Current rules</h3>
 
-            <p class="mt-0.5 text-[0.675rem] text-low-visibility">Image names are matched independently of their tag.</p>
+            <p class="mt-0.5 text-xs text-low-visibility">Image names are matched independently of their tag.</p>
           </div>
         </div>
 
         <div class="max-h-64 overflow-auto rounded-xl border border-primary bg-primary">
-          <table class="w-full min-w-[34rem] border-collapse text-left">
-            <thead class="sticky top-0 z-10 bg-secondary text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">
+          <table class="card-table w-full border-collapse text-left">
+            <thead class="sticky top-0 z-10 bg-secondary text-xs font-semibold uppercase tracking-wider text-low-visibility">
               <tr>
                 <th class="px-4 py-2.5">Image</th>
 
@@ -76,11 +53,11 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
 
             <tbody id="repository-overrides" phx-update="stream" class="divide-y divide-primary">
               <tr id="repository-overrides-empty" class="hidden only:table-row">
-                <td colspan="3" class="px-4 py-8 text-center">
+                <td colspan="3" data-wide class="px-4 py-8 text-center">
                   <.icon name="hero-link-slash" class="h-5 w-5 text-low-visibility" />
                   <p class="mt-2 text-xs font-medium text-mid-visibility">No custom rules yet</p>
 
-                  <p class="mt-0.5 text-[0.675rem] text-low-visibility">Import a rule below to add the first override.</p>
+                  <p class="mt-0.5 text-xs text-low-visibility">Import a rule below to add the first override.</p>
                 </td>
               </tr>
 
@@ -89,20 +66,20 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
                 id={dom_id}
                 class="group text-xs text-mid-visibility transition-colors hover:bg-secondary"
               >
-                <td class="px-4 py-3 font-mono font-semibold text-high-visibility">{name}</td>
+                <td data-wide class="break-all px-4 py-3 font-mono font-semibold text-high-visibility">{name}</td>
 
-                <td class="px-1 py-3 text-center text-low-visibility">
+                <td class="px-1 py-3 text-center text-low-visibility max-lg:hidden">
                   <.icon name="hero-arrow-right" class="h-3.5 w-3.5" />
                 </td>
 
-                <td class="px-4 py-3">
+                <td data-wide class="px-4 py-3">
                   <a
                     href={repository_url}
                     target="_blank"
                     rel="noreferrer"
                     class="inline-flex items-center gap-1.5 font-mono transition hover:text-high-visibility"
                   >
-                    <span>{repository_url}</span>
+                    <span class="break-all">{repository_url}</span>
                     <.icon name="hero-arrow-top-right-on-square" class="h-3.5 w-3.5 shrink-0 opacity-60" />
                   </a>
                 </td>
@@ -121,26 +98,28 @@ defmodule ExdockWeb.PageLive.RepositoryOverridesManager do
           <div>
             <h3 id="import-overrides-heading" class="text-sm font-semibold text-high-visibility">Bulk import</h3>
 
-            <p class="mt-0.5 text-[0.675rem] leading-5 text-low-visibility">
+            <p class="mt-0.5 text-xs leading-5 text-low-visibility">
               Enter one rule per line using <code class="rounded bg-secondary px-1 py-0.5 font-mono text-mid-visibility">image -&gt; URL</code>.
             </p>
           </div>
         </div>
 
         <.form for={@form} id="repository-overrides-import-form" phx-submit="import_repository_overrides" class="mt-3">
-          <.input
-            type="textarea"
-            field={@form[:repositories_input]}
-            id="repositories_input"
-            label="Override rules"
-            rows="6"
-            placeholder="alpine:latest -> https://github.com/alpinelinux/docker-alpine"
-            bg_color="bg-primary-lighter"
-            text_color="text-high-visibility"
-            custom_classes="font-mono text-xs leading-5"
-          />
+          <.keep_draft id="repositories-input-field" saved={@repository_overrides}>
+            <.input
+              type="textarea"
+              field={@form[:repositories_input]}
+              id="repositories_input"
+              label="Override rules"
+              rows="6"
+              placeholder="alpine:latest -> https://github.com/alpinelinux/docker-alpine"
+              bg_color="bg-primary-lighter"
+              text_color="text-high-visibility"
+              custom_classes="font-mono text-xs leading-5"
+            />
+          </.keep_draft>
           <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-[0.675rem] text-low-visibility">Existing image rules with the same name will be updated.</p>
+            <p class="text-xs text-low-visibility">Existing image rules with the same name will be updated.</p>
 
             <button
               id="repository-overrides-import-button"

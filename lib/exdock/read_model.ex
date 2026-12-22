@@ -39,7 +39,7 @@ defmodule Exdock.ReadModel do
       Repository.default(repository_url)
   end
 
-  @spec repository_overview([Repository.t()]) :: RepositoryOverview.t()
-  def repository_overview(repositories) when is_list(repositories),
-    do: RepositoryOverview.from_repositories(repositories)
+  @spec repository_overview([Repository.t()], map(), map()) :: RepositoryOverview.t()
+  def repository_overview(repositories, containers, images) when is_list(repositories),
+    do: RepositoryOverview.from_repositories(repositories, containers, images)
 end

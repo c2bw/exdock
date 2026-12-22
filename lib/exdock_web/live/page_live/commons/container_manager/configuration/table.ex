@@ -11,126 +11,61 @@ defmodule ExdockWeb.Commons.ContainerManager.Configuration.Table do
 
   def render(assigns) do
     ~H"""
-    <div class="ms-1 mt-0 mb-2 overflow-auto rounded-lg bg-primary font-mono">
-      <table class="m-0 w-full table-auto rounded text-center font-mono">
-        <tbody class="first-row-divider-subtle divide-y divide-tertiary whitespace-nowrap">
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Created</td>
-            <td class="ps-2 text-xs">
-              {@core.configuration.created |> Datetime.from_string()}
-            </td>
-          </tr>
+    <dl id={@id} class="details-grid modal-card">
+      <.detail label="Image">{@core.configuration.image_name_with_id}</.detail>
+      <.detail label="Size">{@core.image_size_human}</.detail>
+      <.detail label="Created">{Datetime.from_string(@core.configuration.created)}</.detail>
+      <.detail :if={@core.is_running} label="Started">{Datetime.as_string(@core.state.started_at)}</.detail>
+      <.detail :if={not @core.is_running} label="Stopped">{Datetime.as_string(@core.state.finished_at)}</.detail>
+      <div :if={@core.is_running}>
+        <dt>Uptime</dt>
+        <dd id={@id <> "-uptime"}>{Datetime.elapsed_since(@core.state.started_at, @clock_now)}</dd>
+      </div>
+      <.detail label="Restart policy">{text(value(@core.configuration.restartpolicy, "Name", :Name))}</.detail>
+      <.detail label="Command">{text(@core.configuration.cmd)}</.detail>
+      <.detail label="Entrypoint">{text(@core.configuration.entrypoint)}</.detail>
+      <.detail label="Host name">{text(@core.configuration.hostname)}</.detail>
+      <.detail_list label="Ports" items={ports(@core.configuration.ports)} />
+      <.detail_list label="Mounts" items={@core.configuration.binds || []} />
+      <.detail_list label="Networks" items={Enum.map(@core.configuration.networks || %{}, &format_network/1)} />
+    </dl>
+    """
+  end
 
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <%= if @core.is_running do %>
-              <td class="ps-2 text-low-visibility">Started</td>
-              <td class="ps-2 text-xs">
-                {@core.state.started_at |> Datetime.as_string()}
-              </td>
-            <% else %>
-              <td class="ps-2 text-low-visibility">Stopped</td>
-              <td class="ps-2 text-xs">
-                {@core.state.finished_at |> Datetime.as_string()}
-              </td>
-            <% end %>
-          </tr>
+  attr :label, :string, required: true
+  slot :inner_block, required: true
 
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Uptime</td>
-            <td id={@id <> "-uptime"} class="ps-2 text-xs">
-              <%= if @core.is_running do %>
-                {@core.state.started_at |> Datetime.elapsed_since(@clock_now)}
-              <% end %>
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Restart</td>
-            <td class="ps-2 text-xs">
-              {value(@core.configuration.restartpolicy, "Name", :Name)}
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Image</td>
-            <td class="ps-2 text-xs">
-              {@core.configuration.image_name_with_id}
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Size</td>
-            <td class="ps-2 text-xs">{@core.image_size_human}</td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Env</td>
-            <td class="ps-2 text-xs">
-              <ul class="first-divider-subtle divide-y divide-secondary">
-                <li :for={env <- @core.configuration.env}>
-                  <p class="overflow-hidden text-ellipsis">{env}</p>
-                </li>
-              </ul>
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">CMD</td>
-            <td class="ps-2 text-xs">{@core.configuration.cmd}</td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 tracking-tight text-low-visibility">Entrypoint</td>
-            <td class="ps-2 text-xs">{@core.configuration.entrypoint}</td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Ports</td>
-            <td class="ps-2 text-xs">
-              <ul class="first-divider-subtle divide-y divide-secondary">
-                <%= for {container_port, host_ports} <- @core.configuration.ports || [] do %>
-                  <li :for={host <- host_ports || []}>
-                    <p class="overflow-hidden text-ellipsis">
-                      {format_port(host, container_port)}
-                    </p>
-                  </li>
-                <% end %>
-              </ul>
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Binds</td>
-            <td class="ps-2 text-xs">
-              <ul class="first-divider-subtle divide-y divide-secondary">
-                <li :for={bind <- @core.configuration.binds || []}>
-                  <p class="overflow-hidden text-ellipsis">{bind}</p>
-                </li>
-              </ul>
-            </td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">HostName</td>
-            <td class="ps-2 text-xs">{@core.configuration.hostname}</td>
-          </tr>
-
-          <tr class="pt-1 text-left leading-6 text-high-visibility">
-            <td class="ps-2 text-low-visibility">Networks</td>
-            <td class="ps-2 text-xs">
-              <ul class="first-divider-subtle divide-y divide-secondary">
-                <li :for={{name, network} <- @core.configuration.networks || %{}}>
-                  <p class="overflow-hidden text-ellipsis">
-                    {format_network(name, network)}
-                  </p>
-                </li>
-              </ul>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+  defp detail(assigns) do
+    ~H"""
+    <div>
+      <dt>{@label}</dt>
+      <dd>{render_slot(@inner_block)}</dd>
     </div>
     """
+  end
+
+  attr :label, :string, required: true
+  attr :items, :list, required: true
+
+  defp detail_list(assigns) do
+    ~H"""
+    <div>
+      <dt>{@label}</dt>
+      <dd :if={@items == []}>-</dd>
+      <dd :if={@items != []}>
+        <ul class="space-y-0.5">
+          <li :for={item <- @items}>{item}</li>
+        </ul>
+      </dd>
+    </div>
+    """
+  end
+
+  defp text(value) when value in [nil, "", []], do: "-"
+  defp text(value), do: value
+
+  defp ports(ports) do
+    for {container_port, host_ports} <- ports || [], host <- host_ports || [], do: format_port(host, container_port)
   end
 
   defp format_port(host, container_port) do
@@ -139,10 +74,14 @@ defmodule ExdockWeb.Commons.ContainerManager.Configuration.Table do
     "#{host_ip}:#{host_port}→#{container_port}"
   end
 
-  defp format_network(name, network) do
-    aliases = value(network, "Aliases", :Aliases) || ""
-    dns_names = value(network, "DNSNames", :DNSNames) || ""
-    "#{name} => {Aliases: #{inspect(aliases)}, DNS Names: #{inspect(dns_names)}}"
+  defp format_network({name, network}) do
+    names =
+      [value(network, "Aliases", :Aliases), value(network, "DNSNames", :DNSNames)]
+      |> Enum.flat_map(&List.wrap/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.uniq()
+
+    if names == [], do: name, else: "#{name} (#{Enum.join(names, ", ")})"
   end
 
   defp value(map, string_key, atom_key) do

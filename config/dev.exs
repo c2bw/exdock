@@ -14,9 +14,9 @@ config :exdock, Exdock.Repo,
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
 config :exdock, ExdockWeb.Endpoint,
-  # Binding to loopback ipv4 address prevents access from other machines.
-  # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
-  http: [ip: {127, 0, 0, 1}],
+  # Binds to loopback by default, preventing access from other machines.
+  # Start with `LAN=1 mix phx.server` to listen on all IPv4 interfaces.
+  http: [ip: if(System.get_env("LAN") == "1", do: {0, 0, 0, 0}, else: {127, 0, 0, 1})],
   check_origin: false,
   code_reloader: true,
   debug_errors: true,

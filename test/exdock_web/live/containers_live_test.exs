@@ -36,6 +36,14 @@ defmodule ExdockWeb.ContainersLiveTest do
     assert has_element?(view, "#settings-page")
   end
 
+  test "node header links back to the node list", %{conn: conn} do
+    %{node: node} = seed_node_with_containers()
+    {:ok, view, _html} = live(conn, ~p"/containers/#{URLParam.encode(node)}")
+
+    view |> element("[id$='-header'] a[id$='-back']") |> render_click()
+    assert_redirect(view, ~p"/")
+  end
+
   test "renders updated and outdated containers into dedicated tables", %{conn: conn} do
     %{node: node, updated_container: updated, outdated_container: outdated} =
       seed_node_with_containers()

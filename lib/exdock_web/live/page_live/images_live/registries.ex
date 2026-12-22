@@ -1,39 +1,37 @@
 defmodule ExdockWeb.ImagesLive.Registries do
+  @moduledoc "Sidebar card listing the registries the cluster's images come from."
+
   use ExdockWeb, :html
+
   attr :id, :string, required: true
   attr :registries, :list, required: true
 
   def render(assigns) do
     ~H"""
-    <div class="flex flex-col space-y-4">
-      <div class="flex">
-        <p class="text-mid-visibility text-sm font-mono">
-          Registries [{Enum.count(@registries)}]
-        </p>
+    <section :if={@registries != []} id={@id} class="sidebar-card mt-4 p-2" aria-labelledby={"#{@id}-title"}>
+      <div class="flex items-center justify-between px-1.5 pb-2 pt-1">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="control-icon-tile sidebar-icon-tile size-8">
+            <.icon name="hero-cloud" class="size-4" />
+          </span>
+          <div class="min-w-0">
+            <p id={"#{@id}-title"} class="font-mono text-xs font-bold tracking-tight text-high-visibility">Registries</p>
+            <p class="font-mono text-xs text-low-visibility">Images per source</p>
+          </div>
+        </div>
+        <span class="sidebar-count" aria-label={"#{length(@registries)} registries"}>{length(@registries)}</span>
       </div>
 
-      <div class="space-y-2 w-full min-w-fit border border-tertiary rounded py-1 bg-primary">
-        <table class="m-0 table-auto text-center w-full font-mono bg-primary">
-          <thead class="divide-y divide-tertiary whitespace-nowrap">
-            <tr class="text-left leading-0 text-high-visibility pt-1">
-              <td class="ps-2 pe-2 text-low-visibility text-xs text-start truncate">Registry</td>
-
-              <td class="ps-0 pe-2 text-low-visibility text-xs text-start truncate">Images</td>
-            </tr>
-          </thead>
-
-          <tbody class="first-row-divider-subtle divide-y divide-primary whitespace-nowrap">
-            <%= for {provider,count} <- @registries do %>
-              <tr class="text-sm text-left leading-6 text-high-visibility pb-2 bg-hover-tertiary">
-                <td class="ps-2 pe-2 text-xs">{provider}</td>
-
-                <td class="ps-2 pe-2 text-xs">{count}</td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <ul class="max-h-60 overflow-y-auto">
+        <li
+          :for={{provider, count} <- @registries}
+          class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--surface-hover)]"
+        >
+          <span class="min-w-0 truncate font-semibold text-high-visibility" title={provider}>{provider}</span>
+          <span class="font-mono font-bold tabular-nums text-mid-visibility">{count}</span>
+        </li>
+      </ul>
+    </section>
     """
   end
 end

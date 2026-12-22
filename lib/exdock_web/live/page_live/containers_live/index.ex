@@ -58,32 +58,24 @@ defmodule ExdockWeb.ContainersLive.Index do
           id="aside-user-input"
           modals_to_render={@modals_to_render}
         />
-        <ExdockWeb.HomepageLive.AsideContainerInfo.render
-          id="aside-container-info"
-          modals_to_render={@modals_to_render}
-          log={@log}
-          info={@node_info}
-        />
       </:aside>
 
       <div class="w-full">
-        <ExdockWeb.Commons.NodeSummary.render
+        <ExdockWeb.Commons.NodeHeader.render
           id={IdUtils.create_id("nodesummary#{@nodename}")}
-          on_click={Phoenix.LiveView.JS.navigate("/")}
           nodename={@nodename}
-          summary_type={:containers}
           node_settings={Configuration.node_settings(@server_configuration, @nodename)}
           node_metadata={@node.metadata}
           node_last_fetch={@node_last_fetch}
-          containers={@containers_core}
-          containers_extended={@containers_extended}
           node_info={@node_info}
-          show_hardware_usage={true}
+          containers_core={@containers_core}
+          containers_extended={@containers_extended}
+          monitoring_enabled?={@server_configuration.user_settings.container_resources}
           clock_now={@page_clock_now}
         />
       </div>
 
-      <div class="text-high-visibility h-full overflow-y-auto mb-48">
+      <div class="text-high-visibility">
         <.live_component
           module={ExdockWeb.ContainersLive.ContainersList}
           id="containers_list_component"

@@ -76,4 +76,31 @@ defmodule ExdockWeb.ContainersLive.ListTest do
              "image-pull:harness_node,repo/api-outdated:latest"
            )
   end
+
+  test "search narrows rows across tables and can be cleared", %{conn: conn} do
+    {:ok, view, _html} = live_isolated(conn, ContainersListHarness)
+
+    view |> form("#container-filter-form", filter: %{query: "API-OUT"}) |> render_change()
+
+    assert has_element?(view, "#outdatedcontainers_list_component-rows tr", "api-outdated")
+    refute has_element?(view, "tr", "api-updated")
+    assert has_element?(view, "#container-filter-all", "1")
+
+    view |> form("#container-filter-form", filter: %{query: "nothing"}) |> render_change()
+    assert has_element?(view, "#no-matching-containers")
+
+    view |> element("#clear-container-filters") |> render_click()
+    refute has_element?(view, "#no-matching-containers")
+    assert has_element?(view, "#okcontainers_list_component-rows tr", "api-updated")
+  end
+
+  test "state filter shows a single group", %{conn: conn} do
+    {:ok, view, _html} = live_isolated(conn, ContainersListHarness)
+
+    view |> element("#container-filter-stopped") |> render_click()
+
+    assert has_element?(view, "#container-filter-stopped[aria-pressed='true']")
+    assert has_element?(view, "#not_runningcontainers_list_component-rows tr", "api-stopped")
+    refute has_element?(view, "tr", "api-outdated")
+  end
 end

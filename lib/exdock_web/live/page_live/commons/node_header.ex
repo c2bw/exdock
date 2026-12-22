@@ -4,7 +4,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
   use ExdockWeb, :html
 
   alias Exdock.Datetime
-  alias ExdockWeb.Commons.NodeSummary.{Actions, HardwareUsage, Health, ViewModel}
+  alias ExdockWeb.Commons.NodeSummary.{Actions, HardwareUsage, Health, Indicators, ViewModel}
   alias ExdockWeb.PageLive.Utils.IdUtils
 
   attr :id, :string, required: true
@@ -62,19 +62,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
           />
           <.icon name="hero-server-stack" class="size-6 shrink-0 text-eye" />
           <h1 class="min-w-0 truncate font-mono text-xl font-bold text-high-visibility">{@nodename}</h1>
-          <span
-            :if={@model.state_icons.restarting}
-            class="inline-flex items-center gap-1 text-xs font-semibold text-eye-secondary"
-          >
-            <.icon name="hero-arrow-path" class="size-4" /> Restarting
-          </span>
-          <span
-            :if={@model.staleness.icon}
-            class={["shrink-0 text-xs", @model.staleness.color]}
-            title="Time since this node was last refreshed"
-          >
-            Updated {@model.staleness.text}
-          </span>
+          <Indicators.render model={@model} />
           <div class="relative z-10 ms-auto">
             <Actions.render model={@model} modal_id={@modal_id} labels?={true} />
           </div>

@@ -19,11 +19,24 @@ defmodule ExdockWeb.Commons.NodeSummary.Health do
 
     ~H"""
     <div>
-      <p class="text-sm text-mid-visibility">
-        <span class="font-semibold text-high-visibility">{@running}</span> of {@total} containers running
-      </p>
-      <div :if={@total > 0} class="mt-2 flex h-2 gap-px overflow-hidden rounded-full" aria-hidden="true">
-        <span :for={segment <- @segments} class={segment.color} style={"flex: #{segment.count}"} />
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-mid-visibility">
+        <p class="inline-flex items-center gap-1.5">
+          <.icon name="hero-cube" class="size-4 text-low-visibility" />
+          <span><span class="font-semibold text-high-visibility">{@running}</span> of {@total} containers running</span>
+        </p>
+        <p
+          :for={metric <- @model.metrics}
+          :if={metric.label != "Containers"}
+          class="inline-flex items-center gap-1.5"
+        >
+          <.icon name={metric.icon} class="size-4 text-low-visibility" />
+          <span><span class="font-semibold text-high-visibility">{metric.value}</span> {String.downcase(metric.label)}</span>
+        </p>
+      </div>
+      <div :if={@total > 0} class="mt-3 flex flex-wrap gap-[3px]" data-role="container-bars" aria-hidden="true">
+        <%= for segment <- @segments, _container <- 1..segment.count do %>
+          <span class={["h-6 w-1.5 rounded-sm", segment.color]} title={segment.label} />
+        <% end %>
       </div>
       <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-low-visibility">
         <li :for={segment <- @segments} class="inline-flex items-center gap-1.5">

@@ -4,7 +4,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
   use ExdockWeb, :html
 
   alias Exdock.Datetime
-  alias ExdockWeb.Commons.NodeSummary.{Actions, Health, ViewModel}
+  alias ExdockWeb.Commons.NodeSummary.{Actions, Health, Indicators, ViewModel}
   alias ExdockWeb.PageLive.Utils.{IdUtils, URLParam}
 
   attr :id, :string, required: true
@@ -47,24 +47,12 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
       >
         <header class="flex items-center gap-3">
           <.icon name="hero-server-stack" class="size-5 shrink-0 text-eye" />
-          <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
             <.link navigate={@path} class="min-w-0">
               <p class="truncate font-mono text-base font-bold text-high-visibility">{@nodename}</p>
             </.link>
-            <span
-              :if={@model.staleness.icon}
-              class={["shrink-0 text-xs", @model.staleness.color]}
-              title="Time since this node was last refreshed"
-            >
-              Updated {@model.staleness.text}
-            </span>
+            <Indicators.render model={@model} />
           </div>
-          <span
-            :if={@model.state_icons.restarting}
-            class="inline-flex items-center gap-1 text-xs font-semibold text-eye-secondary"
-          >
-            <.icon name="hero-arrow-path" class="size-4" /> Restarting
-          </span>
           <div class="ms-auto shrink-0">
             <Actions.render model={@model} modal_id={@modal_id} />
           </div>

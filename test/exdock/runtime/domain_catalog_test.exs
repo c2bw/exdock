@@ -31,6 +31,8 @@ defmodule Exdock.Runtime.DomainCatalogTest do
   test "plans transitive reloads in domain order" do
     assert DomainCatalog.dependents(:settings, :all) == [:nodes, :images, :containers]
     assert DomainCatalog.dependents(:settings, :user_setting) == []
+    assert DomainCatalog.dependents(:settings, :import) == [:nodes, :images, :containers, :repositories]
+    assert DomainCatalog.dependents(:images, :repository_url) == [:containers, :repositories]
     assert DomainCatalog.dependents(:tags, :all) == [:containers]
     assert DomainCatalog.dependents(:images, :all) == [:containers]
   end

@@ -18,6 +18,7 @@ defmodule ExdockWeb.HomepageLive.Index do
   alias Exdock.ReadModel.Projections
   alias Exdock.Configuration
   alias Exdock.Datetime
+  alias ExdockWeb.Commons.NodeSummary.ViewModel
   alias ExdockWeb.HomepageLive.{NodeCard, Overview, Presentation}
 
   def bootstrap_page(_params, _session, socket, page) do
@@ -53,6 +54,11 @@ defmodule ExdockWeb.HomepageLive.Index do
         info={@cluster_info.info}
         nodes_count={length(@nodes_list)}
         fleet={@homepage_presentation.fleet}
+        indicators={
+          Map.new(@homepage_presentation.node_rows, fn {nodename, node_info} ->
+            {nodename, ViewModel.indicators(node_info, Datetime.get_node_last_fetch(@nodes, nodename), @page_clock_now)}
+          end)
+        }
       />
 
       <ul id="node-cards" class="grid grid-cols-1 gap-4 xl:grid-cols-2">

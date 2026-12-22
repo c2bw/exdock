@@ -7,11 +7,13 @@ defmodule ExdockWeb.HomepageLive.Overview do
   use ExdockWeb, :html
 
   alias ExdockWeb.Commons.ContainerCells
+  alias ExdockWeb.Commons.NodeSummary.Indicators
   alias ExdockWeb.PageLive.Utils.URLParam
 
   attr :info, :map, required: true
   attr :nodes_count, :integer, required: true
   attr :fleet, :list, required: true, doc: "`{nodename, [%{name: name, state: state}]}` rows"
+  attr :indicators, :map, default: %{}, doc: "freshness and lifecycle icons by node name"
 
   def render(assigns) do
     counts = assigns.fleet |> Enum.flat_map(&elem(&1, 1)) |> Enum.frequencies_by(& &1.state)
@@ -72,9 +74,12 @@ defmodule ExdockWeb.HomepageLive.Overview do
             :if={containers != []}
             navigate={~p"/containers/#{URLParam.encode(nodename)}"}
             class="fleet-node"
-            aria-label={"#{nodename}: #{length(containers)} containers"}
+            aria-label={node_label(nodename, containers, @indicators[nodename])}
           >
-            <span class="block truncate font-mono text-xs text-low-visibility">{nodename}</span>
+            <span class="flex items-center gap-1.5">
+              <span class="min-w-0 truncate font-mono text-xs text-low-visibility">{nodename}</span>
+              <Indicators.render :if={@indicators[nodename]} model={@indicators[nodename]} compact?={true} />
+            </span>
             <ContainerCells.cells cells={containers} size={if(@total > 80, do: :small, else: :large)} />
           </.link>
           <ContainerCells.legend cells={Enum.flat_map(@fleet, &elem(&1, 1))} />
@@ -174,6 +179,12 @@ defmodule ExdockWeb.HomepageLive.Overview do
       true ->
         %{tone: "updated", title: "Everything is up to date", detail: "All running containers use the latest image."}
     end
+  end
+
+  # The link's label replaces its content for screen readers, so it names the icons too.
+  defp node_label(nodename, containers, indicators) do
+    details = if indicators, do: Indicators.describe(indicators), else: []
+    Enum.join(["#{nodename}: #{containers(length(containers))}" | details], ", ")
   end
 
   defp containers(1), do: "1 container"

@@ -28,9 +28,29 @@ defmodule ExdockWeb.HomepageOverviewTest do
     assert Enum.empty?(LazyHTML.query(render_overview([:updated]), "#check-updates-button"))
   end
 
+  test "shows each node's status icons beside its name" do
+    cog = %{icon: "hero-cog", color: "text-warning"}
+
+    indicators = %{
+      "node-a" => %{
+        state_icons: %{restarting: cog, recently_started: nil},
+        staleness: %{icon: "hero-clock", color: "text-success", text: "2s ago"}
+      }
+    }
+
+    document = render_overview([:updated], indicators)
+
+    assert document |> LazyHTML.query("#fleet-map .fleet-node [data-lifecycle='restarting']") |> Enum.count() == 1
+    assert document |> LazyHTML.query("#fleet-map .fleet-node [data-lifecycle='just-started']") |> Enum.empty?()
+    assert document |> LazyHTML.query("#fleet-map .fleet-node [title='Updated 2s ago'] .hero-clock") |> Enum.count() == 1
+
+    [label] = document |> LazyHTML.query("#fleet-map .fleet-node") |> LazyHTML.attribute("aria-label")
+    assert label == "node-a: 1 container, updated 2s ago, a container is restarting"
+  end
+
   defp tone(states), do: states |> render_overview() |> LazyHTML.query("#cluster-overview") |> LazyHTML.attribute("data-tone")
 
-  defp render_overview(states) do
+  defp render_overview(states, indicators \\ %{}) do
     cells = states |> Enum.with_index() |> Enum.map(fn {state, index} -> %{name: "app-#{index}", state: state} end)
 
     info = %{
@@ -39,7 +59,7 @@ defmodule ExdockWeb.HomepageOverviewTest do
     }
 
     (&Overview.render/1)
-    |> render_component(%{info: info, nodes_count: 1, fleet: [{"node-a", cells}]})
+    |> render_component(%{info: info, nodes_count: 1, fleet: [{"node-a", cells}], indicators: indicators})
     |> LazyHTML.from_fragment()
   end
 

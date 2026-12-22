@@ -6,6 +6,7 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
   stateless and prevents them from depending on storage structures.
   """
 
+  alias Exdock.Datetime
   alias Exdock.Size
   alias Exdock.Container.RuntimeState
   alias ExdockWeb.Commons.NodeSummary.ResourceSummary
@@ -73,6 +74,15 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
         web_ui: Map.fetch!(assigns, :node_settings).web_ui,
         registry_fetch?: summary_type == :containers
       }
+    }
+  end
+
+  @doc "Builds only the freshness and lifecycle icons, for places that list nodes without a full summary."
+  @spec indicators(map(), DateTime.t() | nil, DateTime.t()) :: %{state_icons: map(), staleness: map()}
+  def indicators(node_info, last_fetch, %DateTime{} = clock_now) do
+    %{
+      state_icons: state_icons(:containers, node_info, clock_now),
+      staleness: staleness(Datetime.elapsed_to_staleness(last_fetch, clock_now), Datetime.elapsed_since(last_fetch, clock_now))
     }
   end
 

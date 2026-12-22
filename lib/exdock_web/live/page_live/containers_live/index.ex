@@ -61,18 +61,14 @@ defmodule ExdockWeb.ContainersLive.Index do
       </:aside>
 
       <div class="w-full">
-        <ExdockWeb.Commons.NodeSummary.render
+        <ExdockWeb.Commons.NodeHeader.render
           id={IdUtils.create_id("nodesummary#{@nodename}")}
-          on_click={Phoenix.LiveView.JS.navigate("/")}
           nodename={@nodename}
-          summary_type={:containers}
           node_settings={Configuration.node_settings(@server_configuration, @nodename)}
           node_metadata={@node.metadata}
           node_last_fetch={@node_last_fetch}
-          containers={@containers_core}
-          containers_extended={@containers_extended}
           node_info={@node_info}
-          show_hardware_usage={true}
+          containers_extended={@containers_extended}
           monitoring_enabled?={@server_configuration.user_settings.container_resources}
           clock_now={@page_clock_now}
         />

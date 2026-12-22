@@ -1,5 +1,5 @@
 defmodule ExdockWeb.Commons.NodeSummary.Overview do
-  @moduledoc "Stateless node identity, inventory, and resource presentation."
+  @moduledoc "Stateless node identity and inventory presentation."
 
   use ExdockWeb, :html
 
@@ -9,7 +9,6 @@ defmodule ExdockWeb.Commons.NodeSummary.Overview do
     ~H"""
     <.nodename nodename={@model.nodename} />
     <.metrics metrics={@model.metrics} />
-    <.resources :if={@model.resource_rows != []} rows={@model.resource_rows} />
     """
   end
 
@@ -75,34 +74,6 @@ defmodule ExdockWeb.Commons.NodeSummary.Overview do
       <span class="text-xs uppercase leading-none tracking-wide text-low-visibility">
         {@metric.label}
       </span>
-    </div>
-    """
-  end
-
-  attr :rows, :list, required: true
-
-  defp resources(assigns) do
-    ~H"""
-    <div class="mt-0.5 flex w-52 shrink-0 flex-col max-xl:hidden">
-      <div :for={row <- @rows} class="flex w-52 flex-row flex-nowrap gap-x-2">
-        <.resource :for={resource <- row} resource={resource} />
-      </div>
-    </div>
-    """
-  end
-
-  attr :resource, :map, required: true
-
-  defp resource(assigns) do
-    ~H"""
-    <div class="flex w-1/2">
-      <p class="text-nowrap text-xs font-semibold tracking-tighter text-mid-visibility" title={@resource.label}>
-        <.icon name={@resource.icon} class="mb-0.5 h-5 w-5 text-mid-visibility" />
-        <span class="me-1 text-xs uppercase tracking-wide text-low-visibility">
-          {@resource.label}
-        </span>
-        <span class="font-mono">{@resource.value}</span>
-      </p>
     </div>
     """
   end

@@ -10,7 +10,6 @@ defmodule ExdockWeb.Commons.NodeSummary do
 
   alias Exdock.Datetime
   alias ExdockWeb.Commons.NodeSummary.Actions
-  alias ExdockWeb.Commons.NodeSummary.HardwareUsage
   alias ExdockWeb.Commons.NodeSummary.Overview
   alias ExdockWeb.Commons.NodeSummary.Status
   alias ExdockWeb.Commons.NodeSummary.ViewModel
@@ -23,14 +22,7 @@ defmodule ExdockWeb.Commons.NodeSummary do
   attr :node_settings, :any, required: true
   attr :node_last_fetch, :any, required: true
   attr :node_info, :map, required: true
-  attr :node_metadata, :map, default: %{}
-  attr :containers, :any, default: []
-  attr :containers_extended, :map, default: %{}
-  attr :resource_rows, :list, default: nil
-  attr :monitoring_enabled?, :boolean, default: true
-  attr :show_hardware_usage, :boolean, default: false
   attr :clock_now, :any, required: true
-  attr :modals_to_render, :map, default: %{}
 
   def render(assigns) do
     assigns =
@@ -71,14 +63,6 @@ defmodule ExdockWeb.Commons.NodeSummary do
           </div>
         </div>
       </div>
-
-      <HardwareUsage.render
-        :if={assigns[:show_hardware_usage] && @view_model.resource_rows != []}
-        id={"#{@id}-hardware-usage"}
-        platform={@view_model.platform}
-        rows={@view_model.resource_rows}
-        monitoring_enabled?={@monitoring_enabled?}
-      />
 
       <.modal id={@modal_id}>
         <ExdockWeb.PageLive.NodeSettingsModal.render

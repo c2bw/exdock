@@ -4,7 +4,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
   use ExdockWeb, :html
 
   alias Exdock.Datetime
-  alias ExdockWeb.Commons.NodeSummary.{Actions, ViewModel}
+  alias ExdockWeb.Commons.NodeSummary.{Actions, Health, ViewModel}
   alias ExdockWeb.PageLive.Utils.{IdUtils, URLParam}
 
   attr :id, :string, required: true
@@ -29,16 +29,10 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
         since_last_fetch: Datetime.elapsed_since(assigns.node_last_fetch, assigns.clock_now)
       })
 
-    running = assigns.node_info.containers.running.containers_count
-    total = assigns.node_info.containers.combined.containers_count
-
     assigns =
       assign(assigns,
         model: model,
         metrics: List.flatten(model.resource_rows),
-        running: running,
-        total: total,
-        segments: segments(model.status.items, total - running),
         modal_id: IdUtils.create_id("node-settings" <> assigns.id),
         path: ~p"/containers/#{URLParam.encode(assigns.nodename)}",
         settings_form: to_form(%{"node" => assigns.nodename, "key" => "web_ui", "val" => ""})
@@ -71,25 +65,17 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
           </span>
         </header>
 
-        <div>
-          <p class="text-sm text-mid-visibility">
-            <span class="font-semibold text-high-visibility">{@running}</span> of {@total} containers running
-          </p>
-          <div :if={@total > 0} class="mt-2 flex h-2 gap-px overflow-hidden rounded-full" aria-hidden="true">
-            <span :for={segment <- @segments} class={segment.color} style={"flex: #{segment.count}"} />
-          </div>
-          <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-low-visibility">
-            <li :for={segment <- @segments} class="inline-flex items-center gap-1.5">
-              <span class={["size-2 rounded-full", segment.color]} aria-hidden="true" />
-              {segment.count} {segment.label}
-            </li>
-          </ul>
-        </div>
+        <Health.render model={@model} containers={@node_info.containers} />
 
-        <dl :if={@resources_enabled?} class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-          <div :for={metric <- @metrics} title={metric.detail}>
-            <dt class="text-xs text-low-visibility">{metric.label}</dt>
-            <dd class="font-mono text-sm font-semibold tabular-nums text-high-visibility">{metric.value}</dd>
+        <dl :if={@resources_enabled?} id={"#{@id}-resources"} class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+          <div :for={metric <- @metrics} class="flex min-w-0 items-center gap-2" title={metric.detail}>
+            <.icon name={metric.icon} class="size-5 shrink-0 text-eye" />
+            <div class="min-w-0">
+              <dt class="text-xs text-low-visibility">{metric.label}</dt>
+              <dd class="truncate font-mono text-sm font-semibold tabular-nums text-high-visibility">
+                {metric.value}
+              </dd>
+            </div>
           </div>
         </dl>
         <p :if={!@resources_enabled?} class="text-xs text-low-visibility">
@@ -112,17 +98,4 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
     </li>
     """
   end
-
-  defp segments(status_items, stopped) do
-    items =
-      Enum.map(status_items, &%{label: segment_label(&1.label), count: &1.count, color: &1.bar_color}) ++
-        [%{label: "stopped", count: stopped, color: "bg-[var(--line-strong)]"}]
-
-    Enum.filter(items, &(&1.count > 0))
-  end
-
-  defp segment_label("Errored"), do: "failed check"
-  defp segment_label("Unknown"), do: "not checked"
-  defp segment_label("Outdated"), do: "to update"
-  defp segment_label("Updated"), do: "up to date"
 end

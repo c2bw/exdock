@@ -100,7 +100,12 @@ defmodule ExdockWeb.StacksLive.StackPage do
       <section id="stack-files" class="space-y-1.5">
         <h2 class="px-1 text-sm font-semibold text-high-visibility">Files</h2>
         <details :for={{file, index} <- Enum.with_index(@files)} id={"stack-file-#{index}"} class="node-card">
-          <summary class="stack-details-summary font-mono">{file.path}</summary>
+          <summary class="stack-details-summary font-mono">
+            {file.path}
+            <span :if={file.encrypted?} data-role="encrypted" class="ml-2 font-sans text-xs text-low-visibility">
+              <.icon name="hero-lock-closed" class="size-3" /> encrypted
+            </span>
+          </summary>
           <pre :if={file.content} class="stack-code" phx-no-format>{file.content}</pre>
           <p :if={!file.content} class="px-4 pb-4 text-xs text-low-visibility">Binary file, {file.size} bytes</p>
         </details>

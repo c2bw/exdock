@@ -53,6 +53,10 @@ defmodule Exdock.ClientLib.Stack.Files do
     end
   end
 
+  @doc "Returns whether Exdock deployed this stack before."
+  @spec known?(String.t(), String.t()) :: boolean()
+  def known?(root, project), do: read_manifest(root, project) != %{}
+
   @doc "Writes the desired files, returning what is needed to undo the change."
   @spec sync(String.t(), String.t(), [StackSpec.file()]) :: {:ok, sync()} | {:error, String.t()}
   def sync(root, project, files) do

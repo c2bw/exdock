@@ -13,7 +13,7 @@ defmodule Exdock.GitOps.Engine do
   require Logger
 
   alias Exdock.Events
-  alias Exdock.GitOps.{Decision, Deployment, Overview, Runtime, Source, Stack, Store}
+  alias Exdock.GitOps.{Decision, Deployment, Overview, Runtime, Secrets, Source, Stack, Store}
   alias Exdock.Protocol.StackSpec
   alias Exdock.Runtime.Command
   alias Exdock.Server.Jobs
@@ -430,16 +430,20 @@ defmodule Exdock.GitOps.Engine do
   defp command(stack, reason, request) do
     held = held_services(stack)
 
-    spec =
-      StackSpec.new(stack.project, Store.files(stack.id),
-        held: held,
-        pull: request.pull -- held,
-        recreate: request.recreate -- held
-      )
+    with {:ok, %{files: files, redact: redact}} <- Secrets.decrypt(Store.files(stack.id)) do
+      spec =
+        StackSpec.new(stack.project, files,
+          held: held,
+          pull: request.pull -- held,
+          recreate: request.recreate -- held,
+          adopt: stack.adopted or reason == :takeover,
+          redact: redact
+        )
 
-    if reason == :preview,
-      do: {:ok, Command.Stack.preview(stack.node, spec)},
-      else: {:ok, Command.Stack.deploy(stack.node, spec)}
+      if reason == :preview,
+        do: {:ok, Command.Stack.preview(stack.node, spec)},
+        else: {:ok, Command.Stack.deploy(stack.node, spec)}
+    end
   end
 
   defp finish(state, operation, outcome) do
@@ -457,13 +461,17 @@ defmodule Exdock.GitOps.Engine do
     publish(state)
   end
 
-  defp finish(state, stack, %{reason: :preview}, {:ok, data}), do: put_in(state.previews[stack.id], {:ok, data})
+  defp finish(state, stack, %{reason: :preview}, {:ok, data}) do
+    # The user decides based on this list, so it must be the one that counts.
+    state = if containers = data["containers"], do: replace_observed(state, stack, containers), else: state
+    put_preview(state, stack, {:ok, data})
+  end
 
   defp finish(state, stack, %{reason: :preview}, {:error, message, _data}),
-    do: put_in(state.previews[stack.id], {:error, message})
+    do: put_preview(state, stack, {:error, message})
 
   defp finish(state, stack, %{reason: :preview}, :node_down),
-    do: put_in(state.previews[stack.id], {:error, "The node disconnected"})
+    do: put_preview(state, stack, {:error, "The node disconnected"})
 
   # The outcome is unknown. The next report of the node tells what is left to do.
   defp finish(state, _stack, _operation, :node_down), do: state
@@ -515,6 +523,21 @@ defmodule Exdock.GitOps.Engine do
   end
 
   defp finish(state, stack, operation, {:error, message, data}) do
+    if message == StackSpec.foreign_containers(),
+      do: await_takeover(state, stack, data["containers"] || []),
+      else: finish_failed(state, stack, operation, message, data)
+  end
+
+  # A preview only speaks about the files it was made for.
+  defp put_preview(state, stack, result), do: put_in(state.previews[stack.id], {stack.tree, result})
+
+  # Someone else's containers appeared after the last report of the node.
+  defp await_takeover(state, stack, containers) do
+    Store.update_stack(stack, adopted: false)
+    replace_observed(state, stack, containers)
+  end
+
+  defp finish_failed(state, stack, operation, message, data) do
     # Trying the same thing again helps against a registry that is briefly away.
     # Work the user or the schedule asked for is simply reported instead, unless
     # the stack is behind Git, in which case the engine retries it anyway.

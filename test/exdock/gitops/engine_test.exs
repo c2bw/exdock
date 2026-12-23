@@ -239,7 +239,7 @@ defmodule Exdock.GitOps.EngineTest do
       assert %{status: :paused} = stack(engine)
     end
 
-    test "containers Exdock did not create are not replaced without approval", %{engine: engine} do
+    test "containers Exdock did not create are not replaced without approval", %{engine: engine, repo: repo} do
       report(engine, "nas", [container("app")])
       refute_deploy()
       assert %{status: :takeover, id: id} = stack(engine)
@@ -251,8 +251,34 @@ defmodule Exdock.GitOps.EngineTest do
       assert %{status: :takeover, preview: {:ok, %{"output" => "app Recreate"}}} = stack(engine)
       refute_deploy()
 
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      assert %{status: :takeover, preview: nil} = stack(engine)
+
       assert {:ok, _id} = Engine.request(id, :takeover, [], engine)
       assert_deploy()
+    end
+
+    test "containers that appeared after the last report are not replaced either", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, command} = assert_deploy()
+      assert spec(command)["adopt"] == false
+      data = %{"project" => "web", "containers" => [wire("app")]}
+
+      :ok =
+        Exdock.Events.operation_finished(
+          id,
+          :stack_deploy,
+          Exdock.Server.Jobs.Result.new(id, "nas", data, Exdock.Protocol.StackSpec.foreign_containers())
+        )
+
+      settle(engine)
+      refute_deploy()
+      assert %{status: :takeover, last_error: nil, existing: [%{name: "web-app-1"}]} = stack(engine)
+
+      assert {:ok, _id} = Engine.request(stack(engine).id, :takeover, [], engine)
+      {_id, command} = assert_deploy()
+      assert spec(command)["adopt"] == true
     end
 
     test "a first deployment that failed halfway needs no approval", %{engine: engine, clock: clock} do
@@ -263,6 +289,17 @@ defmodule Exdock.GitOps.EngineTest do
       report(engine, "nas", [container("app")])
       assert_deploy()
     end
+  end
+
+  test "a secret that cannot be decrypted fails before the node is involved", %{engine: engine, repo: repo} do
+    deploy_first_version(engine)
+    Application.put_env(:exdock, :sops_command, "/missing/sops")
+    on_exit(fn -> Application.delete_env(:exdock, :sops_command) end)
+    env = "A=ENC[AES256_GCM,data:x]\nsops_mac=ENC[AES256_GCM,z]"
+    GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1", "nas/web/.env" => env})
+    check(engine)
+    refute_deploy()
+    assert %{status: :retrying, last_error: "Cannot decrypt .env" <> _} = stack(engine)
   end
 
   describe "stacks deleted from Git" do

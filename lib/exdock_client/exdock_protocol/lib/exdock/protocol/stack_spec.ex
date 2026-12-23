@@ -29,6 +29,15 @@ defmodule Exdock.Protocol.StackSpec do
   @spec override_files() :: [String.t()]
   def override_files, do: @override_files
 
+  @doc """
+  Failure an agent reports when a stack's containers belong to someone else.
+
+  Only the agent can check this at the moment of the deployment. What the server
+  knows about a node is always a little old.
+  """
+  @spec foreign_containers() :: String.t()
+  def foreign_containers, do: "Containers of this stack exist that Exdock did not deploy"
+
   @spec max_bytes() :: pos_integer()
   def max_bytes, do: @max_bytes
 
@@ -48,6 +57,7 @@ defmodule Exdock.Protocol.StackSpec do
     * `:held` lists services that stay as they are because a user stopped them
     * `:pull` lists services whose image tag is checked for a newer build
     * `:recreate` lists services to replace even when nothing changed
+    * `:adopt` allows replacing containers that Exdock never deployed
     * `:redact` lists secret values the agent must never report back
   """
   @spec new(String.t(), [file()], keyword()) :: t()
@@ -58,6 +68,7 @@ defmodule Exdock.Protocol.StackSpec do
       "held" => Keyword.get(opts, :held, []),
       "pull" => Keyword.get(opts, :pull, []),
       "recreate" => Keyword.get(opts, :recreate, []),
+      "adopt" => Keyword.get(opts, :adopt, false),
       "redact" => Keyword.get(opts, :redact, [])
     }
   end
@@ -65,7 +76,7 @@ defmodule Exdock.Protocol.StackSpec do
   @spec valid?(term()) :: boolean()
   def valid?(%{"project" => project, "files" => [_ | _] = files} = spec) do
     valid_project?(project) and Enum.all?(["held", "pull", "recreate"], &services?(spec[&1])) and
-      strings?(spec["redact"]) and Enum.all?(files, &valid_file?/1) and unique_paths?(files) and
+      is_boolean(spec["adopt"]) and strings?(spec["redact"]) and Enum.all?(files, &valid_file?/1) and unique_paths?(files) and
       total_bytes(files) <= @max_bytes
   end
 

@@ -6,7 +6,7 @@ defmodule Exdock.GitOps do
   retry it, or stop one of its containers, all of which the engine respects.
   """
 
-  alias Exdock.GitOps.{Engine, Git, Managed, Overview, Runtime, Source, Stack, Store}
+  alias Exdock.GitOps.{Engine, Git, Managed, Overview, Runtime, Secrets, Source, Stack, Store}
 
   @type id :: integer()
   @type reply :: Engine.reply()
@@ -24,10 +24,15 @@ defmodule Exdock.GitOps do
   end
 
   @doc "Files of a stack exactly as they are in Git, so secrets are still encrypted."
-  @spec files(id()) :: [%{path: String.t(), content: String.t() | nil, size: non_neg_integer()}]
+  @spec files(id()) :: [%{path: String.t(), content: String.t() | nil, size: non_neg_integer(), encrypted?: boolean()}]
   def files(stack_id) do
     for %{"path" => path, "content" => content} <- Store.files(stack_id) || [] do
-      %{path: path, content: if(String.printable?(content), do: content), size: byte_size(content)}
+      %{
+        path: path,
+        content: if(String.printable?(content), do: content),
+        size: byte_size(content),
+        encrypted?: Secrets.encrypted?(content)
+      }
     end
   end
 

@@ -7,10 +7,9 @@ defmodule Exdock.GitOps.Git do
   Nothing is ever checked out or executed.
   """
 
-  alias Exdock.GitOps.Source
+  alias Exdock.GitOps.{Shell, Source}
 
   @ref "refs/exdock/head"
-  @timeout_seconds "120"
 
   @type entry :: %{type: :blob | :tree | :link | :submodule, mode: String.t(), id: String.t(), size: integer(), path: String.t()}
   @type checkout :: %{directory: String.t(), commit: String.t(), title: String.t(), entries: [entry()]}
@@ -70,38 +69,13 @@ defmodule Exdock.GitOps.Git do
   end
 
   defp git(directory, args, source \\ nil) do
-    case System.find_executable("git") do
-      nil -> {:error, "The git command is not installed on the Exdock server"}
-      git -> run(git, directory, args, source)
+    case Shell.run("git", args, directory, environment(directory) ++ credentials(source)) do
+      {:ok, output} -> {:ok, output}
+      {:error, reason} -> {:error, describe(reason)}
     end
   end
 
-  defp run(git, directory, args, source) do
-    {command, prefix} =
-      case System.find_executable("timeout") do
-        nil -> {git, []}
-        timeout -> {timeout, [@timeout_seconds, git]}
-      end
-
-    # Errors go to a file so they never mix with file contents on stdout.
-    error_file = Path.join(directory, "exdock-error-#{System.unique_integer([:positive])}")
-
-    try do
-      {output, status} =
-        System.cmd("/bin/sh", ["-c", "file=$1; shift; exec \"$@\" 2>\"$file\"", "sh", error_file, command | prefix ++ args],
-          cd: directory,
-          env: environment(directory, source)
-        )
-
-      if status == 0, do: {:ok, output}, else: {:error, failure(status, File.read(error_file))}
-    after
-      File.rm(error_file)
-    end
-  end
-
-  # The credential is passed through the environment and bound to the repository
-  # address, so it shows up in neither the process list nor error messages.
-  defp environment(directory, source) do
+  defp environment(directory) do
     [
       {"GIT_DIR", directory},
       {"GIT_TERMINAL_PROMPT", "0"},
@@ -110,9 +84,11 @@ defmodule Exdock.GitOps.Git do
       {"GIT_ALLOW_PROTOCOL", Enum.join(Source.allowed_schemes(), ":")},
       {"GIT_ASKPASS", "/bin/false"},
       {"LC_ALL", "C"}
-    ] ++ credentials(source)
+    ]
   end
 
+  # The credential is passed through the environment and bound to the repository
+  # address, so it shows up in neither the process list nor error messages.
   defp credentials(%Source{token: token, url: url, username: username}) when is_binary(token) and token != "" do
     username = if username in [nil, ""], do: "oauth2", else: username
 
@@ -125,11 +101,11 @@ defmodule Exdock.GitOps.Git do
 
   defp credentials(_source), do: []
 
-  defp failure(124, _error), do: "The repository did not answer in time"
+  defp describe(:not_installed), do: "The git command is not installed on the Exdock server"
+  defp describe({124, _error}), do: "The repository did not answer in time"
+  defp describe({status, ""}), do: "git exited with status #{status}"
 
-  defp failure(_status, {:ok, error}) when error != "" do
-    error = String.replace_invalid(error)
-
+  defp describe({_status, error}) do
     cond do
       error =~ "couldn't find remote ref" -> "The branch does not exist in this repository"
       error =~ ~r/Authentication failed|could not read (Username|Password)|terminal prompts disabled/ -> authentication_failure()
@@ -137,8 +113,6 @@ defmodule Exdock.GitOps.Git do
       true -> error |> String.split("\n", trim: true) |> Enum.take(3) |> Enum.join(" ")
     end
   end
-
-  defp failure(status, _error), do: "git exited with status #{status}"
 
   defp authentication_failure, do: "The repository was not found, or the token cannot read it"
 

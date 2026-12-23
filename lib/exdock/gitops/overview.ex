@@ -29,12 +29,15 @@ defmodule Exdock.GitOps.Overview do
           |> stack(operations[stack.id], decide.(stack))
           |> Map.merge(%{
             held: holds[{stack.node, stack.project}] |> List.wrap() |> Enum.map(&Map.take(&1, [:service, :container])),
-            preview: previews[stack.id],
+            preview: preview(previews[stack.id], stack.tree),
             existing: containers.(stack)
           })
         end)
     }
   end
+
+  defp preview({tree, result}, tree), do: result
+  defp preview(_outdated, _tree), do: nil
 
   defp source(%Source{} = source, checking?) do
     source

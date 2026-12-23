@@ -79,6 +79,20 @@ defmodule Exdock.ClientLib.Stack.StackJobsTest do
     refute Enum.any?(Cli.commands(), &("down" in &1))
   end
 
+  test "leaves containers alone that someone else created", %{context: context, compose: compose} do
+    Cli.answer(:ps, {:ok, "abc"})
+    Cli.answer(:inspect, {:ok, ~s([{"Id":"abc","Name":"/web-app-1","Config":{"Labels":{}}}])})
+
+    message = StackSpec.foreign_containers()
+    assert {:error, ^message, %{"containers" => [%{"id" => "abc"}]}} = Stack.stack_deploy("1", spec("a"), context)
+    refute File.exists?(compose)
+    refute Enum.any?(Cli.commands(), &("up" in &1))
+
+    assert {:ok, _} = Stack.stack_deploy("2", spec("a", adopt: true), context)
+    # From now on the stack is known to be Exdock's.
+    assert {:ok, _} = Stack.stack_deploy("3", spec("b"), context)
+  end
+
   test "a preview changes no files and reports storage that would differ", %{context: context, compose: compose} do
     Cli.answer(:ps, {:ok, "abc"})
 

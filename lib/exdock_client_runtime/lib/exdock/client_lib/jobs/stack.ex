@@ -24,6 +24,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
     outcome =
       with :ok <- Files.prepare(root),
            {:ok, before} <- unprotected_containers(cli, project),
+           :ok <- check_ownership(spec, before, root),
            {:ok, sync} <- Files.sync(root, project, files),
            {:ok, config} <- load_or_rollback(context, spec, sync) do
         Files.commit(root, project, sync)
@@ -214,6 +215,15 @@ defmodule Exdock.ClientLib.Jobs.Stack do
       {:ok, containers}
     end
   end
+
+  # The manifest exists as soon as Exdock deployed the stack once.
+  defp check_ownership(%{"adopt" => false, "project" => project}, [_ | _] = containers, root) do
+    if Files.known?(root, project),
+      do: :ok,
+      else: {:error, StackSpec.foreign_containers(), %{"project" => project, "containers" => Containers.to_wire(containers)}}
+  end
+
+  defp check_ownership(_spec, _containers, _root), do: :ok
 
   defp check_not_protected(true), do: {:error, @protected_message}
   defp check_not_protected(false), do: :ok

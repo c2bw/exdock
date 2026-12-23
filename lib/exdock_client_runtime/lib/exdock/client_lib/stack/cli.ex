@@ -97,9 +97,16 @@ defmodule Exdock.ClientLib.Stack.Cli do
       nil -> :ok
     end
 
-    Port.close(port)
+    close(port)
     flush(state)
     {:error, "The docker command took too long and was stopped"}
+  end
+
+  # The command can end by itself, or because of the signal, and take the port with it.
+  defp close(port) do
+    Port.close(port)
+  rescue
+    ArgumentError -> true
   end
 
   defp failure("", status), do: "docker exited with status #{status}"

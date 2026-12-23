@@ -83,11 +83,11 @@ defmodule ExdockWeb.ContainersLive.ContainersTable do
           <tr>
             <th class="w-16 text-center">Priority</th>
 
-            <th class="min-w-40">Name</th>
+            <th class="min-w-36">Name</th>
 
-            <th class="min-w-32">Stack</th>
+            <th class="min-w-20">Stack</th>
 
-            <th class="min-w-52">Image</th>
+            <th class="min-w-36">Image</th>
 
             <th class="w-20 text-right">Size</th>
 
@@ -95,9 +95,9 @@ defmodule ExdockWeb.ContainersLive.ContainersTable do
               <th class="w-24 text-center">Pulled</th>
             <% end %>
 
-            <th class="min-w-52">Build Date</th>
+            <th class="min-w-28">Build Date</th>
 
-            <th class="min-w-72">Resources</th>
+            <th class="min-w-24">Resources</th>
 
             <th class="w-20 text-center">{if @is_running, do: "Uptime", else: "Downtime"}</th>
 

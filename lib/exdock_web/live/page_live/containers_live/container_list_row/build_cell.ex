@@ -10,18 +10,23 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.BuildCell do
     <%= case @build.mode do %>
       <% :comparison -> %>
         <p class="container-build-comparison">
-          <span class="text-xxs tracking-tighter">local</span><span class="text-xxs font-semibold tracking-tighter text-mid-visibility">[{@build.local}]</span>
-          <%= if @build.remote do %>
-            <span class="text-xxs tracking-tighter">remote</span><span class="text-xxs font-semibold tracking-tighter text-mid-visibility">[{@build.remote}]</span>
-            → <span class="font-semibold tracking-tighter text-high-visibility">{@build.age_days}</span>
-            <span class="text-xxs tracking-tighter">days</span>
-          <% end %>
+          <span class="container-build-side">
+            <span>local</span>
+            <span class="font-semibold text-mid-visibility">[{@build.local}]</span>
+          </span>
+          <span :if={@build.remote} class="container-build-side">
+            <span>remote</span>
+            <span class="font-semibold text-mid-visibility">[{@build.remote}]</span>
+            <span aria-hidden="true">→</span>
+            <span class="font-semibold text-high-visibility">{@build.age_days}</span>
+            <span>days</span>
+          </span>
         </p>
+      <% :unknown -> %>
+        <p class="container-build-date" title="Docker no longer lists the image of this container">unknown</p>
       <% :current -> %>
         <p class="container-build-date">
-          <span class="text-xs font-semibold tracking-tighter text-high-visibility">
-            {@build.local}
-          </span>
+          <time datetime={@build.local} title={@build.local}>{@build.relative}</time>
         </p>
     <% end %>
     """

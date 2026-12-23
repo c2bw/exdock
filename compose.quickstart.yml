@@ -20,6 +20,8 @@ services:
       UI_EMAIL: "${UI_EMAIL:?Set UI_EMAIL in .env}"
       UI_PASSWORD: "${UI_PASSWORD:?Set UI_PASSWORD in .env}"
       TZ: "${TZ:-Etc/UTC}"
+      GIT_CHECK_INTERVAL_SECONDS: "${GIT_CHECK_INTERVAL_SECONDS:-180}"
+      SOPS_AGE_KEY: "${SOPS_AGE_KEY:-}" # Decrypts secrets in Git; see docs/GITOPS.md
     ports:
       - "127.0.0.1:${UI_PORT:-4000}:4000"
     volumes:
@@ -41,5 +43,6 @@ services:
       AUTH_KEY: "${AUTH_KEY:?Set AUTH_KEY in .env}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/exdock/stacks:/opt/exdock/stacks # Compose files from Git; keep both sides identical
 volumes:
   exdock_data:

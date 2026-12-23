@@ -27,7 +27,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Releases do
                 Releases
               </h2>
 
-              <span class="rounded-full border border-secondary bg-primary-lighter px-2 py-0.5 font-mono text-[0.675rem] font-semibold text-mid-visibility">
+              <span class="rounded-full border border-secondary bg-primary-lighter px-2 py-0.5 font-mono text-xs font-semibold text-mid-visibility">
                 {length(@releases)}
               </span>
             </div>
@@ -43,17 +43,17 @@ defmodule ExdockWeb.Commons.ContainerManager.Releases do
               class={["h-4 w-4 shrink-0", ReleasesLive.AsideInfo.page_state_to_color(@page.state)]}
             />
             <%= if @page.last_check do %>
-              <p class="w-36 whitespace-nowrap text-center font-mono text-[0.675rem] font-medium text-low-visibility group-hover:hidden">
+              <p class="w-36 whitespace-nowrap text-center font-mono text-xs font-medium text-low-visibility group-hover:hidden">
                 {@page.last_check |> Datetime.utc_to_timezone() |> Datetime.prettify()}
               </p>
 
-              <p class="hidden w-36 whitespace-nowrap text-center font-mono text-[0.675rem] font-medium text-mid-visibility group-hover:block">
+              <p class="hidden w-36 whitespace-nowrap text-center font-mono text-xs font-medium text-mid-visibility group-hover:block">
                 {@page.last_check
                 |> Datetime.utc_to_timezone()
                 |> Datetime.elapsed_since(@clock_now)}
               </p>
             <% else %>
-              <p class="w-36 text-center font-mono text-[0.675rem] font-medium text-low-visibility">Not checked</p>
+              <p class="w-36 text-center font-mono text-xs font-medium text-low-visibility">Not checked</p>
             <% end %>
           </div>
 
@@ -110,7 +110,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Releases do
           </span>
 
           <div class="min-w-0">
-            <p class="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-low-visibility">Version</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-low-visibility">Version</p>
 
             <p class="truncate font-mono text-sm font-semibold text-high-visibility transition group-hover:text-eye">
               {@release.version}
@@ -118,7 +118,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Releases do
           </div>
         </div>
 
-        <div class="group/date first-divider-subtle-x flex shrink-0 items-center gap-3 font-mono text-[0.675rem] text-low-visibility">
+        <div class="group/date first-divider-subtle-x flex shrink-0 items-center gap-3 font-mono text-xs text-low-visibility">
           <span class="w-36 pr-3 text-right group-hover/date:hidden">
             {@release.time_released
             |> Datetime.utc_to_timezone()

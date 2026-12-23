@@ -25,8 +25,8 @@ defmodule Exdock.OperationsTest do
     assert_operation(Operations.restart_container("node_a", "web"))
     assert_command(Command.Container.restart("node_a", "web"))
 
-    assert_operation(Operations.fetch_container_logs("node_a", "web"))
-    assert_command(Command.Container.logs("node_a", "web"))
+    assert_operation(Operations.fetch_container_logs("node_a", "web", 250))
+    assert_command(Command.Container.logs("node_a", "web", 250))
   end
 
   test "cluster, image, registry, and release commands dispatch typed jobs" do

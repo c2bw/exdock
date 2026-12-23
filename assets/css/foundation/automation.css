@@ -63,7 +63,7 @@
   padding: 0.35rem 0.65rem;
   color: var(--text-low);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.025em;
   line-height: 1;
@@ -105,9 +105,10 @@
   gap: 0.125rem;
 }
 
-.automation-panel--controls .settings-toggle-row,
+.automation-panel--controls .settings-row,
 .automation-panel--controls .automation-control-row {
-  min-height: 2.125rem;
+  min-height: 2.5rem;
+  border-radius: 0.75rem;
   padding-block: 0.125rem;
   padding-inline: 0.5rem;
 }
@@ -130,7 +131,8 @@
   gap: 0.375rem;
 }
 
-.automation-settings-stack .settings-toggle-row,
+.automation-settings-stack .settings-row-label { color: var(--text-mid); font-size: 0.8125rem; font-weight: 400; }
+
 .automation-control-row {
   min-height: 2.75rem;
   border-color: transparent;
@@ -138,7 +140,8 @@
   padding: 0.35rem 0.75rem;
 }
 
-.automation-settings-stack .settings-toggle-row:hover,
+.automation-settings-stack .settings-row:hover { background: var(--surface-hover); }
+
 .automation-control-row:hover {
   border-color: color-mix(in srgb, var(--line-default) 72%, transparent);
   background: var(--surface-hover);
@@ -213,7 +216,7 @@
   border-radius: 0.55rem;
   padding-inline: 0.75rem;
   background: var(--surface-base);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: -0.015em;
   box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.08);
 }
@@ -235,7 +238,7 @@
   padding: 0.35rem 0.7rem;
   color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 750;
   box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.08);
 }
@@ -316,7 +319,7 @@
 .automation-table thead {
   background: color-mix(in srgb, var(--surface-muted) 78%, transparent);
   color: var(--text-low);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -339,7 +342,7 @@
   padding-inline: 0.5rem;
   color: var(--text-mid);
   background: var(--automation-row-background, var(--surface-base));
-  font-size: 0.65625rem;
+  font-size: 0.75rem;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -377,7 +380,7 @@
   align-items: center;
   gap: 0.4rem;
   color: var(--status-warning-bright);
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 750;
 }
 
@@ -387,8 +390,21 @@
     padding-inline: 0.875rem;
   }
 
+  .automation-panel-header,
+  .automation-control-row {
+    flex-wrap: wrap;
+  }
+
   .automation-control-label {
-    min-width: 14rem;
+    min-width: 0;
+  }
+
+  .automation-schedule-form {
+    flex-wrap: wrap;
+  }
+
+  .automation-table-frame {
+    overflow-x: auto;
   }
 
   .automation-info {

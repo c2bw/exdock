@@ -26,6 +26,15 @@ defmodule ExdockWeb.PageLive.PageUtilitiesTest do
     assert {:error, :invalid_priority} = EventParams.priority(nil)
   end
 
+  test "log line counts must be whole numbers in the supported range" do
+    assert {:ok, 250} = EventParams.log_lines(" 250 ")
+    assert {:ok, 5_000} = EventParams.log_lines("5000")
+
+    for invalid <- ["0", "-5", "5001", "1.5", "ten", "", nil] do
+      assert {:error, :invalid_log_lines} = EventParams.log_lines(invalid)
+    end
+  end
+
   test "boolean parameters accept only explicit boolean values" do
     assert {:ok, true} = EventParams.boolean("true")
     assert {:ok, false} = EventParams.boolean(false)

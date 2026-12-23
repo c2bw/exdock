@@ -50,7 +50,7 @@ defmodule ExdockWeb.HomepageLive.MassContainerManager.PriorityRowAction do
       <button
         type="button"
         class={[
-          "group/action inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-[0.6875rem] font-semibold",
+          "group/action inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap px-2.5 font-mono text-xs font-semibold",
           "transition-all duration-150 bg-hover text-hover-eye active:translate-y-px active:bg-[var(--surface-base)]",
           "focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]",
           "phx-click-loading:pointer-events-none phx-click-loading:opacity-60",

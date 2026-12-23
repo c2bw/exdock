@@ -1,5 +1,5 @@
 defmodule Exdock.Wire.V1 do
-  @moduledoc "Native NodeWire protocol; incompatible with retired Exdock wire-v4."
+  @moduledoc "NodeWire protocol between the server and its agents."
   use NodeWire.Protocol, id: "exdock.agent", version: 1, codec: :erlang_term, capabilities: ["jobs.v1", "metrics.v1"]
   message(:runtime_bundle, id: 1)
   message(:ready, id: 2)

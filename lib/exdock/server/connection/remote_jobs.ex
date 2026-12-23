@@ -2,7 +2,7 @@ defmodule Exdock.Server.Connection.RemoteJobs do
   @moduledoc """
   Pure remote-job correlation state for one authenticated connection.
 
-  Connection phase and handshake data live in `Session`; this module owns only
+  NodeWire owns connection phases and the handshake; this module owns only
   dispatched job identities, timeout tokens, and result correlation.
   """
 

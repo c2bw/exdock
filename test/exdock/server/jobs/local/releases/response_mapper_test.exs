@@ -9,7 +9,7 @@ defmodule Exdock.Server.Jobs.Local.Releases.ResponseMapperTest do
       %{
         "tag_name" => "v2.0.0",
         "description" => "release notes",
-        :links => %{"self" => "https://gitlab.com/group/example/-/releases/v2.0.0"},
+        :_links => %{"self" => "https://gitlab.com/group/example/-/releases/v2.0.0"},
         :released_at => "2026-07-30T12:00:00Z"
       }
     ]

@@ -1,0 +1,87 @@
+defmodule ExdockWeb.HomepageLive.NodeCard do
+  @moduledoc "Dashboard card summarizing one node's health, load, and actions."
+
+  use ExdockWeb, :html
+
+  alias Exdock.Datetime
+  alias ExdockWeb.Commons.NodeSummary.{Actions, Health, Indicators, ViewModel}
+  alias ExdockWeb.PageLive.Utils.{IdUtils, URLParam}
+
+  attr :id, :string, required: true
+  attr :nodename, :string, required: true
+  attr :node_settings, :any, required: true
+  attr :node_last_fetch, :any, required: true
+  attr :node_info, :map, required: true
+  attr :cells, :list, required: true
+  attr :resource_rows, :list, required: true
+  attr :resources_enabled?, :boolean, required: true
+  attr :clock_now, :any, required: true
+
+  def render(assigns) do
+    model =
+      ViewModel.new(%{
+        summary_type: :containers,
+        nodename: assigns.nodename,
+        node_info: assigns.node_info,
+        node_settings: assigns.node_settings,
+        resource_rows: assigns.resource_rows,
+        clock_now: assigns.clock_now,
+        fetch_staleness: Datetime.elapsed_to_staleness(assigns.node_last_fetch, assigns.clock_now),
+        since_last_fetch: Datetime.elapsed_since(assigns.node_last_fetch, assigns.clock_now)
+      })
+
+    assigns =
+      assign(assigns,
+        model: model,
+        metrics: List.flatten(model.resource_rows),
+        modal_id: IdUtils.create_id("node-settings" <> assigns.id),
+        path: ~p"/containers/#{URLParam.encode(assigns.nodename)}",
+        settings_form: to_form(%{"node" => assigns.nodename, "key" => "web_ui", "val" => ""})
+      )
+
+    ~H"""
+    <li>
+      <article
+        id={"#{@id}-header"}
+        class="node-card flex h-full cursor-pointer flex-col gap-4 p-4"
+        phx-click={Phoenix.LiveView.JS.navigate(@path)}
+      >
+        <header class="flex items-center gap-3">
+          <.icon name="hero-server-stack" class="size-5 shrink-0 text-eye" />
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <.link navigate={@path} class="min-w-0">
+              <p class="truncate font-mono text-base font-bold text-high-visibility">{@nodename}</p>
+            </.link>
+            <Indicators.render model={@model} />
+          </div>
+          <div class="ms-auto shrink-0">
+            <Actions.render model={@model} modal_id={@modal_id} />
+          </div>
+        </header>
+
+        <Health.render model={@model} containers={@node_info.containers} cells={@cells} />
+
+        <dl :if={@resources_enabled?} id={"#{@id}-resources"} class="node-resources">
+          <div :for={metric <- @metrics} class="node-resource" title={metric.detail}>
+            <dt class="flex items-center gap-1.5 text-xs text-low-visibility">
+              <.icon name={metric.icon} class="size-4 shrink-0 text-eye" /> {metric.label}
+            </dt>
+            <dd class="node-resource-value">{metric.value}</dd>
+          </div>
+        </dl>
+        <p :if={!@resources_enabled?} class="text-xs text-low-visibility">
+          Resource monitoring is off. Turn on container resources in Settings to see load.
+        </p>
+      </article>
+
+      <ExdockWeb.PageLive.NodeSettingsModal.render
+        id={IdUtils.create_id("node-settings-component" <> @id)}
+        modal_id={@modal_id}
+        form={@settings_form}
+        settings={@node_settings}
+        node={@nodename}
+      />
+    </li>
+    """
+  end
+end

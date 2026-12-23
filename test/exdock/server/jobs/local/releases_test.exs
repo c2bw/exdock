@@ -136,7 +136,7 @@ defmodule Exdock.Server.Jobs.Local.ReleasesTest do
       HTTPRequest.parse(request, [
         %{
           tag_name: "v2.0.0",
-          links: %{self: "https://gitlab.com/group/example/-/releases/v2.0.0"},
+          _links: %{self: "https://gitlab.com/group/example/-/releases/v2.0.0"},
           description: "GitLab notes",
           released_at: "2026-02-01T00:00:00Z"
         }
@@ -157,7 +157,7 @@ defmodule Exdock.Server.Jobs.Local.ReleasesTest do
       HTTPRequest.parse(request, [
         %{
           "tag_name" => "v2.0.0",
-          "links" => %{"self" => "https://gitlab.com/group/example/-/releases/v2.0.0"},
+          "_links" => %{"self" => "https://gitlab.com/group/example/-/releases/v2.0.0"},
           "description" => "GitLab notes",
           "released_at" => "2026-02-01T00:00:00Z"
         }
@@ -178,7 +178,7 @@ defmodule Exdock.Server.Jobs.Local.ReleasesTest do
       HTTPRequest.parse(request, [
         %{
           "tag_name" => "v2.0.0",
-          "links" => %{self: "https://gitlab.com/group/example/-/releases/v2.0.0"},
+          "_links" => %{self: "https://gitlab.com/group/example/-/releases/v2.0.0"},
           "description" => "GitLab notes",
           "released_at" => "2026-02-01T00:00:00Z"
         }

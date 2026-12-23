@@ -2,43 +2,40 @@ defmodule Exdock.Server.Connection.TCPServer do
   @moduledoc """
   Command-dispatch and readiness boundary for connected Exdock client nodes.
 
-  Handler supervision and connection lookup are owned by dedicated processes;
-  this server only validates registry membership before dispatching commands or
-  accepting a ready acknowledgement.
+  NodeWire owns the connections. This server sends commands through it and tells
+  the state owner when a node becomes ready or disconnects.
   """
 
   use GenServer
 
   require Logger
 
-  alias Exdock.Server.Connection.Handler
-  alias Exdock.Server.Connection.TCPServer.{ClientLifecycle, ClientRegistry}
+  alias Exdock.Server.Connection.TCPServer.ClientLifecycle
   alias Exdock.Server.Jobs.Job
 
   @command_dispatch_timeout 7_000
 
-  defstruct registry: ClientRegistry, native_metadata: %{}, native_ready: %{}, registry_monitor: nil
+  defstruct server: nil, native_metadata: %{}, native_ready: %{}, registry_monitor: nil
 
-  @type t :: %__MODULE__{registry: GenServer.server()}
+  @type t :: %__MODULE__{server: GenServer.server()}
 
   @type command_error ::
           :server_unavailable
           | :node_not_connected
           | {:command_send_failed, term()}
 
-  def start_link(opts \\ [name: __MODULE__]) when is_list(opts) do
+  def start_link(opts) when is_list(opts) do
     name = Keyword.get(opts, :name, __MODULE__)
     GenServer.start_link(__MODULE__, opts, name: name)
   end
 
   @impl true
   def init(opts) do
-    # This child starts after all old socket owners have been shut down during
-    # a connection-tree restart, and before new handlers can become ready.
-    # The registry that owned their monitors may already be gone.
+    # This child starts after all old connections have been shut down during a
+    # connection-tree restart, and before new agents can become ready.
     if Keyword.get(opts, :reset_connections, false), do: ClientLifecycle.reset()
-    if match?({:nodewire, _}, Keyword.get(opts, :registry)), do: send(self(), :watch_native_registry)
-    {:ok, %__MODULE__{registry: Keyword.get(opts, :registry, ClientRegistry)}}
+    send(self(), :watch_native_registry)
+    {:ok, %__MODULE__{server: Keyword.fetch!(opts, :server)}}
   end
 
   @doc """
@@ -60,40 +57,19 @@ defmodule Exdock.Server.Connection.TCPServer do
       :ok ->
         {:reply, :ok, state}
 
-      {:error, :node_not_connected} = error ->
-        Logger.error("Failed to message [#{node}], reason: node is not connected")
+      {:error, reason} = error ->
+        Logger.error("Failed to send a command to [#{node}]: #{inspect(reason)}")
         {:reply, error, state}
-
-      {:error, reason, handler} ->
-        terminate_failed_handler(state, node, handler)
-        {:reply, {:error, reason}, state}
     end
   end
 
-  def handle_call(:connected_clients, _, %{registry: {:nodewire, server}} = state) do
+  def handle_call(:connected_clients, _, %{server: server} = state) do
     clients = NodeWire.Server.connections(server) |> Enum.filter(&(&1.phase == :ready)) |> Map.new(&{&1.identity, &1.owner})
     {:reply, clients, state}
   end
 
-  def handle_call(:connected_clients, _from, state) do
-    {:reply, ClientRegistry.connected_clients(state.registry), state}
-  end
-
   @impl true
-  def handle_info({:client_ready, handler, client_name, metadata}, state)
-      when is_pid(handler) and is_binary(client_name) and is_map(metadata) do
-    case ClientRegistry.fetch(client_name, state.registry) do
-      {:ok, ^handler} ->
-        ClientLifecycle.ready(client_name, metadata)
-
-      _missing_or_replaced ->
-        Logger.warning("Ignoring ready acknowledgement from unregistered client [#{client_name}]")
-    end
-
-    {:noreply, state}
-  end
-
-  def handle_info(:watch_native_registry, %{registry: {:nodewire, server}} = s) do
+  def handle_info(:watch_native_registry, %{server: server} = s) do
     registry =
       try do
         NodeWire.Server.child(server, NodeWire.Server.Registry)
@@ -138,53 +114,22 @@ defmodule Exdock.Server.Connection.TCPServer do
     end
   end
 
-  defp dispatch_command(%{registry: {:nodewire, server}}, node, %Job{} = job) do
-    command = Exdock.Protocol.Message.command(job.id, job.name, job.parameters)
-
-    case NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
-      :ok -> :ok
+  defp dispatch_command(%{server: server}, node, %Job{} = job) do
+    with {:ok, command} <- build_command(job),
+         :ok <- NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
+      :ok
+    else
       {:error, :not_connected} -> {:error, :node_not_connected}
-      {:error, reason} -> {:error, {:command_send_failed, reason}, nil}
-    end
-  end
-
-  defp dispatch_command(%__MODULE__{} = state, node, %Job{} = job) do
-    case ClientRegistry.fetch(node, state.registry) do
-      {:ok, handler} ->
-        case send_command_to_handler(handler, job) do
-          :ok -> :ok
-          {:error, reason} -> {:error, reason, handler}
-        end
-
-      :error ->
-        {:error, :node_not_connected}
-    end
-  end
-
-  defp send_command_to_handler(handler, %Job{} = job) do
-    case Handler.send_command(handler, job) do
-      :ok -> :ok
       {:error, reason} -> {:error, {:command_send_failed, reason}}
     end
-  catch
-    :exit, reason -> {:error, {:command_send_failed, {:handler_exit, reason}}}
   end
 
-  defp terminate_failed_handler(%{registry: {:nodewire, _}}, _, _), do: :ok
-
-  defp terminate_failed_handler(%__MODULE__{} = state, client_name, handler) do
-    # A call timeout does not terminate its callee. Wait for this exact socket
-    # owner to die before releasing its name, even if it is suspended or busy.
-    monitor = Process.monitor(handler)
-    Process.exit(handler, :kill)
-
-    receive do
-      {:DOWN, ^monitor, :process, ^handler, _reason} -> :ok
-    end
-
-    # The registry may already have processed DOWN and registered a replacement.
-    # Its pid check prevents this cleanup from unregistering the new owner.
-    ClientRegistry.unregister(client_name, handler, state.registry)
+  # A crash here would restart the connection tree and disconnect every agent, so
+  # an invalid command only fails its own job. The arguments may hold secrets.
+  defp build_command(%Job{} = job) do
+    {:ok, Exdock.Protocol.Message.command(job.id, job.name, Exdock.Sensitive.unwrap_all(job.parameters))}
+  rescue
+    ArgumentError -> {:error, :invalid_command}
   end
 
   defp call_tcp_server(server, message) do

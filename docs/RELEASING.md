@@ -1,6 +1,6 @@
 # Coordinated releases
 
-The current prepared public release is `v0.2.0` (coordinated public image releases
+The current prepared public release is `v0.3.0` (coordinated public image releases
 began with `v0.1.1`). Preparing files does not create a
 Git tag, GitHub release, or public container package. The destination GitHub
 repository and its package settings must exist before publication.
@@ -10,13 +10,16 @@ repository and its package settings must exist before publication.
 A public release identifies a server/agent pair from one source commit. Package,
 wire, and agent-compatibility versions are separate contracts:
 
-| Component | v0.2.0 value | Source of truth |
+| Component | v0.3.0 value | Source of truth |
 | --- | --- | --- |
-| Server and standalone agent packages | `0.2.0` | `build/project_config.exs`, control-plane track |
-| Shared runtime and protocol packages | `0.1.0` | `build/project_config.exs`, runtime/protocol track |
-| Wire protocol | `4` (`Exdock.Wire.V1` on `NodeWire`) | `Exdock.Protocol.Compatibility` / `Exdock.Wire.V1` |
-| Agent compatibility version / server range | `1.1.0` / `~> 1.1.0` | `Exdock.Protocol.Compatibility` |
+| Server and standalone agent packages | `0.3.0` | `build/project_config.exs`, control-plane track |
+| Shared runtime and protocol packages | `0.2.0` | `build/project_config.exs`, runtime/protocol track |
+| Wire protocol | `exdock.agent` version `1` on `NodeWire` | `Exdock.Wire.V1` |
+| Agent compatibility version / server range | `1.2.0` / `~> 1.2.0` | `Exdock.Protocol.Compatibility` |
 | Runtime-bundle format | `1` | `Exdock.Protocol.Compatibility` |
+
+The `wire` field of `release.json` is the version of `Exdock.Wire.V1`. Releases up to
+`v0.2.0` reported `4` there, the version of the framing used before `NodeWire`.
 
 `scripts/release_metadata.exs` derives the machine-readable manifest from these
 source modules and the release notes from `CHANGELOG.md`. It rejects a tag that
@@ -41,7 +44,9 @@ on GitHub-hosted Ubuntu runners.
    and [GitHub setup](GITHUB_MAINTENANCE.md). Do not publish private configuration
    or credentials with source history or release assets.
 2. Update package/compatibility versions as required and add the corresponding
-   `## [VERSION]` entry to `CHANGELOG.md`. The first entry is already prepared.
+   `## [VERSION]` entry to `CHANGELOG.md`.
+   Set the new tag in the quick start of `README.md` and in `docs/INSTALL.md`, and
+   remove notes there about features that were waiting for this release.
 3. Review the pinned builder and runner digests in **both** Dockerfiles. The
    current builder is Elixir 1.20.5 / OTP 29.1.2; the runner is Alpine 3.24.4.
    Source/unit CI also verifies Elixir 1.20.2 / OTP 29.0.4. Updating a base digest
@@ -55,8 +60,8 @@ on GitHub-hosted Ubuntu runners.
 6. Once that dry run passes, create and push the annotated release tag:
 
    ```sh
-   git tag -a v0.2.0 -m "Exdock v0.2.0"
-   git push github v0.2.0
+   git tag -a v0.3.0 -m "Exdock v0.3.0"
+   git push github v0.3.0
    ```
 
    `github` here is the remote for the destination GitHub repository, not
@@ -87,8 +92,8 @@ same exported image. `images.json` also retains the test daemon's native ID as
 For a GitHub repository `OWNER/REPOSITORY`, lowercased image references are:
 
 ```text
-ghcr.io/owner/repository:v0.2.0
-ghcr.io/owner/repository_client:v0.2.0
+ghcr.io/owner/repository:v0.3.0
+ghcr.io/owner/repository_client:v0.3.0
 ```
 
 Both images also receive `sha-FULL_SOURCE_COMMIT` tags. After both version tags
@@ -131,13 +136,13 @@ cp .env.example .env.release
 chmod 600 .env.release
 ```
 
-Generate and set the secrets as described in the [installation guide](../README.md).
+Generate and set the secrets as described in the [quick start](../README.md#quick-start).
 Add these two fields to `.env.release`, replacing the namespace with the published
 GitHub repository's lowercase owner/name:
 
 ```dotenv
 EXDOCK_IMAGE_PREFIX=ghcr.io/owner/repository
-EXDOCK_RELEASE_TAG=v0.2.0
+EXDOCK_RELEASE_TAG=v0.3.0
 ```
 
 Then run:
@@ -157,7 +162,7 @@ use the digest-qualified references from `release.json` in a Compose override.
 Before upgrading, back up the database and matching `DB_VAULT_KEY`. Deploy the
 server and every remote agent together. Startup applies migrations; rollback
 across a schema change requires the matching older image pair and database backup.
-See [backup and recovery](../README.md#back-up).
+See [backup and recovery](BACKUP_RESTORE.md).
 
 ## Failed publication
 

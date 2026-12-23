@@ -1,6 +1,7 @@
 defmodule ExdockWeb.PageLive.Utils.CommonPageHandler.CommandEvents do
   @moduledoc false
 
+  alias Exdock.Container.LogLines
   alias Exdock.Operations
   alias ExdockWeb.PageLive.Utils.{EventParams, LiveOperation}
 
@@ -41,8 +42,8 @@ defmodule ExdockWeb.PageLive.Utils.CommonPageHandler.CommandEvents do
       {"container-restart", %{"node" => node, "container_name" => name}} ->
         handled(command(socket, Operations.restart_container(node, name)))
 
-      {"container-logs", %{"node" => node, "container_name" => name}} ->
-        handled(command(socket, Operations.fetch_container_logs(node, name)))
+      {"container-logs", %{"node" => node, "container_name" => name} = params} ->
+        handled(container_logs(socket, node, name, params["lines"]))
 
       {"container-recreate", params} ->
         handled(container_recreate(socket, params))
@@ -86,6 +87,13 @@ defmodule ExdockWeb.PageLive.Utils.CommonPageHandler.CommandEvents do
 
       {:error, :invalid_image_lock} ->
         LiveOperation.invalid(socket, "Invalid image lock request")
+    end
+  end
+
+  defp container_logs(socket, node, name, lines) do
+    case EventParams.log_lines(lines) do
+      {:ok, lines} -> command(socket, Operations.fetch_container_logs(node, name, lines))
+      {:error, :invalid_log_lines} -> LiveOperation.invalid(socket, "Enter a number of log lines from 1 to #{LogLines.max()}")
     end
   end
 

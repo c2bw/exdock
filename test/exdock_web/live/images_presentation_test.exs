@@ -25,7 +25,7 @@ defmodule ExdockWeb.ImagesLive.PresentationTest do
       |> LazyHTML.from_fragment()
 
     assert Enum.count(LazyHTML.query(document, "#untagged-row span[title='untagged']")) == 1
-    assert Enum.count(LazyHTML.query(document, "#untagged-row-delete[aria-label='Delete image untagged']")) == 1
+    assert Enum.count(LazyHTML.query(document, "#untagged-row-delete-ask[aria-label='Delete image untagged']")) == 1
     assert %{registries: [{"Local image", 1}]} = Presentation.build([Map.put(image, :name, image.id)])
   end
 

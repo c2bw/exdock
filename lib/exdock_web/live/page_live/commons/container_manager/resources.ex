@@ -15,11 +15,11 @@ defmodule ExdockWeb.Commons.ContainerManager.Resources do
     <div class="rounded-lg border border-secondary bg-primary-lighter p-3 transition-colors hover:border-primary">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[0.625rem] font-semibold uppercase tracking-wider text-low-visibility">{@label}</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-low-visibility">{@label}</p>
 
           <p class="mt-1 truncate font-mono text-sm font-semibold text-high-visibility">{@value}</p>
 
-          <p class="mt-0.5 truncate font-mono text-[0.625rem] text-low-visibility">{@detail}</p>
+          <p class="mt-0.5 truncate font-mono text-xs text-low-visibility">{@detail}</p>
         </div>
 
         <span class="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-mid-visibility">
@@ -93,7 +93,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Resources do
         <.icon name="hero-chart-bar" class="h-5 w-5 text-low-visibility" />
         <p class="mt-2 text-xs font-medium text-mid-visibility">No live metrics</p>
 
-        <p class="mt-0.5 text-[0.675rem] text-low-visibility">
+        <p class="mt-0.5 text-xs text-low-visibility">
           {if(@core.is_running, do: "Waiting for the next sample", else: "Start the container to collect usage")}
         </p>
       </div>

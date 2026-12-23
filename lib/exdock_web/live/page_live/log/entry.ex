@@ -18,11 +18,11 @@ defmodule ExdockWeb.PageLive.Log.Entry do
 
     ~H"""
     <tr class="first-divider-subtle-x text-left pt-0.5 pb-0.5">
-      <td class="w-1/12 ps-1 pe-1 text-center">
+      <td class="w-6 px-1 text-center">
         <EntryComponents.status_icon status={@entry_status} />
       </td>
 
-      <td class="w-11/12 ps-2 pe-1">
+      <td class="ps-2 pe-1">
         <%= case @entry.kind do %>
           <% :container_status -> %>
             <.container_status
@@ -41,6 +41,15 @@ defmodule ExdockWeb.PageLive.Log.Entry do
             <.simple_text text={@entry.text} />
           <% :node_action -> %>
             <.two_line_node node={@entry.node} text={@entry.text} text_color="text-low-visibility" />
+          <% :stack_action -> %>
+            <.two_line_node node={@entry.node} text={@entry.text} text_color="text-low-visibility" />
+            <p
+              :for={change <- @entry.image_changes}
+              class="truncate"
+              title={"#{change.service}: #{change.from} → #{change.to}"}
+            >
+              {change.service} {change.from} → {change.to}
+            </p>
           <% :node_state -> %>
             <.one_line_node node={@entry.node} text={@entry.text} text_color={@entry.text_color} />
           <% :limited_entries -> %>
@@ -59,13 +68,13 @@ defmodule ExdockWeb.PageLive.Log.Entry do
 
   defp simple_text(assigns) do
     ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48"><span class="text-low-visibility">{@text}</span></p>
+    <p class="truncate"><span class="text-low-visibility">{@text}</span></p>
     """
   end
 
   defp one_line_node(assigns) do
     ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48">
+    <p class="truncate">
       <span class={@text_color}>{@text}</span> <.link_to_node node={@node} />
     </p>
     """
@@ -73,9 +82,9 @@ defmodule ExdockWeb.PageLive.Log.Entry do
 
   defp two_line_node(assigns) do
     ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48"><span class={@text_color}>{@text}</span></p>
+    <p class="truncate"><span class={@text_color}>{@text}</span></p>
 
-    <p class="truncate overflow-hidden w-40 lg:w-48"><.link_to_node node={@node} /></p>
+    <p class="truncate"><.link_to_node node={@node} /></p>
     """
   end
 
@@ -89,29 +98,20 @@ defmodule ExdockWeb.PageLive.Log.Entry do
 
   defp container_status(assigns) do
     ~H"""
-    <table class="m-0 table-auto font-mono">
-      <tbody class="text-low-visibility text-left font-mono text-xs">
-        <tr>
-          <td class="truncate overflow-hidden">
-            <p class="w-24 lg:w-28 truncate overflow-hidden">
-              <span class={Log.container_status_to_text_color(@new_status)}>{@name}</span>
-            </p>
-          </td>
+    <div class="flex items-center gap-2">
+      <p class={["min-w-0 truncate", Log.container_status_to_text_color(@new_status)]}>{@name}</p>
+      <span class="shrink-0 space-x-1">
+        <EntryComponents.container_transition old_status={@old_status} new_status={@new_status} />
+      </span>
+    </div>
 
-          <td class="space-x-1 px-1 text-center">
-            <EntryComponents.container_transition old_status={@old_status} new_status={@new_status} />
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <p class="truncate overflow-hidden w-40 lg:w-48"><.link_to_node node={@node} /></p>
+    <p class="truncate"><.link_to_node node={@node} /></p>
     """
   end
 
   defp releases_entry(assigns) do
     ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48">
+    <p class="truncate">
       {@text}
       <EntryComponents.release_count count={@new_releases_count} />
     </p>
@@ -120,7 +120,7 @@ defmodule ExdockWeb.PageLive.Log.Entry do
 
   defp refresh_entry(assigns) do
     ~H"""
-    <p class="truncate overflow-hidden w-40 lg:w-48">
+    <p class="truncate">
       {@text}
       <EntryComponents.refresh_counts counts={@counts} />
     </p>

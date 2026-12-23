@@ -1,0 +1,70 @@
+# Configuration
+
+Exdock is configured with environment variables. Set them in `.env` and apply them
+with `docker compose up -d`. `docker compose restart` does **not** read `.env`
+again.
+
+Everything else, such as schedules and priorities, is set in the dashboard.
+
+## Required
+
+| Variable | Purpose |
+| --- | --- |
+| `UI_EMAIL`, `UI_PASSWORD` | Login of the administrator, applied when the server starts |
+| `SECRET_KEY_BASE` | Signs browser sessions. `openssl rand -hex 64` |
+| `DB_VAULT_KEY` | Encrypts container settings and Git tokens in the database. `openssl rand -base64 32` |
+| `AUTH_KEY` | Shared by the server and all agents. `openssl rand -hex 32` |
+| `NODE_NAME` | Name of the Docker host, unique for each agent |
+| `EXDOCK_IMAGE_PREFIX`, `EXDOCK_RELEASE_TAG` | Which published images to run. Not used when building from source |
+
+**Never change `DB_VAULT_KEY` of an existing database.** What is already encrypted
+cannot be read with another key. Back it up together with the database.
+
+## Common server settings
+
+The included Compose files pass these to the server.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PHX_HOST` | `localhost` | Host name in the browser's address bar |
+| `UI_PORT` | `4000` | Port of the dashboard on the host |
+| `TZ` | `Etc/UTC` | Time zone of schedules and dates |
+| `GIT_CHECK_INTERVAL_SECONDS` | `180` | How often Git is checked for new commits, at least `10` |
+| `SOPS_AGE_KEY` | | Key that decrypts [secrets in Git](GITOPS.md#secrets) |
+
+## Optional server settings
+
+| Variable | Purpose |
+| --- | --- |
+| `TRUSTED_PROXY_IPS` | IP addresses of your reverse proxies, separated by commas. Login limits then use the visitor's address |
+| `GITHUB_API_TOKEN` | Raises GitHub's limit for release lookups |
+| `LOKI_URL` | Sends notifications to a Loki server |
+| `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Own certificate and key for the agent port, as paths inside the container |
+
+Compose only passes on variables that are listed in the Compose file. To use one of
+these, create `compose.override.yml`:
+
+```yaml
+services:
+  server:
+    environment:
+      GITHUB_API_TOKEN: "${GITHUB_API_TOKEN}"
+```
+
+Then add the file to `COMPOSE_FILE` in `.env`, separated by a colon:
+
+```dotenv
+COMPOSE_FILE=compose.release.yml:compose.override.yml
+GITHUB_API_TOKEN=your-token
+```
+
+## Agent
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_NAME` | | Unique name of this host |
+| `SERVER_HOST` | `localhost` | Address of the server. Inside a container, `localhost` is the container itself |
+| `SERVER_PORT` | `5000` | Agent port of the server |
+| `AUTH_KEY` | | The same value as on the server |
+| `STACKS_DIR` | `/opt/exdock/stacks` | Folder for [stacks from Git](GITOPS.md), mounted at the same path |
+| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready before the original is restored. `0` turns the check off |

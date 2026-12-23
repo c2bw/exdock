@@ -19,7 +19,10 @@ defmodule Exdock.AgentRuntime.Executor do
     ContainerStop,
     ImageDelete,
     ImagePull,
-    NodeRefresh
+    NodeRefresh,
+    StackDeploy,
+    StackPreview,
+    StackRemove
   }
 
   @compile {:no_warn_undefined, Exdock.ClientLib.Jobs}
@@ -67,4 +70,13 @@ defmodule Exdock.AgentRuntime.Executor do
 
   defp execute_decoded(%ContainerResources{id: id, container_id: container_id}, context),
     do: Jobs.container_resources(id, container_id, context)
+
+  defp execute_decoded(%StackDeploy{id: id, spec: spec}, context),
+    do: Jobs.stack_deploy(id, spec, context)
+
+  defp execute_decoded(%StackPreview{id: id, spec: spec}, context),
+    do: Jobs.stack_preview(id, spec, context)
+
+  defp execute_decoded(%StackRemove{id: id, project: project}, context),
+    do: Jobs.stack_remove(id, project, context)
 end

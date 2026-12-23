@@ -1,16 +1,15 @@
 defmodule Exdock.Server.Connection.Native.Handler do
   @moduledoc "Native transport adapter retaining Exdock validation, job tracking and mappings."
   use NodeWire.Handler
-  alias Exdock.Server.Connection.{Handshake, Protocol, RuntimeBundleProvider, Session}
-  alias Exdock.Server.Connection.Handler.State
-  alias Exdock.Server.Connection.Handler.SessionEffects
+  alias Exdock.Server.Connection.{Handshake, Protocol, RuntimeBundleProvider}
+  alias Exdock.Server.Connection.Native.{MessageEffects, State}
   alias Exdock.Protocol.{AgentMetadata, Message}
 
   def init(config),
     do:
       {:ok,
        %{
-         domain: State.new(config.observer, config.token, nil),
+         domain: State.new(config.token),
          observer: config.observer,
          bundle: nil
        }}
@@ -18,8 +17,7 @@ defmodule Exdock.Server.Connection.Native.Handler do
   def authenticate(%{"node" => node, "agent_version" => version, "auth_token" => token}, _, s) do
     with :ok <- Exdock.NodeId.validate(node),
          :ok <- Handshake.validate_client(version, s.domain.auth_key, token) do
-      domain = %{s.domain | session: Session.identify(s.domain.session, node)}
-      {:ok, node, %{s | domain: domain}}
+      {:ok, node, %{s | domain: State.identify(s.domain, node)}}
     else
       _ -> {:error, :authentication_failed, s}
     end
@@ -56,11 +54,8 @@ defmodule Exdock.Server.Connection.Native.Handler do
     {:noreply, s, [{:phase, :ready}]}
   end
 
-  def handle_message({name, message}, _, s) do
-    action = if name == :result, do: {:job_result, message}, else: {:client_message, message}
-    {:noreply, domain} = SessionEffects.interpret(action, s.domain, nil, <<>>)
-    {:noreply, %{s | domain: domain}}
-  end
+  def handle_message({_name, message}, _, s),
+    do: {:noreply, %{s | domain: MessageEffects.apply_message(s.domain, message)}}
 
   def validate_outgoing(:command, p, _, _),
     do: if(Message.valid_command?(p), do: {:ok, p}, else: {:error, :invalid_command})
@@ -73,8 +68,7 @@ defmodule Exdock.Server.Connection.Native.Handler do
   def handle_info({:remote_job_timeout, id, token}, _, s) do
     case State.expire_dispatched_job(s.domain, id, token) do
       {:ok, domain, message} ->
-        SessionEffects.forward_client_message(domain, message)
-        {:noreply, %{s | domain: domain}}
+        {:noreply, %{s | domain: MessageEffects.forward(domain, message)}}
 
       _ ->
         {:noreply, s}

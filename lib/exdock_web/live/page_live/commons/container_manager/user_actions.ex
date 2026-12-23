@@ -40,7 +40,7 @@ defmodule ExdockWeb.Commons.ContainerManager.UserActions do
         <div>
           <p class="text-xs font-semibold text-high-visibility">Container actions</p>
 
-          <p class="mt-0.5 text-[0.675rem] text-low-visibility">Lifecycle operations are applied immediately.</p>
+          <p class="mt-0.5 text-xs text-low-visibility">Lifecycle operations are applied immediately.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">

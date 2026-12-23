@@ -72,6 +72,18 @@ defmodule ExdockWeb.CommonPageHandlerTest do
       end
     end
 
+    test "log requests carry the number of lines and refuse invalid numbers", %{conn: conn} do
+      {:ok, view, _html} = live_isolated(conn, HandlerHarness)
+      subscribe_to_operations!()
+      params = %{"node" => "node_a", "container_name" => "api"}
+
+      render_click(view, "container-logs", Map.put(params, "lines", "0"))
+      assert has_element?(view, "#flash-error", "from 1 to 5000")
+
+      render_click(view, "container-logs", Map.put(params, "lines", "250"))
+      assert %{status: :noop} = await_operation!(:fetch_container_logs)
+    end
+
     test "repository URL and clear-errors events reach their operations", %{conn: conn} do
       {:ok, view, _html} = live_isolated(conn, HandlerHarness)
       subscribe_to_operations!()

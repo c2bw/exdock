@@ -2,8 +2,8 @@ defmodule ExdockClient.Application do
   @moduledoc """
   OTP application entrypoint for the standalone Exdock client node.
 
-  The client release reads connection settings from the environment and starts a
-  single TCP client process. The server later ships the modules required for
+  The client release reads connection settings from the environment and starts
+  one NodeWire connection. The server later ships the modules required for
   remote job execution after authentication succeeds.
   """
 

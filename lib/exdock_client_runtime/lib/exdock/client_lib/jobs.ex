@@ -6,7 +6,7 @@ defmodule Exdock.ClientLib.Jobs do
   workflows while this facade keeps the command-dispatch contract unchanged.
   """
 
-  alias Exdock.ClientLib.Jobs.{Container, Context, Image, Node}
+  alias Exdock.ClientLib.Jobs.{Container, Context, Image, Node, Stack}
 
   def node_refresh(job_id, opts, context \\ Context.runtime()),
     do: Node.node_refresh(job_id, opts, context)
@@ -31,6 +31,15 @@ defmodule Exdock.ClientLib.Jobs do
 
   def image_pull(job_id, tag, context \\ Context.runtime()),
     do: Image.image_pull(job_id, tag, context)
+
+  def stack_deploy(job_id, spec, context \\ Context.runtime()),
+    do: Stack.stack_deploy(job_id, spec, context)
+
+  def stack_preview(job_id, spec, context \\ Context.runtime()),
+    do: Stack.stack_preview(job_id, spec, context)
+
+  def stack_remove(job_id, project, context \\ Context.runtime()),
+    do: Stack.stack_remove(job_id, project, context)
 
   def container_logs(job_id, id),
     do: Container.container_logs(job_id, id, [], Context.runtime())

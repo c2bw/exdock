@@ -84,10 +84,9 @@ defmodule Exdock.ClientLibTest do
 
       assert_receive {:"$gen_cast", {:client_message, {:result, result}}}, 1_000
       assert result["error"] == expected_error
-      frame = Exdock.Protocol.Contract.encode_term_frame(:result, result)
 
-      assert {:client_message, %Exdock.Server.Connection.WireMessage{error: ^expected_error}} =
-               Exdock.Server.Connection.Protocol.decode_message(frame, :authenticated)
+      assert {:ok, %Exdock.Server.Connection.WireMessage{error: ^expected_error}} =
+               Exdock.Server.Connection.Protocol.validate_payload(:result, result)
 
       assert GenServer.whereis(CommandDispatcher) == dispatcher
     end
@@ -111,10 +110,9 @@ defmodule Exdock.ClientLibTest do
     assert {:noreply, updated} = CommandDispatcher.handle_info({:DOWN, ref, :process, self(), :killed}, state)
     assert updated.command_tasks == %{}
     assert_receive {:"$gen_cast", {:client_message, {:result, result}}}
-    frame = Exdock.Protocol.Contract.encode_term_frame(:result, result)
 
-    assert {:client_message, %Exdock.Server.Connection.WireMessage{error: {:command_worker_exit, ":killed"}}} =
-             Exdock.Server.Connection.Protocol.decode_message(frame, :authenticated)
+    assert {:ok, %Exdock.Server.Connection.WireMessage{error: {:command_worker_exit, ":killed"}}} =
+             Exdock.Server.Connection.Protocol.validate_payload(:result, result)
   end
 
   test "a killed command worker publishes a terminal error result" do

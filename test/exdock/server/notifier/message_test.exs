@@ -13,6 +13,39 @@ defmodule Exdock.Server.Notifier.MessageTest do
              "node=node-a container=api priority=high changed from old=running new=stopped"
   end
 
+  test "formats every supported job error shape" do
+    for {error, expected} <- [
+          {"plain text", "plain text"},
+          {:timeout, "timeout"},
+          {{:local_job_failed, :exit, :killed}, "{:local_job_failed, :exit, :killed}"},
+          {%{reason: :timeout}, "%{reason: :timeout}"},
+          {%RuntimeError{message: "it broke"}, "it broke"}
+        ] do
+      assert Message.job_error(:image_pull, "job-1", false, nil, error) ==
+               ~s(job_name=image_pull job_id=job-1 automated=false node= error="#{expected}")
+    end
+  end
+
+  test "summarizes failed registry requests without dumping their structs" do
+    denied = Regc.Oci.Error.new(:manifest_fetch, :unauthorized, "registry authentication failed", status: 403)
+
+    error =
+      {:registry_fetch_failed,
+       %{
+         request_failures: [
+           %{tag: "ghcr.io/example/app:latest", platform: "linux/amd64", reason: denied},
+           %{tag: "example/api:latest", platform: "linux/arm64", reason: :timeout}
+         ],
+         worker_exits: [{:task_exit, :killed}]
+       }}
+
+    assert Message.job_error(:registry_fetch, "job-1", false, nil, error) ==
+             "job_name=registry_fetch job_id=job-1 automated=false node= error=\"registry fetch failed: " <>
+               "ghcr.io/example/app:latest (linux/amd64): registry authentication failed [unauthorized, status 403]; " <>
+               "example/api:latest (linux/arm64): timeout; " <>
+               "worker exit: {:task_exit, :killed}\""
+  end
+
   test "formats repository releases in the configured timezone" do
     released_at = ~U[2026-01-02 03:04:05Z]
 

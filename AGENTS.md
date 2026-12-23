@@ -1,3 +1,76 @@
+# Guide for coding agents
+
+## About Exdock
+
+Exdock is a self-hosted dashboard for Docker on several hosts. A Phoenix LiveView
+server keeps the state in SQLite. One agent per host connects to it over TLS and
+runs Docker commands. This section describes this project. The generic Phoenix and
+Elixir guidelines follow, and **this section wins where they differ**.
+
+```text
+LiveView -> Operations -> Runtime / Jobs -> Connection -> AgentRuntime -> Docker
+         <- ReadModel / Events <- persistence <- progress and results <-
+```
+
+### Where things are
+
+| Path | Contents |
+| --- | --- |
+| `lib/exdock/operations.ex` | Every command from the UI or automation |
+| `lib/exdock/read_model.ex`, `lib/exdock/events.ex` | Every read, and every live update |
+| `lib/exdock/runtime/` | Validation and routing of commands, queries, and mutations |
+| `lib/exdock/server/` | State owner, jobs, activity log, notifier, agent connections |
+| `lib/exdock/gitops/` | Stacks from Git |
+| `lib/exdock/domain/`, `lib/exdock/database/` | Domain types, and Ecto schemas with encryption |
+| `lib/exdock_web/live/page_live/` | Pages |
+| `lib/exdock/agent_runtime/` | The code the server sends to each agent |
+| `lib/exdock_client/` | The agent, a separate Mix project |
+| `lib/exdock_client_runtime/` | Docker work done by the agent, a separate Mix project |
+| `lib/exdock_client/exdock_protocol/` | Messages shared by both sides, a separate Mix project |
+
+### Rules that must hold
+
+- Web modules use `Operations`, `ReadModel`, and `Events`. They never refer to
+  `Exdock.Server` or `Exdock.Database`. `test/exdock_web/architecture_test.exs`
+  checks this and other boundaries.
+- Add a UI action to `Operations`, a read to `ReadModel`, and a live update to
+  `Events`.
+- Save first, then publish. There is one state owner and one way to write.
+- Host names come from outside. Keep them as strings and never turn them into atoms.
+- Agents only accept a fixed list of commands. Never add a message that carries a
+  module, a function, or code to run.
+- Errors of jobs can be any term. Use `inspect/1` or a formatter, never `"#{error}"`.
+- `Exdock.Server.Supervisor` is `:rest_for_one`: a crash restarts every child listed
+  after it. Consider this before you add or move a child.
+- Secrets never reach logs. Wrap decrypted values in `Exdock.Sensitive`.
+- Removing a stack never removes its volumes.
+- A database change needs a migration. Never edit a migration that was released.
+
+### Things that surprise people
+
+- Pages use `Layouts.operational_page` and `ExdockWeb.PageLive.LivePage.Use`, not
+  `Layouts.app`. Copy the structure of an existing page.
+- Only four `Exdock.AgentRuntime` modules are sent to agents. Every other change to
+  agent code needs a new agent image.
+- `mix phx.server` with a local agent acts on the developer's **real** containers.
+  Use `mix test.docker` to test Docker behavior.
+- The connection between server and agents runs on the NodeWire library. Exdock has no
+  framing code of its own. See `docs/CLIENT_CONNECTION_FLOW.md`.
+
+### Before you finish
+
+1. Add or change tests. While working, run one file with `mix test path/to/file.exs`.
+2. Run `mix precommit`. It also covers the three nested projects and takes a few
+   minutes.
+3. Changed how the agent uses Docker? Run `mix test.docker` as well.
+4. Add user-visible changes to **Unreleased** in `CHANGELOG.md`, in plain words.
+5. Update the page in `docs/` that describes what you changed.
+
+Commit messages look like `fix: keep agents connected when a registry refresh fails`.
+Read `docs/PROJECT_SPEC.md` before changing jobs, state, or the protocol.
+
+# Phoenix and Elixir guidelines
+
 This is a web application written using the Phoenix web framework.
 
 ## Project guidelines

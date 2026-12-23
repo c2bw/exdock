@@ -2,24 +2,24 @@ defmodule ExdockWeb.ReleasesLive.Index do
   @moduledoc """
   LiveView for repository release monitoring.
 
-  Release data is fetched by local jobs and broadcast back into this page so
-  users can compare configured repositories with available upstream versions.
+  Release data is fetched by local jobs and broadcast back into this page, where
+  it is compared with the versions of the containers that use each repository.
   """
 
   use ExdockWeb, :live_view
 
   use ExdockWeb.PageLive.LivePage.Use,
     title: "Releases",
-    load: [:repositories]
+    load: [:repositories, :containers, :images]
 
   alias Exdock.{Operations, ReadModel}
   alias Exdock.ReadModel.Repository
-  alias ExdockWeb.PageLive.Utils.{EventParams, LiveOperation}
-  alias ExdockWeb.PageLive.Utils.IdUtils
-  alias ExdockWeb.PageLive.Utils.URLParam
+  alias ExdockWeb.PageLive.Utils.{CommonBroadcastHandler, EventParams, LiveOperation, URLParam}
+  alias ExdockWeb.ReleasesLive.{Overview, RepositoryPage}
 
   def bootstrap_page(params, _session, socket, %{repositories: repositories}) do
     socket
+    |> assign(releases_status: :all, releases_query: "", show_prereleases?: false)
     |> setup_socket(Map.get(params, "repository_url", ""), repositories)
     |> assign_repository_data(repositories)
   end
@@ -66,91 +66,48 @@ defmodule ExdockWeb.ReleasesLive.Index do
         <ExdockWeb.ReleasesLive.AsideUserInput.render id="aside-user-input" />
         <ExdockWeb.ReleasesLive.AsideInfo.render
           id="aside-releases-info"
-          modals_to_render={@modals_to_render}
           releases_page_count={@repository_overview.page_counts}
-          log={@log}
         />
       </:aside>
 
-      <div class="text-high-visibility h-full overflow-y-auto mb-48">
+      <div class="text-high-visibility">
         <%= if assigns[:page_repository_url] do %>
-          <ExdockWeb.ReleasesLive.List.render
-            id="releases-list"
-            repository_url={@page_repository_url}
-            page_data={@page_repository_data}
+          <RepositoryPage.render
+            :if={@page_repository}
+            entry={@page_repository}
+            show_prereleases?={@show_prereleases?}
             clock_now={@page_clock_now}
           />
         <% else %>
-          <section
-            id="releases-overview-header"
-            class="mb-4 flex items-center justify-between gap-6 rounded-xl border border-secondary bg-primary-lighter px-5 py-4 shadow-sm"
-            aria-labelledby="releases-overview-title"
+          <Overview.render
+            entries={if(never_fetched?(@repositories), do: [], else: @repository_overview.entries)}
+            status={@releases_status}
+            query={@releases_query}
+            clock_now={@page_clock_now}
+          />
+
+          <.empty_state
+            :if={never_fetched?(@repositories)}
+            id="releases-empty"
+            icon="hero-rocket-launch"
+            title={if(@repositories == [], do: "No repositories tracked yet", else: "No releases fetched yet")}
           >
-            <div class="flex min-w-0 items-center gap-3">
-              <span class="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] text-eye">
-                <.icon name="hero-rocket-launch" class="size-5" />
-              </span>
-
-              <div class="min-w-0">
-                <h1 id="releases-overview-title" class="text-lg font-semibold tracking-tight text-high-visibility">
-                  Release monitoring
-                </h1>
-
-                <p class="text-xs text-low-visibility">Latest upstream versions across tracked repositories</p>
-              </div>
-            </div>
-
-            <div class="flex shrink-0 items-center gap-2 font-mono text-xs">
-              <button
-                id="releases-sources-button"
-                type="button"
-                phx-click={show_modal("repositories_manager")}
-                aria-haspopup="dialog"
-                aria-controls="repositories_manager"
-                title="Manage repositories"
-                class="group rounded-lg border border-secondary bg-primary px-3 py-2 text-center transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:shadow-[inset_0_0_0_1px_var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-              >
-                <span class="flex items-center gap-1 text-[0.625rem] uppercase tracking-wider text-low-visibility transition-colors group-hover:text-high-visibility">
-                  Sources
-                  <.icon
-                    name="hero-chevron-right"
-                    class="size-2.5 transition-transform group-hover:translate-x-0.5"
-                  />
-                </span>
-
-                <span class="mt-0.5 block font-bold text-high-visibility">{length(@repositories)}</span>
-              </button>
-
-              <div class="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-center">
-                <span class="text-[0.625rem] uppercase tracking-wider text-low-visibility">Releases</span>
-
-                <span class="mt-0.5 block font-bold text-eye">
-                  {@repository_overview.total_release_count}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <.modal id="repositories_manager" max_width="max-w-[52rem]">
-            <ExdockWeb.ReleasesLive.Manager.render
-              id="repositories_manager-component"
-              modal_id="repositories_manager"
-              repositories={@repositories}
-              clock_now={@page_clock_now}
-            />
-          </.modal>
-
-          <div id="release-preview-list" class="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-            <%= for {page, release, count} <- @repository_overview.previews do %>
-              <ExdockWeb.ReleasesLive.ReleasePreview.render
-                id={IdUtils.create_id("#{release.repository}_preview")}
-                page={page}
-                release={release}
-                count={count}
-                clock_now={@page_clock_now}
-              />
+            <%= if @repositories == [] do %>
+              Exdock finds repositories from the images your containers use. Connect a node, or map an image to its repository in Settings.
+            <% else %>
+              {length(@repositories)} repositories are tracked. Fetch their releases to compare versions.
             <% end %>
-          </div>
+            <:action :if={@repositories != []}>
+              <button
+                id="releases-empty-fetch"
+                type="button"
+                phx-click="releases_fetch_all"
+                class="btn-primary px-3 py-1.5 text-xs phx-click-loading:opacity-60"
+              >
+                Fetch releases
+              </button>
+            </:action>
+          </.empty_state>
         <% end %>
       </div>
     </Layouts.operational_page>
@@ -159,6 +116,12 @@ defmodule ExdockWeb.ReleasesLive.Index do
 
   def handle_page_broadcast({:repositories, repositories}, socket) when is_list(repositories),
     do: assign_repository_data(socket, repositories)
+
+  # Containers and images decide which version is running.
+  def handle_page_broadcast({source, _data} = message, socket) when source in [:containers, :images] do
+    socket = CommonBroadcastHandler.handle(message, socket)
+    assign_repository_data(socket, socket.assigns.repositories)
+  end
 
   def handle_page_broadcast(_message, _socket), do: :unhandled
 
@@ -177,20 +140,46 @@ defmodule ExdockWeb.ReleasesLive.Index do
     LiveOperation.handle(socket, Operations.fetch_releases())
   end
 
+  def handle_page_event("releases_filter", %{"status" => status}, socket) do
+    case Overview.parse_status(status) do
+      {:ok, status} -> assign(socket, :releases_status, status)
+      :error -> socket
+    end
+  end
+
+  def handle_page_event("releases_search", %{"filter" => %{"query" => query}}, socket) when is_binary(query),
+    do: assign(socket, :releases_query, query)
+
+  def handle_page_event("releases_toggle_prereleases", _params, socket),
+    do: update(socket, :show_prereleases?, &(not &1))
+
+  def handle_page_event("release_repository_change", %{"repository" => url, "new_url" => new_url}, socket)
+      when is_binary(new_url) do
+    case Enum.find(socket.assigns.repository_overview.entries, &(&1.repository.url == url)) do
+      %{images: [_ | _] = images} ->
+        LiveOperation.handle(socket, Operations.set_image_repository_urls(Enum.map(images, &{&1, new_url})))
+
+      _missing ->
+        LiveOperation.invalid(socket, "Invalid repository change")
+    end
+  end
+
   def handle_page_event(_event, _params, _socket), do: :unhandled
 
   defp assign_repository_data(socket, repositories) when is_list(repositories) do
+    overview = ReadModel.repository_overview(repositories, socket.assigns.containers, socket.assigns.images)
     selected_url = Map.get(socket.assigns, :page_repository_url)
 
     assign(socket,
       repositories: repositories,
-      repository_overview: ReadModel.repository_overview(repositories),
-      page_repository_data: selected_repository(repositories, selected_url)
+      repository_overview: overview,
+      page_repository: selected_entry(overview.entries, selected_url, socket.assigns[:page_repository])
     )
   end
 
-  defp selected_repository(_repositories, nil), do: nil
+  defp never_fetched?(repositories), do: Enum.all?(repositories, &is_nil(&1.page.last_check))
 
-  defp selected_repository(repositories, selected_url),
-    do: ReadModel.repository_data(repositories, selected_url)
+  # Keep showing a repository that stops being tracked while its page is open.
+  defp selected_entry(_entries, nil, _previous), do: nil
+  defp selected_entry(entries, url, previous), do: Enum.find(entries, previous, &(&1.repository.url == url))
 end

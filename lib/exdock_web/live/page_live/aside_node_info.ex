@@ -4,6 +4,7 @@ defmodule ExdockWeb.PageLive.AsideNodeInfo do
 
   attr :id, :string, required: true
   attr :nodes_list, :list, required: true
+  attr :current_node, :string, default: nil
   attr :nodes_count, :integer, required: true
 
   def render(assigns) do
@@ -23,7 +24,7 @@ defmodule ExdockWeb.PageLive.AsideNodeInfo do
               Nodes
             </p>
 
-            <p class="font-mono text-xxs uppercase leading-tight tracking-[0.14em] text-low-visibility">
+            <p class="font-mono text-xs uppercase leading-tight tracking-[0.14em] text-low-visibility">
               Cluster
             </p>
           </div>
@@ -36,7 +37,7 @@ defmodule ExdockWeb.PageLive.AsideNodeInfo do
         </span>
       </div>
 
-      <div class="sidebar-card max-h-40 overflow-y-auto p-1">
+      <div class="sidebar-card max-h-80 overflow-y-auto p-1">
         <ul class="w-full space-y-0.5 font-mono text-xs font-semibold">
           <%= if @nodes_count > 0 do %>
             <%= for node <- @nodes_list do %>
@@ -44,8 +45,9 @@ defmodule ExdockWeb.PageLive.AsideNodeInfo do
                 <.link
                   navigate={~p"/containers/#{URLParam.encode(node)}"}
                   class="sidebar-node-link sidebar-node-link--compact group"
+                  aria-current={node == @current_node && "page"}
                 >
-                  <span class="h-1 w-1 shrink-0 rounded-full bg-container-updated ring-2 ring-[var(--surface-raised)]"></span>
+                  <span class="size-1.5 shrink-0 rounded-full bg-[var(--status-success-bright)]"></span>
                   <span class="min-w-0 flex-1 truncate">{node}</span>
                   <.icon
                     name="hero-chevron-right"

@@ -68,7 +68,7 @@ LABEL org.opencontainers.image.title="Exdock server" \
       org.opencontainers.image.licenses="MIT"
 
 # Install runtime dependencies and create the unprivileged release user.
-RUN apk add --no-cache ca-certificates libstdc++ lksctp-tools ncurses-libs openssl && \
+RUN apk add --no-cache ca-certificates git libstdc++ lksctp-tools ncurses-libs openssl sops && \
   addgroup -S nonroot && \
   adduser -S nonroot -G nonroot
 

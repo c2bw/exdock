@@ -49,7 +49,7 @@ defmodule ExdockWeb.Automation.Settings do
       </header>
 
       <div class="automation-panel-body">
-        <div class="automation-settings-stack w-full min-w-fit">
+        <div class="automation-settings-stack w-full">
           <SettingsControls.toggle
             :for={control <- @toggle_controls}
             id={"automation-settings-toggle-#{control.external}"}
@@ -125,7 +125,7 @@ defmodule ExdockWeb.Automation.Settings do
     <div class="automation-control-row">
       <div>
         <p class="automation-control-label">Automation cron string</p>
-        <p class="mt-0.5 font-mono text-xxs text-low-visibility">
+        <p class="mt-0.5 font-mono text-xs text-low-visibility">
           Current schedule: <span class="text-mid-visibility">{@current_cron}</span>
         </p>
       </div>
@@ -138,16 +138,18 @@ defmodule ExdockWeb.Automation.Settings do
           phx-submit="set_cron"
         >
           <div class="automation-cron-field">
-            <.input
-              type="text"
-              field={@form[:cron_string]}
-              id="cron_input_string"
-              placeholder={@current_cron}
-              bg_color="bg-primary"
-              text_color="text-high-visibility"
-              custom_classes="text-start font-mono"
-              aria-label="Automation cron schedule"
-            />
+            <.keep_draft id="cron-input-field" saved={@current_cron}>
+              <.input
+                type="text"
+                field={@form[:cron_string]}
+                id="cron_input_string"
+                placeholder={@current_cron}
+                bg_color="bg-primary"
+                text_color="text-high-visibility"
+                custom_classes="text-start font-mono"
+                aria-label="Automation cron schedule"
+              />
+            </.keep_draft>
           </div>
           <button type="submit" class="control-lift-action automation-action-button">
             <.icon name="hero-check" class="h-3.5 w-3.5" />
@@ -176,11 +178,11 @@ defmodule ExdockWeb.Automation.Settings do
           <.icon name="hero-clock" class="h-4 w-4" />
         </span>
         <div>
-          <p class="font-mono text-xxs font-bold uppercase tracking-wider text-low-visibility">Next run</p>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-low-visibility">Next run</p>
           <p id="automation-next-run" class="mt-1 font-mono text-xs text-mid-visibility">
             {if @next_run, do: Datetime.prettify(@next_run), else: "No future runs"}
           </p>
-          <p :if={@next_run} class="mt-0.5 font-mono text-xxs text-low-visibility">
+          <p :if={@next_run} class="mt-0.5 font-mono text-xs text-low-visibility">
             {@until_next_run} from now
           </p>
         </div>
@@ -191,7 +193,7 @@ defmodule ExdockWeb.Automation.Settings do
           <.icon name="hero-arrow-path-rounded-square" class="h-4 w-4" />
         </span>
         <div>
-          <p class="font-mono text-xxs font-bold uppercase tracking-wider text-low-visibility">Run scope</p>
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-low-visibility">Run scope</p>
           <p class="mt-1 font-mono text-xs leading-5 text-mid-visibility">
             <%= case @enabled do %>
               <% true -> %>

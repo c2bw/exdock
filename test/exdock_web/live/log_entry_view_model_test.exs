@@ -53,6 +53,22 @@ defmodule ExdockWeb.LogEntryViewModelTest do
              EntryViewModel.build(:containers_priorities, {2})
   end
 
+  test "shows the old and new image build of a deployment" do
+    change = %{
+      "service" => "app",
+      "from_image" => "app:1",
+      "to_image" => "app:1",
+      "from_id" => "sha256:0123456789abcdef",
+      "to_id" => "sha256:fedcba9876543210"
+    }
+
+    assert %{
+             kind: :stack_action,
+             text: "deploy [web]",
+             image_changes: [%{service: "app", image: "app:1", from: "0123456789ab", to: "fedcba987654"}]
+           } = EntryViewModel.build(:stack_deploy, %{node: "nas", project: "web", image_changes: [change]})
+  end
+
   test "preserves compact and detailed mass-action text" do
     assert %{
              kind: :list,

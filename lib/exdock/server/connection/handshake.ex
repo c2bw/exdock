@@ -2,7 +2,7 @@ defmodule Exdock.Server.Connection.Handshake do
   @moduledoc """
   Pure validation for the server side of the agent handshake.
 
-  Socket registration and protocol effects remain in the connection handler;
+  NodeWire owns the socket and registration, and the connection handler its effects;
   this module owns only credential, release, and runtime-bundle validation.
   """
 

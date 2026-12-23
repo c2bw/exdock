@@ -1,7 +1,11 @@
 @import "./foundation/tokens.css";
 @import "./foundation/container-inventory.css";
 @import "./foundation/sidebar.css";
+@import "./foundation/overview.css";
 @import "./foundation/settings.css";
 @import "./foundation/automation.css";
 @import "./foundation/release-markdown.css";
+@import "./foundation/releases.css";
+@import "./foundation/stacks.css";
 @import "./foundation/controls.css";
+@import "./foundation/modal.css";

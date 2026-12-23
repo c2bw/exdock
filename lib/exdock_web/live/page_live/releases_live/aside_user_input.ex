@@ -9,7 +9,7 @@ defmodule ExdockWeb.ReleasesLive.AsideUserInput do
           id="releases-fetch-button"
           click="releases_fetch_all"
           text="fetch releases"
-          hint="Sync repository releases"
+          hint="Get new versions"
           icon="hero-arrow-down"
         />
       </div>

@@ -39,7 +39,7 @@ defmodule ExdockWeb.HomepageLive.MassContainerManager do
 
           <p
             id="mass-container-manager-description"
-            class="mt-0.5 text-[0.6875rem] leading-4 text-low-visibility"
+            class="mt-0.5 text-xs leading-4 text-low-visibility"
           >
             <span class="font-medium text-container-outdated">Out-of-date</span> running containers, grouped by priority.
           </p>
@@ -89,7 +89,7 @@ defmodule ExdockWeb.HomepageLive.MassContainerManager do
         >
           <div class="min-w-0 basis-64 flex-1 overflow-hidden">
             <table class="m-0 w-full max-w-sm table-fixed font-mono">
-              <thead class="whitespace-nowrap text-[0.5625rem] font-semibold uppercase tracking-wider text-low-visibility">
+              <thead class="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-low-visibility">
                 <tr>
                   <th class="px-1.5 pb-0.5 text-center">Priority</th>
 
@@ -149,7 +149,7 @@ defmodule ExdockWeb.HomepageLive.MassContainerManager do
 
         <div class="max-h-64 grow overflow-auto border-t border-primary bg-primary">
           <table class="m-0 w-full min-w-[34rem] table-auto font-mono">
-            <thead class="sticky top-0 z-10 whitespace-nowrap bg-secondary text-[0.5625rem] font-semibold uppercase tracking-wider text-low-visibility">
+            <thead class="sticky top-0 z-10 whitespace-nowrap bg-secondary text-xs font-semibold uppercase tracking-wider text-low-visibility">
               <tr class="text-left">
                 <th class="w-12 px-3 py-1.5 text-center">Local</th>
 

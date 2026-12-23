@@ -8,6 +8,7 @@ defmodule Exdock.Server.Jobs.Client.Container do
   """
 
   alias Exdock.Container.Policy
+  alias Exdock.GitOps.Managed
   alias Exdock.Server.Jobs
   alias Exdock.Server.Jobs.Detail
   alias Exdock.Server.Jobs.Payload.ContainerAction
@@ -52,7 +53,9 @@ defmodule Exdock.Server.Jobs.Client.Container do
   defp load_recreate_container_candidate(storage, {node, name})
        when is_binary(node) and is_binary(name) do
     with %Domain.Container{} = container <- Storage.Containers.get_container(storage, node, name, :name),
-         true <- Policy.recreatable?(name, container.core) do
+         true <- Policy.recreatable?(name, container.core),
+         # Only Compose may replace containers of a stack that Git manages.
+         false <- Managed.container?(container) do
       [container]
     else
       _ -> []
@@ -100,14 +103,17 @@ defmodule Exdock.Server.Jobs.Client.Container do
     container_action_work(storage, node, name, :container_restart)
   end
 
-  @spec logs(State.t(), String.t(), String.t()) :: Jobs.Detail.t() | nil
-  def logs(%State{cluster: %Storage.Cluster{storage: storage}}, node, name) do
-    container_action_work(storage, node, name, :container_logs)
+  @spec logs(State.t(), String.t(), String.t(), pos_integer()) :: Jobs.Detail.t() | nil
+  def logs(%State{cluster: %Storage.Cluster{storage: storage}}, node, name, lines) do
+    with %Domain.Container{id: id, node: node, name: name} <-
+           Storage.Containers.get_container(storage, node, name, :name) do
+      remote_detail(:container_logs, node, [id, [tail: lines]], container_job_data(node, name))
+    end
   end
 
   defp container_action_work(storage, node, name, job_name)
        when is_binary(node) and is_binary(name) and
-              job_name in [:container_start, :container_stop, :container_restart, :container_logs] do
+              job_name in [:container_start, :container_stop, :container_restart] do
     storage
     |> Storage.Containers.get_container(node, name, :name)
     |> build_container_action_work(job_name)
@@ -123,9 +129,6 @@ defmodule Exdock.Server.Jobs.Client.Container do
     tag = Domain.Container.image_tag(container)
     Jobs.Client.Image.do_pull(node, tag)
   end
-
-  defp build_container_action_detail(%Domain.Container{id: id, node: node, name: name}, :container_logs),
-    do: remote_detail(:container_logs, node, [id, []], container_job_data(node, name))
 
   defp build_container_action_detail(%Domain.Container{node: node, name: name}, action)
        when action in [:container_start, :container_stop, :container_restart] do

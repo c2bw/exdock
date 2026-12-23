@@ -17,7 +17,7 @@ defmodule Exdock.Server.Jobs.Local.Releases.Provider do
       host: "gitlab.com",
       release_field_paths: %{
         version: [:tag_name],
-        release_url: [:links, :self],
+        release_url: [:_links, :self],
         description: [:description],
         released_at: [:released_at]
       }

@@ -22,7 +22,7 @@ defmodule ExdockWeb.PageLive.AsideFooter do
         <p class="truncate font-mono text-xs font-bold tracking-wide text-high-visibility">Exdock</p>
       </div>
 
-      <span class="shrink-0 rounded-md border border-secondary bg-primary px-1.5 py-1 font-mono text-[0.625rem] font-bold tabular-nums text-eye">
+      <span class="shrink-0 rounded-md border border-secondary bg-primary px-1.5 py-1 font-mono text-xs font-bold tabular-nums text-eye">
         v{Application.spec(:exdock, :vsn)}
       </span>
 

@@ -22,16 +22,27 @@ defmodule ExdockWeb.CoreComponents do
   @doc """
   Renders a modal.
 
+  With a `title`, the modal gets the shared frame: a fixed header with the icon,
+  title, count, and subtitle, above a body that scrolls. The frame names the
+  dialog for screen readers and fills the screen on phones.
+
+  Without a title the content brings its own header, labelled `ID-title` and
+  `ID-description`. `layout={:bare}` also drops the padding.
+
+  Opening a modal focuses its content rather than its first control, so a stray
+  Enter cannot trigger an action. Mark a wrapper with `data-modal-focus` to
+  focus the first field inside it instead.
+
   ## Examples
 
-      <.modal id="confirm-modal">
+      <.modal id="node-settings" title="Node settings" icon="hero-server-stack">
         This is a modal.
       </.modal>
 
   JS commands may be passed to the `:on_cancel` to configure
   the closing/cancel event, for example:
 
-      <.modal id="confirm" on_cancel={JS.navigate(~p"/posts")}>
+      <.modal id="confirm" title="Confirm" on_cancel={JS.navigate(~p"/posts")}>
         This is another modal.
       </.modal>
 
@@ -41,15 +52,19 @@ defmodule ExdockWeb.CoreComponents do
   attr :on_cancel, JS, default: %JS{}
   attr :max_width, :string, default: "max-w-4xl"
   attr :panel_class, :string, default: nil
+  attr :layout, :atom, default: :plain, values: [:plain, :bare]
+  attr :title, :string, default: nil
+  attr :subtitle, :string, default: nil
+  attr :icon, :string, default: nil
+  attr :count, :integer, default: nil
   slot :inner_block, required: true
 
   def modal(assigns) do
     assigns =
-      assign(
-        assigns,
-        :on_cancel,
-        JS.push(assigns.on_cancel, "hide_lazy_modal", value: %{"modal_id" => assigns.id})
-      )
+      assigns
+      |> assign(:on_cancel, JS.push(assigns.on_cancel, "hide_lazy_modal", value: %{"modal_id" => assigns.id}))
+      |> assign(:layout, if(assigns.title, do: :framed, else: assigns.layout))
+      |> assign(:described?, is_nil(assigns.title) or is_binary(assigns.subtitle))
 
     ~H"""
     <div
@@ -57,18 +72,22 @@ defmodule ExdockWeb.CoreComponents do
       phx-mounted={@show && show_modal(@id)}
       phx-remove={hide_modal(@id)}
       data-cancel={JS.exec(@on_cancel, "phx-remove")}
+      data-modal
       class="relative z-50 hidden"
     >
       <div id={"#{@id}-bg"} class="fixed inset-0 bg-black/55 backdrop-blur-sm transition-opacity" aria-hidden="true" />
       <div
         class="fixed inset-0 overflow-y-auto"
         aria-labelledby={"#{@id}-title"}
-        aria-describedby={"#{@id}-description"}
+        aria-describedby={@described? && "#{@id}-description"}
         role="dialog"
         aria-modal="true"
         tabindex="0"
       >
-        <div class="flex min-h-full items-center justify-center p-4 sm:p-6">
+        <div class={[
+          "flex min-h-full items-center justify-center p-4 sm:p-6",
+          @layout != :plain && "modal-viewport-framed"
+        ]}>
           <div class={["w-full", @max_width]}>
             <.modal_focus_wrap
               id={"#{@id}-container"}
@@ -76,23 +95,46 @@ defmodule ExdockWeb.CoreComponents do
               phx_key="escape"
               phx_click_away={JS.exec("data-cancel", to: "##{@id}")}
               class={[
-                "relative hidden rounded-2xl border border-primary bg-primary-lighter p-6 text-high-visibility shadow-2xl shadow-black/25 ring-1 ring-black/5 transition sm:p-8",
+                "relative hidden transition",
+                if(@layout == :plain,
+                  do:
+                    "rounded-2xl border border-primary bg-primary-lighter p-6 text-high-visibility shadow-2xl shadow-black/25 ring-1 ring-black/5 sm:p-8",
+                  else: "modal-panel"
+                ),
                 @panel_class
               ]}
             >
-              <div class="absolute right-4 top-4">
-                <button
-                  phx-click={JS.exec("data-cancel", to: "##{@id}")}
-                  type="button"
-                  class="flex-none rounded-lg p-2 text-low-visibility transition-colors bg-hover text-hover-high-visibility"
-                  aria-label={gettext("close")}
-                >
-                  <.icon name="hero-x-mark-solid" class="h-5 w-5" />
-                </button>
+              <div :if={@layout != :framed} class="absolute right-4 top-4 z-20">
+                <.modal_close id={@id} />
               </div>
 
-              <div id={"#{@id}-content"}>
-                {render_slot(@inner_block)}
+              <div
+                id={"#{@id}-content"}
+                tabindex="-1"
+                class={["modal-content-focus", @layout == :framed && "modal-frame"]}
+              >
+                <%= if @layout == :framed do %>
+                  <header class="modal-frame-header">
+                    <span :if={@icon} class="modal-frame-icon" aria-hidden="true">
+                      <.icon name={@icon} class="size-5" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2">
+                        <h2 id={"#{@id}-title"} class="truncate text-lg font-semibold tracking-tight text-high-visibility">
+                          {@title}
+                        </h2>
+                        <span :if={@count} class="modal-count">{@count}</span>
+                      </div>
+                      <p :if={@subtitle} id={"#{@id}-description"} class="text-xs leading-5 text-low-visibility">
+                        {@subtitle}
+                      </p>
+                    </div>
+                    <.modal_close id={@id} />
+                  </header>
+                  <div class="modal-frame-body">{render_slot(@inner_block)}</div>
+                <% else %>
+                  {render_slot(@inner_block)}
+                <% end %>
               </div>
             </.modal_focus_wrap>
           </div>
@@ -102,9 +144,127 @@ defmodule ExdockWeb.CoreComponents do
     """
   end
 
+  attr :id, :string, required: true
+
+  defp modal_close(assigns) do
+    ~H"""
+    <button
+      phx-click={JS.exec("data-cancel", to: "##{@id}")}
+      type="button"
+      class="flex-none self-start rounded-lg p-2 text-low-visibility transition-colors bg-hover text-hover-high-visibility"
+      aria-label={gettext("close")}
+    >
+      <.icon name="hero-x-mark-solid" class="h-5 w-5" />
+    </button>
+    """
+  end
+
+  @doc """
+  A destructive button that asks before it acts.
+
+  The first click swaps it for Cancel and Confirm, with the focus on Cancel.
+  `phx-value-*` attributes are sent with `event` once confirmed.
+  """
+  attr :id, :string, required: true, doc: "the id of the button that performs the action"
+  attr :event, :string, required: true
+  attr :label, :string, default: "Delete"
+  attr :question, :string, default: nil
+  attr :description, :string, required: true, doc: "what is deleted, for screen readers"
+  attr :disabled, :boolean, default: false
+  attr :solid?, :boolean, default: false
+  attr :rest, :global
+
+  def confirm_delete(assigns) do
+    ~H"""
+    <div class="inline-flex">
+      <button
+        id={"#{@id}-ask"}
+        type="button"
+        class="danger-button"
+        data-solid={@solid?}
+        disabled={@disabled}
+        aria-label={@description}
+        phx-click={
+          JS.hide(to: "##{@id}-ask")
+          |> JS.show(to: "##{@id}-confirm", display: "inline-flex")
+          |> JS.focus(to: "##{@id}-cancel")
+        }
+      >
+        <.icon name="hero-trash" class="size-3.5" /> {@label}
+      </button>
+      <div
+        id={"#{@id}-confirm"}
+        class="hidden items-center gap-1.5"
+        role="group"
+        aria-label={"#{@description}?"}
+        phx-click-away={cancel_delete(@id)}
+      >
+        <span :if={@question} class="text-xs font-semibold text-high-visibility">{@question}</span>
+        <button id={"#{@id}-cancel"} type="button" class="quiet-button" phx-click={cancel_delete(@id)}>Cancel</button>
+        <button
+          id={@id}
+          type="button"
+          class="danger-button"
+          data-solid
+          disabled={@disabled}
+          aria-label={"Confirm: #{@description}"}
+          phx-click={@event |> JS.push() |> cancel_delete(@id)}
+          {@rest}
+        >
+          Confirm
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  defp cancel_delete(js \\ %JS{}, id) do
+    js |> JS.hide(to: "##{id}-confirm") |> JS.show(to: "##{id}-ask", display: "inline-flex")
+  end
+
   # Use the `modal_focus_wrap/1` function to reduce the diff on updates.
   defp modal_focus_wrap(assigns) do
     ExdockWeb.EfficientComponents.modal_focus_wrap(assigns)
+  end
+
+  @doc """
+  Keeps what someone is typing when the page receives a live update.
+
+  The fields inside are left alone until `saved`, the stored value they edit,
+  changes. They are then replaced, which also clears them after a save.
+  """
+  attr :id, :string, required: true
+  attr :saved, :any, required: true
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def keep_draft(assigns) do
+    ~H"""
+    <div id={"#{@id}-#{:erlang.phash2(@saved)}"} phx-update="ignore" phx-hook="KeepDraft" {@rest}>{render_slot(@inner_block)}</div>
+    """
+  end
+
+  @doc """
+  Explains why a page has nothing to show and what to do next.
+  """
+  attr :id, :string, required: true
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  slot :inner_block, required: true
+  slot :action
+
+  def empty_state(assigns) do
+    ~H"""
+    <section
+      id={@id}
+      class="flex flex-col items-center rounded-xl border border-dashed border-primary px-6 py-14 text-center"
+    >
+      <.icon name={@icon} class="size-8 text-low-visibility" />
+      <h2 class="mt-4 text-base font-semibold text-high-visibility">{@title}</h2>
+      <p class="mt-1.5 max-w-md text-sm leading-6 text-low-visibility">{render_slot(@inner_block)}</p>
+      <div :if={@action != []} class="mt-5">{render_slot(@action)}</div>
+    </section>
+    """
   end
 
   @doc """
@@ -326,7 +486,9 @@ defmodule ExdockWeb.CoreComponents do
         multiple={@multiple}
         {@rest}
       >
-        <option :if={@prompt} value="">{@prompt}</option>
+        <%!-- The browser marks the prompt itself. Without the same mark here, LiveView sees a
+        changed select on every update and blurs it, closing an open dropdown. --%>
+        <option :if={@prompt} value="" selected={@value in [nil, ""]}>{@prompt}</option>
         {Phoenix.HTML.Form.options_for_select(@options, @value)}
       </select>
 
@@ -623,7 +785,9 @@ defmodule ExdockWeb.CoreComponents do
     )
     |> show("##{id}-container")
     |> JS.add_class("overflow-hidden", to: "body")
-    |> JS.focus_first(to: "##{id}-content")
+    # Focus is only applied once, so the marked field goes first and wins.
+    |> JS.focus_first(to: "##{id}-content [data-modal-focus]")
+    |> JS.focus(to: "##{id}-content")
   end
 
   @doc """

@@ -1,0 +1,36 @@
+# Exdock
+
+> Exdock is a self-hosted, open-source (MIT) dashboard for Docker containers on several hosts. A Phoenix LiveView server shows everything in the browser, and an agent on each Docker host connects to it over TLS. It deploys Compose stacks from Git, reports outdated images, and updates containers on a schedule.
+
+Facts that matter when you help someone:
+
+- The server and all agents must run the same release. Images: `ghcr.io/c2bw/exdock` (server) and `ghcr.io/c2bw/exdock_client` (agent), linux/amd64.
+- Installation is a Compose file plus a `.env` file. Generate a fresh value for every secret. Never suggest example secrets.
+- Never change or lose `DB_VAULT_KEY`. Encrypted data in the database cannot be read without it.
+- Never suggest `docker compose down -v`. It deletes the database.
+- The agent port (5000) belongs on a private network or VPN, never on the public internet. Agents do not verify the server's certificate.
+- The dashboard listens on 127.0.0.1:4000. Use an SSH tunnel or an HTTPS reverse proxy to reach it from another computer.
+- There is one administrator account, without roles.
+- Stacks from Git needs v0.3.0 or later.
+
+## Use Exdock
+
+- [README](https://raw.githubusercontent.com/c2bw/exdock/main/README.md): overview and quick start
+- [Install](https://raw.githubusercontent.com/c2bw/exdock/main/docs/INSTALL.md): remote access, HTTPS, more hosts, building from source
+- [Configuration](https://raw.githubusercontent.com/c2bw/exdock/main/docs/CONFIGURATION.md): every environment variable
+- [Stacks from Git](https://raw.githubusercontent.com/c2bw/exdock/main/docs/GITOPS.md): repository layout, secrets with SOPS, moving from Portainer
+- [Upgrade](https://raw.githubusercontent.com/c2bw/exdock/main/docs/UPGRADING.md): moving to a new release
+- [Backup and recovery](https://raw.githubusercontent.com/c2bw/exdock/main/docs/BACKUP_RESTORE.md): backup and restore commands
+- [Troubleshooting](https://raw.githubusercontent.com/c2bw/exdock/main/docs/TROUBLESHOOTING.md): symptoms and what to check
+- [Security](https://raw.githubusercontent.com/c2bw/exdock/main/SECURITY.md): trust boundary and private reporting
+
+## Work on Exdock
+
+- [AGENTS.md](https://raw.githubusercontent.com/c2bw/exdock/main/AGENTS.md): map of the code and rules for coding agents
+- [Development](https://raw.githubusercontent.com/c2bw/exdock/main/docs/DEVELOPMENT.md): setup and checks
+- [Project specification](https://raw.githubusercontent.com/c2bw/exdock/main/docs/PROJECT_SPEC.md): architecture and invariants
+
+## Optional
+
+- [Agent connection](https://raw.githubusercontent.com/c2bw/exdock/main/docs/CLIENT_CONNECTION_FLOW.md): handshake and messages
+- [Changelog](https://raw.githubusercontent.com/c2bw/exdock/main/CHANGELOG.md): changes by release

@@ -8,61 +8,52 @@ defmodule ExdockWeb.ContainersPriorities.Containers do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="mt-4 flex flex-col space-y-4">
-      <div class="flex flex-row">
-        <div class="flex">
-          <p class="text-mid-visibility text-sm font-mono">
-            Custom containers priorities {@custom_priorities_count}
+    <div class="space-y-4">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-high-visibility">Container priorities</h1>
+          <p class="text-sm text-low-visibility">
+            Automation updates containers above a chosen priority. {@custom_priorities_count} differ from the default of 3.
           </p>
         </div>
 
-        <div class="flex">
-          <%= if @hide_default do %>
-            <button
-              class="ms-2 py-0 px-4 text-xs bg-disabled font-semibold font-mono text-mid-visibility text-hover-high-visibility rounded ring-1 ring-primary"
-              phx-click="toggle_default_priorities_visibility"
-              phx-target={@myself}
-            >
-              hiding default
-            </button>
-          <% else %>
-            <button
-              class="ms-2 py-0 px-4 text-xs bg-enabled font-semibold font-mono text-mid-visibility text-hover-high-visibility rounded ring-1 ring-primary"
-              phx-click="toggle_default_priorities_visibility"
-              phx-target={@myself}
-            >
-              showing default
-            </button>
-          <% end %>
-        </div>
-      </div>
+        <button
+          id="toggle-default-priorities"
+          type="button"
+          class="filter-chip"
+          phx-click="toggle_default_priorities_visibility"
+          phx-target={@myself}
+          aria-pressed={to_string(@hide_default)}
+        >
+          Only custom priorities
+        </button>
+      </header>
 
-      <div class="space-y-2 w-full min-w-fit">
-        <table class="m-0 table-auto text-center w-full font-mono bg-see-through">
-          <thead class="text-sm text-left leading-6 text-high-visibility border-y-2 border-secondary">
-            <tr class="">
-              <th class="border-r border-secondary ps-1 pe-1 text-xs">Node</th>
+      <.empty_state
+        :if={@visible_count == 0}
+        id="no-priorities"
+        icon="hero-adjustments-horizontal"
+        title={if(@container_rows == [], do: "No containers yet", else: "Every container uses the default")}
+      >
+        {if(@container_rows == [],
+          do: "Connect a node to set priorities for its containers.",
+          else: "Show all containers to give one a different priority."
+        )}
+      </.empty_state>
 
-              <th class="border border-secondary ps-2 pe-2">Name</th>
-
-              <th class="border border-secondary ps-2 pe-2">Priority</th>
+      <div class={["overflow-x-auto rounded-xl border border-secondary bg-primary-lighter", @visible_count == 0 && "hidden"]}>
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-secondary text-xs text-low-visibility">
+            <tr>
+              <th class="px-4 py-2.5 font-semibold">Container</th>
+              <th class="px-4 py-2.5 font-semibold max-sm:hidden">Node</th>
+              <th class="w-40 px-4 py-2.5 text-center font-semibold">Priority</th>
             </tr>
           </thead>
 
-          <tbody
-            id="priority-container-rows"
-            phx-update="stream"
-            class="first-row-divider-subtle divide-y divide-primary whitespace-nowrap"
-          >
+          <tbody id="priority-container-rows" phx-update="stream" class="divide-y divide-primary">
             <%= for {id, row} <- @streams.containers do %>
-              <.row
-                id={id}
-                node={row.node}
-                name={row.name}
-                priority={row.priority}
-                target={@myself}
-                bg_color={ContainerPresentation.priority_class(row.priority)}
-              />
+              <.row id={id} node={row.node} name={row.name} priority={row.priority} target={@myself} />
             <% end %>
           </tbody>
         </table>
@@ -73,17 +64,19 @@ defmodule ExdockWeb.ContainersPriorities.Containers do
 
   defp row(assigns) do
     ~H"""
-    <tr id={@id} class={["text-sm text-left leading-6 text-high-visibility pb-2 bg-hover-tertiary", @bg_color]}>
-      <td class="ps-2 pe-2 text-xs">{@node}</td>
-
-      <td class="ps-2 pe-2 text-xs">{@name}</td>
-
-      <td class="ps-2 pe-2 text-xs">
+    <tr id={@id} class="transition-colors bg-hover">
+      <td class="px-4 py-2 font-mono font-semibold text-high-visibility [overflow-wrap:anywhere]">
+        {@name}
+        <span class="block text-xs font-normal text-low-visibility sm:hidden">{@node}</span>
+      </td>
+      <td class="px-4 py-2 font-mono text-xs text-low-visibility max-sm:hidden">{@node}</td>
+      <td class="px-4 py-2">
         <ContainerPolicyControls.priority_stepper
           id={@id <> "-priority"}
           node={@node}
           container={@name}
           priority={@priority}
+          value_class={ContainerPresentation.priority_class(@priority)}
           target={@target}
         />
       </td>
@@ -112,6 +105,14 @@ defmodule ExdockWeb.ContainersPriorities.Containers do
 
   defp container_priority(%{name: name} = container), do: {name, Container.priority(container)}
 
+  defp stream_visible_rows(%{assigns: %{container_rows: rows, hide_default: hide_default}} = socket) do
+    visible = visible_rows(rows, hide_default)
+
+    socket
+    |> assign(:visible_count, length(visible))
+    |> stream(:containers, visible, reset: true)
+  end
+
   defp visible_rows(rows, true = _hide_default), do: Enum.reject(rows, &(&1.priority == 3))
   defp visible_rows(rows, false = _hide_default), do: rows
 
@@ -128,7 +129,7 @@ defmodule ExdockWeb.ContainersPriorities.Containers do
         container_rows: rows,
         custom_priorities_count: Enum.count(rows, &(&1.priority != 3))
       )
-      |> stream(:containers, visible_rows(rows, hide_default), reset: true)
+      |> stream_visible_rows()
 
     {:ok, socket}
   end
@@ -145,7 +146,7 @@ defmodule ExdockWeb.ContainersPriorities.Containers do
     socket =
       socket
       |> assign(:hide_default, hide_default)
-      |> stream(:containers, visible_rows(socket.assigns.container_rows, hide_default), reset: true)
+      |> stream_visible_rows()
 
     {:noreply, socket}
   end

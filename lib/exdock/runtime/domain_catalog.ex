@@ -53,7 +53,12 @@ defmodule Exdock.Runtime.DomainCatalog do
   @spec dependents(domain(), atom()) :: [domain()]
   def dependents(:settings, :user_setting), do: []
 
-  def dependents(changed_domain, _action) do
+  # Repositories are found through image metadata, which only these actions edit.
+  def dependents(:images, :repository_url), do: transitive_dependents(:images) ++ [:repositories]
+  def dependents(:settings, :import), do: transitive_dependents(:settings) ++ [:repositories]
+  def dependents(changed_domain, _action), do: transitive_dependents(changed_domain)
+
+  defp transitive_dependents(changed_domain) do
     domains()
     |> Enum.reject(&(&1 == changed_domain))
     |> Enum.filter(&depends_on_transitively?(&1, changed_domain, MapSet.new()))

@@ -43,13 +43,15 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
 
       assert has_element?(view, "#settings-harness")
       assert has_element?(view, "#settings-page-component")
-      assert has_element?(view, "#settings-preferences")
-      assert has_element?(view, "#settings-management")
-      assert has_element?(view, "#settings-server-configuration")
+      assert has_element?(view, "#settings-updates")
+      assert has_element?(view, "#settings-dashboard")
+      assert has_element?(view, "#settings-advanced")
+      assert has_element?(view, "#settings-toggle-gitops_enabled[role=switch][aria-checked=true]")
       assert has_element?(view, "button[phx-click='change_user_settings'][phx-value-key='pageload_node_refresh']")
       assert has_element?(view, "button[phx-click='toggle_rendering_statistics'][phx-value-key='rendering_statistics']")
-      assert has_element?(view, "#settings-toggle-pageload_node_refresh[aria-pressed]")
+      assert has_element?(view, "#settings-toggle-pageload_node_refresh[aria-checked]")
       assert has_element?(view, "#manage-repositories-overrides")
+      assert has_element?(view, "#manage-server-configuration")
       assert has_element?(view, "#manage-container-priorities-link[href='/priorities']")
       assert has_element?(view, "#server-configuration-import-form")
       assert has_element?(view, "#server_configuration_textarea")
@@ -63,6 +65,7 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
             {"change_user_settings", "pageload_node_refresh"},
             {"change_user_settings", "container_resources"},
             {"toggle_rendering_statistics", "rendering_statistics"},
+            {"change_user_settings", "gitops_enabled"},
             {"change_user_settings", "automation_enabled"}
           ] do
         view
@@ -94,9 +97,9 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
       assert has_element?(view, "#automation-settings-cron-form")
       assert has_element?(view, "#cron_input_string")
       assert has_element?(view, "span[phx-click='run_automation']", "run")
-      assert has_element?(view, "#automation-settings-toggle-automation_enabled[aria-pressed]")
-      assert has_element?(view, "#automation-settings-toggle-auto_update_releases[aria-pressed]")
-      assert has_element?(view, "#automation-settings-toggle-auto_update_containers[aria-pressed]")
+      assert has_element?(view, "#automation-settings-toggle-automation_enabled[aria-checked]")
+      assert has_element?(view, "#automation-settings-toggle-auto_update_releases[aria-checked]")
+      assert has_element?(view, "#automation-settings-toggle-auto_update_containers[aria-checked]")
       assert has_element?(view, ".automation-info", "2h from now")
 
       view
@@ -170,14 +173,14 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
     test "priority table can hide and show default priority rows", %{conn: conn} do
       {:ok, view, _html} = live_isolated(conn, ControlsHarness)
 
-      assert has_element?(view, "button[phx-click='toggle_default_priorities_visibility']", "showing default")
+      assert has_element?(view, "#toggle-default-priorities[aria-pressed='false']")
       assert has_element?(view, "#priority-container-rows td", "worker")
 
       view
       |> element("button[phx-click='toggle_default_priorities_visibility']")
       |> render_click()
 
-      assert has_element?(view, "button[phx-click='toggle_default_priorities_visibility']", "hiding default")
+      assert has_element?(view, "#toggle-default-priorities[aria-pressed='true']")
       refute has_element?(view, "#priority-container-rows td", "worker")
 
       view

@@ -16,8 +16,7 @@ defmodule Exdock.ServerTest do
   end
 
   test "malformed nested client results do not crash the server callback" do
-    registry = start_supervised!({Exdock.Server.Connection.TCPServer.ClientRegistry, []})
-    :ok = Exdock.Server.Connection.TCPServer.ClientRegistry.register("node", self(), registry)
+    start_supervised!({Exdock.TestSupport.FakeClientRegistry, %{"node" => self()}})
     state = %State{}
 
     malformed = %JobResult{
@@ -29,8 +28,7 @@ defmodule Exdock.ServerTest do
   end
 
   test "messages cannot claim another authenticated node's identity" do
-    registry = start_supervised!({Exdock.Server.Connection.TCPServer.ClientRegistry, []})
-    :ok = Exdock.Server.Connection.TCPServer.ClientRegistry.register("authenticated-node", self(), registry)
+    start_supervised!({Exdock.TestSupport.FakeClientRegistry, %{"authenticated-node" => self()}})
     state = %State{}
 
     message = %Exdock.Protocol.Messages.Update{
@@ -46,8 +44,7 @@ defmodule Exdock.ServerTest do
 
   test "the registered connection can still commit resource samples" do
     alias Exdock.Server.State.ClientMessagesFixtures, as: Fixtures
-    registry = start_supervised!({Exdock.Server.Connection.TCPServer.ClientRegistry, []})
-    :ok = Exdock.Server.Connection.TCPServer.ClientRegistry.register("node", self(), registry)
+    start_supervised!({Exdock.TestSupport.FakeClientRegistry, %{"node" => self()}})
     state = Fixtures.state_with_container()
     message = Exdock.Protocol.Messages.AsyncResult.new("node", :container_resources, "container-id", Fixtures.stats_response())
     assert {:noreply, updated} = Server.handle_cast({:client_message, self(), "node", message}, state)

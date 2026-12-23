@@ -15,8 +15,13 @@ defmodule Exdock.Protocol.Command do
     ContainerStop,
     ImageDelete,
     ImagePull,
-    NodeRefresh
+    NodeRefresh,
+    StackDeploy,
+    StackPreview,
+    StackRemove
   }
+
+  alias Exdock.Protocol.StackSpec
 
   @commands %{
     "node_refresh" => :node_refresh,
@@ -27,7 +32,10 @@ defmodule Exdock.Protocol.Command do
     "container_stop" => :container_stop,
     "container_restart" => :container_restart,
     "container_logs" => :container_logs,
-    "container_resources" => :container_resources
+    "container_resources" => :container_resources,
+    "stack_deploy" => :stack_deploy,
+    "stack_preview" => :stack_preview,
+    "stack_remove" => :stack_remove
   }
 
   @type kind ::
@@ -40,6 +48,9 @@ defmodule Exdock.Protocol.Command do
           | :container_restart
           | :container_logs
           | :container_resources
+          | :stack_deploy
+          | :stack_preview
+          | :stack_remove
 
   @type decoded ::
           NodeRefresh.t()
@@ -51,6 +62,9 @@ defmodule Exdock.Protocol.Command do
           | ContainerRestart.t()
           | ContainerLogs.t()
           | ContainerResources.t()
+          | StackDeploy.t()
+          | StackPreview.t()
+          | StackRemove.t()
 
   @spec kinds() :: [String.t()]
   def kinds, do: Map.keys(@commands)
@@ -154,6 +168,18 @@ defmodule Exdock.Protocol.Command do
   defp decode_arguments(:container_resources, id, [identifier])
        when is_binary(identifier) and identifier != "",
        do: {:ok, %ContainerResources{id: id, container_id: identifier}}
+
+  defp decode_arguments(:stack_deploy, id, [spec]) do
+    if StackSpec.valid?(spec), do: {:ok, %StackDeploy{id: id, spec: spec}}, else: :error
+  end
+
+  defp decode_arguments(:stack_preview, id, [spec]) do
+    if StackSpec.valid?(spec), do: {:ok, %StackPreview{id: id, spec: spec}}, else: :error
+  end
+
+  defp decode_arguments(:stack_remove, id, [project]) do
+    if StackSpec.valid_project?(project), do: {:ok, %StackRemove{id: id, project: project}}, else: :error
+  end
 
   defp decode_arguments(_kind, _id, _args), do: :error
 end

@@ -12,6 +12,7 @@ defmodule Exdock.Runtime.Command do
     Command.Image,
     Command.Container,
     Command.Repository,
+    Command.Stack,
     Command.Settings.Image,
     Command.Settings.Container,
     Command.Settings.Node,
@@ -25,6 +26,7 @@ defmodule Exdock.Runtime.Command do
           | Command.Image.t()
           | Command.Container.t()
           | Command.Repository.t()
+          | Command.Stack.t()
           | Command.Settings.Image.t()
           | Command.Settings.Container.t()
           | Command.Settings.Node.t()

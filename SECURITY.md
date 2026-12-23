@@ -69,13 +69,19 @@ Exdock does not provide tenant isolation, per-host roles, or separate read-only
 accounts. Give dashboard access only to trusted administrators. For remote
 browser access, use an HTTPS reverse proxy or an authenticated tunnel; configure
 WebSocket forwarding and the browser hostname as described in the
-[installation guide](README.md).
+[installation guide](docs/INSTALL.md#open-the-dashboard-from-another-computer).
 
 Set `TRUSTED_PROXY_IPS` only to literal IP addresses of proxies you control when
 using forwarded client addresses for login throttling. Do not trust arbitrary
 `X-Forwarded-For` headers from clients.
 
 ### Preserve and protect secrets
+
+Git tokens are encrypted with `DB_VAULT_KEY` as well and only need read access.
+Files encrypted with SOPS stay encrypted in the database. The server decrypts them
+with `SOPS_AGE_KEY` during a deployment and sends them to the agent, which stores
+them in its stacks folder. Whoever can push to a connected repository controls
+the Docker hosts it names, so protect its branch like administrator access.
 
 Generate fresh production secrets; development defaults are for isolated local
 development. All agents sharing a server use its `AUTH_KEY`, so protect it on
@@ -88,13 +94,13 @@ permissions and storage access, and redact diagnostic output before sharing.
 The repository's Docker integration artifacts use disposable test credentials;
 never reuse those values for an installation.
 
-The [backup and restore procedure](README.md#back-up) covers the Exdock database
+The [backup and restore procedure](docs/BACKUP_RESTORE.md) covers the Exdock database
 and its matching configuration. It does not back up application data in managed
 Docker workloads.
 
 ## Server and agent compatibility
 
-Deploy compatible server and agent revisions together. The current wire
-protocol is v4, and incompatible agents cannot manage their host until upgraded.
+Deploy compatible server and agent revisions together. An incompatible agent
+cannot connect, and its host cannot be managed until the agent is upgraded.
 Check the [protocol contract](lib/exdock_client/exdock_protocol/README.md) and
 run the documented release checks before deploying modified code.

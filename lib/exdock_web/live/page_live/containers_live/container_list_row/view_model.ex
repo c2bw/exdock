@@ -57,7 +57,7 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
       image_url: core.image_url,
       image_size: core.image_size_human,
       pull_state: pull_state(outdated?, core.image_present_on_node),
-      build: build_date(outdated?, core.image_build_date, core.remote_image_date),
+      build: build_date(outdated?, core.image_build_date, core.remote_image_date, clock_now),
       resources: resources(running?, extended.resources),
       duration: duration(core, running?, clock_now),
       lifecycle: lifecycle(core, running?, clock_now),
@@ -70,11 +70,18 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
   defp pull_state(true, true), do: :present
   defp pull_state(true, _present?), do: :available
 
-  defp build_date(false, local, _remote) do
-    %{mode: :current, local: ContainerPresentation.build_date_iso8601(local)}
+  # Docker no longer knows when the image was built.
+  defp build_date(_outdated?, ~U[1970-01-01 00:00:00Z], _remote, _clock_now), do: %{mode: :unknown}
+
+  defp build_date(false, local, _remote, clock_now) do
+    %{
+      mode: :current,
+      local: ContainerPresentation.build_date_iso8601(local),
+      relative: Format.relative_date(local, clock_now)
+    }
   end
 
-  defp build_date(true, local, remote) do
+  defp build_date(true, local, remote, _clock_now) do
     remote_available? =
       match?(%DateTime{}, remote) and ContainerPresentation.remote_build_available?(remote)
 

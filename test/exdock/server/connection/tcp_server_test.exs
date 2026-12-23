@@ -1,110 +1,77 @@
 defmodule Exdock.Server.Connection.TCPServerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
-  alias Exdock.Server.Connection.TCPServer
+  alias Exdock.Server.Connection.{SelfCert, TCPServer}
   alias Exdock.Server.Connection.TCPServer.ClientRegistry
   alias Exdock.Server.Jobs.Job
 
+  @job %Job{id: "job-id", name: :container_start, parameters: ["container"]}
+
   setup do
-    registry = start_supervised!({ClientRegistry, name: nil})
-    %{registry: registry, state: %TCPServer{registry: registry}}
+    # Lifecycle messages for the state owner are observed by the test.
+    Process.register(self(), Exdock.Runtime.Coordinator)
+    :ok
   end
 
-  test "forwards validated commands only to connected clients", %{registry: registry, state: state} do
-    job = %Job{id: "job-id", name: :container_start, parameters: ["container"]}
-    caller = self()
-    handler = spawn(fn -> command_handler(caller) end)
+  describe "with a listener" do
+    setup do
+      {certificate, key} = SelfCert.generate()
 
-    assert :ok = ClientRegistry.register("node-a", handler, registry)
+      agents =
+        start_supervised!(
+          {NodeWire.Server,
+           protocols: [Exdock.Wire.V1],
+           handler: Exdock.Server.Connection.Native.Handler,
+           handler_args: %{token: :crypto.hash(:sha256, "recovery-auth") |> Base.encode16(), observer: TCPServer},
+           phases: Exdock.Wire.Phases.server(),
+           lifecycle_observer: TCPServer,
+           transport: {:tls, [port: 0, options: [cert: certificate, key: key]]}}
+        )
 
-    assert {:reply, :ok, ^state} =
-             TCPServer.handle_call({:send_command, "node-a", job}, self(), state)
-
-    assert_receive {:command_sent, ^job}
-
-    assert {:reply, {:error, :node_not_connected}, ^state} =
-             TCPServer.handle_call({:send_command, "node-b", job}, self(), state)
-  end
-
-  test "unregisters a client whose handler rejects a command send", %{
-    registry: registry,
-    state: state
-  } do
-    caller = self()
-    handler = spawn(fn -> command_handler(caller, {:error, :closed}) end)
-    job = %Job{id: "job-id", name: :container_start, parameters: ["container"]}
-
-    assert :ok = ClientRegistry.register("node-a", handler, registry)
-
-    assert {:reply, {:error, {:command_send_failed, :closed}}, ^state} =
-             TCPServer.handle_call({:send_command, "node-a", job}, self(), state)
-
-    assert ClientRegistry.fetch("node-a", registry) == :error
-  end
-
-  test "terminates a timed-out handler before its name can be reused", %{registry: registry, state: state} do
-    handler = start_supervised!({Exdock.TestSupport.ConnectionCommandHandler, :timeout})
-    monitor = Process.monitor(handler)
-    :ok = ClientRegistry.register("node-a", handler, registry)
-    job = %Job{id: "timed-out-job", name: :container_start, parameters: ["app"]}
-
-    assert {:reply, {:error, {:command_send_failed, {:handler_exit, {:timeout, _}}}}, ^state} =
-             TCPServer.handle_call({:send_command, "node-a", job}, self(), state)
-
-    assert_receive {:DOWN, ^monitor, :process, ^handler, :killed}, 1_000
-    assert ClientRegistry.fetch("node-a", registry) == :error
-    replacement = start_supervised!({Agent, fn -> :replacement end})
-    assert :ok = ClientRegistry.register("node-a", replacement, registry)
-  end
-
-  test "failed dispatch cleanup cannot terminate a replacement connection", %{registry: registry, state: state} do
-    replacement = start_supervised!({Agent, fn -> :replacement end})
-    handler = start_supervised!({Exdock.TestSupport.ConnectionCommandHandler, {:replace, registry, replacement}})
-    monitor = Process.monitor(handler)
-    :ok = ClientRegistry.register("node-a", handler, registry)
-    job = %Job{id: "replaced-job", name: :container_start, parameters: ["app"]}
-
-    assert {:reply, {:error, {:command_send_failed, :closed}}, ^state} =
-             TCPServer.handle_call({:send_command, "node-a", job}, self(), state)
-
-    assert_receive {:DOWN, ^monitor, :process, ^handler, :killed}, 1_000
-    assert ClientRegistry.fetch("node-a", registry) == {:ok, replacement}
-    assert Agent.get(replacement, & &1) == :replacement
-  end
-
-  test "accepts ready acknowledgements only from the registered handler", %{
-    registry: registry,
-    state: state
-  } do
-    metadata = %{"platform" => "linux/amd64"}
-    assert :ok = ClientRegistry.register("node-a", self(), registry)
-
-    assert {:noreply, ^state} =
-             TCPServer.handle_info({:client_ready, self(), "node-a", metadata}, state)
-
-    unregistered = spawn(fn -> :ok end)
-
-    assert {:noreply, ^state} =
-             TCPServer.handle_info(
-               {:client_ready, unregistered, "node-a", metadata},
-               state
-             )
-  end
-
-  test "reads connected clients from the registry", %{registry: registry, state: state} do
-    assert :ok = ClientRegistry.register("node-a", self(), registry)
-
-    assert {:reply, %{"node-a" => handler}, ^state} =
-             TCPServer.handle_call(:connected_clients, self(), state)
-
-    assert handler == self()
-  end
-
-  defp command_handler(owner, reply \\ :ok) do
-    receive do
-      {:"$gen_call", from, {:send_command, job}} ->
-        send(owner, {:command_sent, job})
-        GenServer.reply(from, reply)
+      start_supervised!({TCPServer, name: TCPServer, server: agents})
+      start_supervised!({ClientRegistry, server: agents})
+      %{agents: agents}
     end
+
+    test "sends commands only to connected agents", %{agents: agents} do
+      assert TCPServer.connected_clients() == %{}
+      assert ClientRegistry.fetch("node-a") == :error
+      assert {:error, :node_not_connected} = TCPServer.send_command("node-a", @job)
+
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
+
+      assert %{"node-a" => handler} = TCPServer.connected_clients()
+      assert ClientRegistry.fetch("node-a") == {:ok, handler}
+      assert :ok = TCPServer.send_command("node-a", @job)
+      assert_receive {:command_accepted, %{"id" => "job-id", "kind" => "container_start"}}, 1_000
+
+      assert {:error, :node_not_connected} = TCPServer.send_command("node-b", @job)
+    end
+
+    test "an invalid command fails alone and keeps every agent connected", %{agents: agents} do
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
+
+      invalid = %{@job | parameters: []}
+      assert {:error, {:command_send_failed, :invalid_command}} = TCPServer.send_command("node-a", invalid)
+      assert :ok = TCPServer.send_command("node-a", @job)
+    end
+  end
+
+  test "reports an unavailable server instead of exiting" do
+    assert {:error, :server_unavailable} = TCPServer.send_command("node-a", @job, :missing_tcp_server)
+  end
+
+  defp start_agent(agents) do
+    start_supervised!(
+      {NodeWire.Client,
+       protocols: [Exdock.Wire.V1],
+       handler: Exdock.TestSupport.NativeAgent,
+       handler_args: self(),
+       phases: Exdock.Wire.Phases.client(),
+       reconnect: [enabled: false],
+       transport: {:tls, [host: "localhost", port: NodeWire.Server.port(agents), options: [verify: :verify_none]]}}
+    )
   end
 end

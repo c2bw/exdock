@@ -37,8 +37,7 @@ defmodule ExdockWeb.Automation.Containers do
       <div class="automation-panel-body">
         <p class="mb-3 text-xs font-mono text-low-visibility">
           Automation is enabled for <span class="font-semibold text-mid-visibility">{@enabled_count}</span>
-          containers, with <span class="font-semibold text-mid-visibility">{@outdated_count}</span>
-          currently outdated.
+          containers, with <span class="font-semibold text-mid-visibility">{@outdated_count}</span> currently outdated.
         </p>
 
         <div class="automation-table-frame w-full min-w-fit">
@@ -91,7 +90,7 @@ defmodule ExdockWeb.Automation.Containers do
             <.icon name="hero-arrow-up-circle" class="h-4 w-4" /> outdated
           </span>
         <% else %>
-          <span class="text-xxs text-low-visibility">—</span>
+          <span class="text-xs text-low-visibility">—</span>
         <% end %>
       </td>
 

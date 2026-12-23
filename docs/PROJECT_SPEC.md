@@ -57,6 +57,7 @@ Runtime commands form a finite vocabulary covering:
 - cluster and node refresh;
 - image pull, delete, and unused-image cleanup;
 - container recreate, start, stop, restart, and logs;
+- stack deploy, preview, and removal;
 - registry and release refresh;
 - user, node, image, container, repository, and imported settings changes;
 - named automation workflows and activity cleanup.
@@ -85,6 +86,26 @@ unit.
 
 Missing or corrupt records are handled at the adapter/reconciliation boundary;
 they must not produce a partially published snapshot.
+
+## Stacks from Git
+
+`Exdock.GitOps` owns everything that belongs to stacks from Git; the user guide is
+`GITOPS.md`. `Sync` reads a repository into SQLite, `Decision` holds the pure rules
+that compare the stored files with a node, and `Engine` is the only process that
+starts stack operations. These rules must hold:
+
+- Git is the only source of stack files. SQLite holds the last version read.
+- No event other than a user's start or release may start a held container.
+- Containers of a deployed stack are only replaced through Docker Compose.
+  `GitOps.Managed` tells the rest of the server which containers these are.
+- The agent refuses to deploy over containers that Exdock never deployed, unless
+  the user approved the takeover. The server's view of a node can be outdated, so
+  the agent makes the final check.
+- A deviation is repaired only after a second report of the node confirms it.
+- Removing a stack never removes volumes. A repository that cannot be read, or a
+  stack that is invalid, never counts as deleted.
+- Decrypted files exist in the memory of the server and on the node only. The
+  `Exdock.Sensitive` wrapper keeps them out of logs and crash reports.
 
 ## Jobs, activity, and automation
 
@@ -155,31 +176,27 @@ stops downstream work.
 completion. Notification delivery is a consumer of lifecycle events rather than
 a state owner.
 
-## Protocol v4
+## Agent protocol
 
-The standalone client and server share
-`lib/exdock_client/exdock_protocol`. TLS transport uses OTP `packet: 4`; the
-inner frame is:
-
-```text
-<<4::8, message_type::8, payload::binary>>
-```
+The standalone agent and the server share `lib/exdock_client/exdock_protocol`. The
+connection runs on `NodeWire` over TLS, with the protocol `Exdock.Wire.V1` (ID
+`exdock.agent`, version `1`, required capability `jobs.v1`). `NodeWire` owns framing,
+negotiation, authentication deadlines, heartbeats, limits, and reconnection.
+[CLIENT_CONNECTION_FLOW.md](CLIENT_CONNECTION_FLOW.md) describes the sequence.
 
 Terms are decoded with Erlang safe decoding and then validated by the receiving
-endpoint. Wire messages are explicit maps for:
+endpoint. `Exdock.Wire.Phases` defines which message each side may send in which
+phase. Application messages are explicit maps for:
 
-- `hello`
 - `runtime_bundle`
 - `ready`
 - `command`
 - `progress`
 - `result`
 - `resource_sample`
-- `heartbeat`
-- `error`
 
 The command allowlist is node refresh, container recreate/start/stop/restart/
-logs/resource sampling, and image pull/delete. A message cannot choose an
+logs/resource sampling, image pull/delete, and stack deploy/preview/remove. A message cannot choose an
 arbitrary module or function. The client invokes the fixed
 `Exdock.AgentRuntime` entrypoint and `Exdock.AgentRuntime.Executor` matches each
 command shape explicitly.
@@ -191,8 +208,8 @@ the connection initialized. It also reports bounded, validated metadata for the
 agent platform, agent version, Elixir version, and OTP release. This metadata is
 kept only for the lifetime of the connected node and is not persisted.
 
-Protocol v3 is rejected. Version mismatches stop reconnect loops because v4 is
-a coordinated server/client cutover, not a rolling-compatible deployment.
+An incompatible protocol, agent release, or authentication token stops the reconnect
+loop, because a server and its agents are upgraded together rather than one by one.
 
 The runtime bundle contains exactly `Exdock.AgentRuntime`,
 `Exdock.AgentRuntime.Executor`, `Exdock.AgentRuntime.Size`, and
@@ -258,7 +275,7 @@ Before release:
 For a protocol upgrade, publish both images first, deploy the server, and then
 immediately deploy every client. Old peers are intentionally rejected. Rollback
 must restore a matching server/client pair. See
-`lib/exdock_client/exdock_protocol/README.md` for the wire-version checklist.
+`lib/exdock_client/exdock_protocol/README.md` for the protocol checklist.
 
 ## Change rules
 

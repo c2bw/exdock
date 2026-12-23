@@ -3,7 +3,7 @@ defmodule Exdock.Repo.Migrations.CreateUsersAuthTables do
 
   def change do
     create table(:users) do
-      add :email, :string, null: false, collate: :nocase
+      add :email, :string, null: false, collation: :nocase
       add :hashed_password, :string, null: false
     end
 

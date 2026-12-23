@@ -1,37 +1,40 @@
 /* Exdock UI foundation: semantic tokens and compatibility utilities. */
 
+/* Nordic slate, shown for the "light" preference. Deliberately a dark-toned
+   palette: polar-night surfaces, snow text, frost accents, aurora statuses. */
 :root {
-  color-scheme: light;
-  --surface-canvas: #d7dbe1;
-  --surface-base: #cdd2da;
-  --surface-raised: #e4e7eb;
-  --surface-muted: #bec4cd;
-  --surface-overlay: rgb(228 231 235 / 0.9);
-  --surface-nav: rgb(210 214 221 / 0.94);
-  --surface-hover: #c3c9d1;
-  --surface-hover-strong: #b1b8c2;
-  --text-high: #20242a;
-  --text-mid: #454b54;
-  --text-low: #69717d;
-  --line-subtle: #c4c9d1;
-  --line-default: #a9b0bb;
-  --line-strong: #89929f;
-  --accent: #465a73;
-  --accent-bright: #5e7694;
-  --accent-soft: #c8d1dc;
-  --focus: #536b88;
-  --shadow-color: 32 36 42;
-  --ambient-glow: rgb(70 90 115 / 0.09);
+  color-scheme: dark;
+  --surface-canvas: #232831;
+  --surface-base: #2a303b;
+  --surface-raised: #323946;
+  --surface-muted: #3b4252;
+  --surface-overlay: rgb(50 57 70 / 0.95);
+  --surface-nav: rgb(38 43 53 / 0.97);
+  --surface-hover: #404859;
+  --surface-hover-strong: #4c566a;
+  --text-high: #eceff4;
+  --text-mid: #d8dee9;
+  --text-low: #aeb9ca;
+  --line-subtle: #3b4252;
+  --line-default: #4c566a;
+  --line-strong: #68758d;
+  --accent: #88c0d0;
+  --accent-bright: #a3d3e0;
+  --accent-soft: #34505f;
+  --focus: #88c0d0;
+  --shadow-color: 15 18 24;
+  --ambient-glow: rgb(129 161 193 / 0.08);
+  --status-unknown: #88c0d0;
   --status-neutral: #94a3b8;
-  --status-warning: #d19a24;
-  --status-warning-bright: #fbbf24;
-  --status-success: #16a36f;
-  --status-success-bright: #22c55e;
-  --status-danger: #dc2626;
-  --status-info: #60a5fa;
-  --status-tip: #34d399;
-  --status-important: #a78bfa;
-  --status-caution: #fb7185;
+  --status-warning: #d9b26f;
+  --status-warning-bright: #ebcb8b;
+  --status-success: #8fae78;
+  --status-success-bright: #a3be8c;
+  --status-danger: #e08e96;
+  --status-info: #81a1c1;
+  --status-tip: #8fbcbb;
+  --status-important: #c3a0bd;
+  --status-caution: #dd9a7f;
 }
 
 :root.dark,
@@ -57,11 +60,23 @@
   --focus: #69df91;
   --shadow-color: 0 0 0;
   --ambient-glow: rgb(55 210 108 / 0.045);
+  --status-unknown: #60a5fa;
+  --status-neutral: #94a3b8;
+  --status-warning: #d19a24;
+  --status-warning-bright: #fbbf24;
+  --status-success: #16a36f;
+  --status-success-bright: #22c55e;
+  --status-danger: #dc2626;
+  --status-info: #60a5fa;
+  --status-tip: #34d399;
+  --status-important: #a78bfa;
+  --status-caution: #fb7185;
 }
 
 html {
   background: var(--surface-canvas);
   scrollbar-gutter: stable;
+  scroll-padding-top: 3rem; /* Keeps targets clear of the fixed navbar. */
 }
 
 body {
@@ -157,14 +172,68 @@ body {
 .text-update-high { color: rgb(2 132 199 / 0.78); }
 .text-update-to_update { color: rgb(2 132 199 / 0.95); }
 
+/* Nordic slate equivalents of the fixed colors above, and of the Tailwind
+   shades templates use directly. Scoped so the dark theme is unaffected. */
+:root[data-theme="light"] {
+  --color-amber-500: #ebcb8b;
+  --color-amber-600: #ebcb8b;
+  --color-amber-700: #dd9a7f;
+  --color-amber-800: #dd9a7f;
+  --color-yellow-800: #ebcb8b;
+  --color-blue-500: #81a1c1;
+  --color-blue-700: #8fb2d6;
+  --color-emerald-500: #a3be8c;
+  --color-green-800: #a3be8c;
+  --color-lime-600: #a3be8c;
+  --color-lime-700: #a3be8c;
+  --color-lime-800: #a3be8c;
+  --color-red-500: #d0737c;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #7b88a1;
+  --color-stone-500: #7b88a1;
+
+  .bg-hover-disabled:hover { background-color: #8a6045; }
+  .bg-hover-enabled:hover { background-color: #58755d; }
+  .bg-container-unknown { background-color: rgb(123 136 161 / 0.16); }
+  .bg-container-outdated { background-color: rgb(235 203 139 / 0.14); }
+  .bg-container-updated { background-color: rgb(163 190 140 / 0.14); }
+  .bg-visual-ignore { background-color: rgb(123 136 161 / 0.5); }
+  .bg-visual-warning { background-color: rgb(235 203 139 / 0.6); }
+  .bg-visual-ok { background-color: rgb(163 190 140 / 0.6); }
+  .bg-disabled { background-color: #75513b; }
+  .bg-enabled { background-color: #486350; }
+  .bg-error { background-color: #8f4650; }
+  .bg-button-disabled { background-color: #4c566a; }
+  .bg-priority-five { background-color: #44648c; }
+  .bg-priority-four { background-color: #3f6478; }
+  .bg-priority-three { background-color: #3d5561; }
+  .bg-priority-two { background-color: #4c566a; }
+  .bg-priority-one { background-color: #3b4252; }
+  .text-link { color: #88c0d0; }
+  .text-link:hover { color: #a3d3e0; }
+  .text-eye-secondary { color: #c3a0bd; }
+  .text-container-errored { color: #e08e96; }
+  .text-container-unknown { color: #a3afc2; }
+  .text-container-outdated { color: #ebcb8b; }
+  .text-container-updated { color: #a3be8c; }
+  .text-success { color: #a3be8c; }
+  .text-error-two { color: #e08e96; }
+  .text-warning { color: #ebcb8b; }
+  .text-update-ignore { color: #8d99ae; }
+  .text-update-low { color: #a3afc2; }
+  .text-update-normal { color: #8fbcbb; }
+  .text-update-high { color: #88c0d0; }
+  .text-update-to_update { color: #a3d3e0; }
+}
+
 .border-primary { border-color: var(--line-default); }
 .border-secondary { border-color: var(--line-subtle); }
 .border-tertiary { border-color: var(--line-strong); }
 .border-primary-hover:hover { border-color: var(--accent); }
-.divide-primary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-subtle); }
-.divide-secondary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-default); }
-.divide-tertiary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-strong); }
-.divide-quaternary > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-subtle); }
+.divide-primary > :not([hidden]) { border-color: var(--line-subtle); }
+.divide-secondary > :not([hidden]) { border-color: var(--line-default); }
+.divide-tertiary > :not([hidden]) { border-color: var(--line-strong); }
+.divide-quaternary > :not([hidden]) { border-color: var(--line-subtle); }
 .log-entry-dividers > tr:not(:last-child) { border-bottom: 1px solid var(--line-subtle); }
 .first-row-divider-subtle > tr:first-child { border-bottom: 1px solid var(--line-subtle); }
 .first-divider-subtle > :first-child { border-bottom: 1px solid var(--line-subtle); }

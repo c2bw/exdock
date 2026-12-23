@@ -6,6 +6,7 @@ defmodule Exdock.GitOpsTest do
   alias Exdock.{GitOps, GitOpsRuntimeFake, Operations}
   alias Exdock.GitOps.{Engine, Managed, Source, Stack, Store}
   alias Exdock.Runtime.Command
+  alias Exdock.Server.State.Storage.Persistence.UserSettings
 
   @moduletag :capture_log
 
@@ -73,6 +74,20 @@ defmodule Exdock.GitOpsTest do
     assert {:ok, id} = GitOps.take_over(stack.id)
     assert_receive {:command, ^id, %Command.Stack{action: :deploy_stack} = command}
     assert spec(command)["held"] == ["db"]
+  end
+
+  test "a refused takeover does not mark containers as stopped by the user", %{stack: stack} do
+    Store.update_stack(stack, deployed_tree: nil, adopted: false)
+    :ok = Store.hold("nas", "web", "cache", "web-cache-1")
+    engine = start_engine!()
+    report(engine, "nas", [container("app", true, "always"), container("db", false, "always")])
+
+    {:ok, _row} = UserSettings.insert(%{Exdock.Domain.UserSettings.default() | gitops_enabled: false})
+    Exdock.Events.publish(:settings, %{source: :settings, data: %{}})
+    settle(engine)
+
+    assert {:error, :disabled} = GitOps.take_over(stack.id)
+    assert [%{service: "cache"}] = Store.holds(stack)
   end
 
   test "disconnecting a repository forgets its stacks without touching the node", %{stack: stack} do

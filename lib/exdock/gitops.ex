@@ -97,8 +97,16 @@ defmodule Exdock.GitOps do
   @spec take_over(id()) :: reply()
   def take_over(stack_id) do
     with %Stack{} = stack <- Store.stack(stack_id) || {:error, :not_found} do
-      for container <- existing(stack_id), stopped_on_purpose?(container), do: hold_container(stack, container)
-      Engine.request(stack_id, :takeover)
+      held = stack |> Store.holds() |> MapSet.new(& &1.container)
+      stopped = for container <- existing(stack_id), stopped_on_purpose?(container), container.name not in held, do: container
+
+      # The engine can deploy as soon as it is asked, so it must know these before.
+      Enum.each(stopped, &hold_container(stack, &1))
+
+      with {:error, _reason} = refused <- Engine.request(stack_id, :takeover) do
+        Enum.each(stopped, &Store.release_hold(stack.node, &1.name))
+        refused
+      end
     end
   end
 

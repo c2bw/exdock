@@ -115,13 +115,21 @@ defmodule Exdock.Server.Connection.TCPServer do
   end
 
   defp dispatch_command(%{server: server}, node, %Job{} = job) do
-    command = Exdock.Protocol.Message.command(job.id, job.name, Exdock.Sensitive.unwrap_all(job.parameters))
-
-    case NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
-      :ok -> :ok
+    with {:ok, command} <- build_command(job),
+         :ok <- NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
+      :ok
+    else
       {:error, :not_connected} -> {:error, :node_not_connected}
       {:error, reason} -> {:error, {:command_send_failed, reason}}
     end
+  end
+
+  # A crash here would restart the connection tree and disconnect every agent, so
+  # an invalid command only fails its own job. The arguments may hold secrets.
+  defp build_command(%Job{} = job) do
+    {:ok, Exdock.Protocol.Message.command(job.id, job.name, Exdock.Sensitive.unwrap_all(job.parameters))}
+  rescue
+    ArgumentError -> {:error, :invalid_command}
   end
 
   defp call_tcp_server(server, message) do

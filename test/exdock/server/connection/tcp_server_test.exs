@@ -48,6 +48,15 @@ defmodule Exdock.Server.Connection.TCPServerTest do
 
       assert {:error, :node_not_connected} = TCPServer.send_command("node-b", @job)
     end
+
+    test "an invalid command fails alone and keeps every agent connected", %{agents: agents} do
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
+
+      invalid = %{@job | parameters: []}
+      assert {:error, {:command_send_failed, :invalid_command}} = TCPServer.send_command("node-a", invalid)
+      assert :ok = TCPServer.send_command("node-a", @job)
+    end
   end
 
   test "reports an unavailable server instead of exiting" do

@@ -36,10 +36,6 @@ does the work. Updates to the page arrive live, so there is nothing to reload.
 - **Everyday tools.** Start, stop, restart, read logs, clean up images, and follow
   the release notes of the projects you run.
 
-> [!NOTE]
-> Stacks from Git comes with the next release. It is not in `v0.2.0`. To try it
-> now, [build from source](docs/INSTALL.md#build-from-source).
-
 <details>
 <summary><b>More screenshots</b></summary>
 
@@ -64,13 +60,13 @@ This installs the server and an agent for the same host, with fresh secrets:
 
 ```sh
 mkdir exdock && cd exdock
-curl -fsSLO https://github.com/c2bw/exdock/releases/download/v0.2.0/compose.release.yml
+curl -fsSLO https://github.com/c2bw/exdock/releases/download/v0.3.0/compose.release.yml
 
 (umask 077; set -o noclobber; cat > .env <<EOF
 COMPOSE_PROJECT_NAME=exdock
 COMPOSE_FILE=compose.release.yml
 EXDOCK_IMAGE_PREFIX=ghcr.io/c2bw/exdock
-EXDOCK_RELEASE_TAG=v0.2.0
+EXDOCK_RELEASE_TAG=v0.3.0
 NODE_NAME=docker-host-1
 UI_EMAIL=admin@example.com
 UI_PASSWORD=$(openssl rand -hex 12)

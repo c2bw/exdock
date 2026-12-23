@@ -11,7 +11,7 @@ Facts that matter when you help someone:
 - The agent port (5000) belongs on a private network or VPN, never on the public internet. Agents do not verify the server's certificate.
 - The dashboard listens on 127.0.0.1:4000. Use an SSH tunnel or an HTTPS reverse proxy to reach it from another computer.
 - There is one administrator account, without roles.
-- Stacks from Git needs a release newer than v0.2.0.
+- Stacks from Git needs v0.3.0 or later.
 
 ## Use Exdock
 

@@ -82,7 +82,7 @@ docker run -d --name exdock-agent --restart unless-stopped \
   --env-file .env.agent \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/exdock/stacks:/opt/exdock/stacks \
-  ghcr.io/c2bw/exdock_client:v0.2.0
+  ghcr.io/c2bw/exdock_client:v0.3.0
 ```
 
 The host appears in the dashboard after a few seconds. If it does not, look at

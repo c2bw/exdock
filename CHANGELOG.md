@@ -4,31 +4,50 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
-## [Unreleased]
+## [0.3.0]
 
-Deploys Compose stacks from Git. See [stacks from Git](docs/GITOPS.md).
+Deploys Compose stacks from Git, and brings a redesigned dashboard. See
+[stacks from Git](https://github.com/c2bw/exdock/blob/v0.3.0/docs/GITOPS.md).
 
-### Features and improvements
+### Stacks from Git
 
 - Reads stacks from GitHub, GitLab, or any other Git server, deploys them with Docker Compose on the agents, and restores containers that were changed outside Exdock.
-- A container stopped in Exdock stays stopped through new commits until it is started again.
-- GitOps can be turned off in the settings. Existing containers keep running, and repositories can be connected before anything is deployed.
-- The settings window is grouped by topic and explains each switch. The JSON import has its own window.
 - Decrypts files encrypted with SOPS at the moment of a deployment.
 - Takes over existing stacks, for example from Portainer, after a preview.
+- A container stopped in Exdock stays stopped through new commits until it is started again.
 - Scheduled image updates of these stacks run through Docker Compose and show the old and new image build.
+- GitOps can be turned off in the settings. Existing containers keep running, and repositories can be connected before anything is deployed.
+
+### Dashboard and pages
+
+- The home page shows the state of every host at a glance: one square per container, the load of each host, and what needs attention.
+- Recent activity stays visible in the sidebar, and the full activity log opens in a panel.
+- Containers of a host can be searched and filtered.
+- The releases pages are built around the versions you run.
+- A calmer priorities page with colored badges.
+- Windows share one design and work on phones. The settings window is grouped by topic and explains each switch. The JSON import has its own window.
+- A new light theme, larger small text, and explanations on empty pages and for missing measurements.
 
 ### Fixes
 
 - Containers no longer disappear from the dashboard when the tag of their image moves to a newer build and Docker uses the containerd image store.
 - Dropdowns, half-filled forms, and open windows keep their state when a page updates or reconnects.
 - With Loki notifications enabled, a failed registry refresh no longer crashes the notifier and disconnects every agent.
+- A command with invalid arguments fails alone instead of disconnecting every agent.
+- After a crash, the agent listener waits for its port instead of failing to restart.
+- The container table no longer cuts off the uptime on medium-wide screens.
+- Release links of GitLab projects point to the right page.
 
 ### Compatibility and migration
 
+- Server and agent package versions: `0.3.0` from the same source revision.
+- Shared runtime/protocol package versions: `0.2.0`.
 - Agent compatibility version: `1.2.0`; server accepts `~> 1.2.0`. **Upgrade the server and every agent together.**
-- To deploy stacks, mount `/opt/exdock/stacks` at the same path in every agent container.
+- To deploy stacks, mount `/opt/exdock/stacks` at the same path in every agent container. The new `compose.release.yml` does this for its own agent.
 - The server image now contains `git` and `sops`; the agent image contains Docker Compose.
+- Startup applies new database migrations. [Back up the database](https://github.com/c2bw/exdock/blob/v0.3.0/docs/BACKUP_RESTORE.md) and `DB_VAULT_KEY` before you upgrade.
+- `release.json` reports the version of the current agent protocol, `1`, in its `wire` field. Earlier releases reported `4`, the version of a retired protocol.
+- Removed the code of that retired protocol, which `v0.2.0` no longer used.
 
 ## [0.2.0]
 

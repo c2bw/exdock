@@ -269,13 +269,15 @@
 
 .container-build-comparison {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
+  flex-direction: column;
+  letter-spacing: -0.05em;
   white-space: nowrap;
 }
 
-.container-build-comparison > span:nth-child(even) {
-  color: var(--text-mid);
+.container-build-side {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .container-build-date {
@@ -292,7 +294,14 @@
   gap: 0 0.5rem;
 }
 
-@media (min-width: 96rem) {
+/* The widest table, "Outdated", needs about 92rem on one line, and the sidebar and
+   page gutters take another 21rem. Below that, both cells use two lines. */
+@media (min-width: 116rem) {
+  .container-build-comparison {
+    flex-direction: row;
+    gap: 0.25rem;
+  }
+
   .container-resource-metrics {
     width: 22.5rem;
     grid-template-columns: 4rem 5rem 6rem 6rem;

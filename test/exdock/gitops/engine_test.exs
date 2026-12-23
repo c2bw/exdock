@@ -259,6 +259,33 @@ defmodule Exdock.GitOps.EngineTest do
       assert_deploy()
     end
 
+    test "a failed first deployment does not count as approval", %{engine: engine, repo: repo} do
+      Application.put_env(:exdock, :sops_command, "/missing/sops")
+      on_exit(fn -> Application.delete_env(:exdock, :sops_command) end)
+      env = "A=ENC[AES256_GCM,data:x]\nsops_mac=ENC[AES256_GCM,z]"
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1", "nas/web/.env" => env})
+      check(engine)
+      report(engine, "nas", [])
+      refute_deploy()
+      assert %{last_error: "Cannot decrypt" <> _} = stack(engine)
+
+      # Meanwhile the user starts the stack with another tool and corrects Git.
+      report(engine, "nas", [container("app")])
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+      check(engine)
+      refute_deploy()
+      assert %{status: :takeover} = stack(engine)
+    end
+
+    test "a retry of a first deployment lets the agent check the containers", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      fail(engine, id, "nas", "registry is down")
+      assert {:ok, _id} = Engine.request(stack(engine).id, :manual, [], engine)
+      {_id, command} = assert_deploy()
+      assert spec(command)["adopt"] == false
+    end
+
     test "containers that appeared after the last report are not replaced either", %{engine: engine} do
       report(engine, "nas", [])
       {id, command} = assert_deploy()

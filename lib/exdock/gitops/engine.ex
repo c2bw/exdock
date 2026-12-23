@@ -414,15 +414,20 @@ defmodule Exdock.GitOps.Engine do
       progress: []
     }
 
-    # From here on, whatever containers exist belong to Exdock's own attempt.
-    if reason not in [:preview, :remove] and not stack.adopted, do: Store.update_stack(stack, adopted: true)
-
     with {:ok, command} <- command(stack, reason, request),
+         :ok <- adopt(stack, reason),
          :ok <- state.runtime.dispatch(id, command) do
       {id, put_in(state.operations[id], operation)}
     else
       {:error, reason} -> {id, finish(state, operation, {:error, describe(reason), %{}})}
     end
+  end
+
+  # From here on, containers can exist that belong to Exdock's own attempt. An
+  # attempt that never reaches the node must not count as one.
+  defp adopt(stack, reason) do
+    if reason not in [:preview, :remove] and not stack.adopted, do: Store.update_stack(stack, adopted: true)
+    :ok
   end
 
   defp command(stack, :remove, _request), do: {:ok, Command.Stack.remove(stack.node, stack.project)}
@@ -436,7 +441,8 @@ defmodule Exdock.GitOps.Engine do
           held: held,
           pull: request.pull -- held,
           recreate: request.recreate -- held,
-          adopt: stack.adopted or reason == :takeover,
+          # After an unfinished first attempt, the agent knows best whose containers exist.
+          adopt: stack.deployed_tree != nil or reason == :takeover,
           redact: redact
         )
 

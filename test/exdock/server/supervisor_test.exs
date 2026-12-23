@@ -62,6 +62,31 @@ defmodule Exdock.Server.SupervisorTest do
     assert length(Supervisor.which_children(supervisor_pid)) == 11
   end
 
+  test "a notifier crash restarts only the notifier" do
+    supervisor_pid =
+      start_supervised!(
+        {Exdock.Server.Supervisor,
+         tcp_port: available_port(),
+         auth_key: "supervisor-test-auth",
+         email: "supervisor-test@example.com",
+         plain_password: "supervisor-test-password"}
+      )
+
+    {notifier, other_processes} = Map.pop!(backend_processes(), :notifier)
+    reference = Process.monitor(notifier)
+
+    Process.exit(notifier, :kill)
+    assert_receive {:DOWN, ^reference, :process, ^notifier, :killed}, 2_000
+
+    # which_children is served only after the supervisor has handled the exit.
+    _ = Supervisor.which_children(supervisor_pid)
+    {restarted_notifier, remaining_processes} = Map.pop!(backend_processes(), :notifier)
+
+    assert is_pid(restarted_notifier)
+    assert restarted_notifier != notifier
+    assert remaining_processes == other_processes
+  end
+
   defp backend_processes do
     %{
       state_owner: Process.whereis(Exdock.Runtime.Coordinator),

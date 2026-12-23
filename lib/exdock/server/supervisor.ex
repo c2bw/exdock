@@ -26,9 +26,11 @@ defmodule Exdock.Server.Supervisor do
       {Exdock.Server.RegistryFetchLimiter, name: Exdock.Server.RegistryFetchLimiter},
       {Exdock.Server.Jobs.Supervisor, []},
       {Exdock.Server.Logging, name: Exdock.Server.Logging},
-      {Exdock.Server.Notifier, name: Exdock.Server.Notifier},
       {Exdock.Server.Connection.Supervisor, {auth_key, tcp_port}},
-      Exdock.GitOps.Supervisor
+      Exdock.GitOps.Supervisor,
+      # Nothing depends on the notifier, and notifying is a no-op while it is down.
+      # Keep it last so that its failure cannot disconnect the agents.
+      {Exdock.Server.Notifier, name: Exdock.Server.Notifier}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)

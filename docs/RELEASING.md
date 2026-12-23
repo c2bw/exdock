@@ -14,9 +14,12 @@ wire, and agent-compatibility versions are separate contracts:
 | --- | --- | --- |
 | Server and standalone agent packages | `0.2.0` | `build/project_config.exs`, control-plane track |
 | Shared runtime and protocol packages | `0.1.0` | `build/project_config.exs`, runtime/protocol track |
-| Wire protocol | `4` (`Exdock.Wire.V1` on `NodeWire`) | `Exdock.Protocol.Compatibility` / `Exdock.Wire.V1` |
+| Wire protocol | `exdock.agent` version `1` on `NodeWire` | `Exdock.Wire.V1` |
 | Agent compatibility version / server range | `1.1.0` / `~> 1.1.0` | `Exdock.Protocol.Compatibility` |
 | Runtime-bundle format | `1` | `Exdock.Protocol.Compatibility` |
+
+The `wire` field of `release.json` still reports `4`, the version of the retired
+framing in `Exdock.Protocol.Compatibility`. The connection does not use it.
 
 `scripts/release_metadata.exs` derives the machine-readable manifest from these
 source modules and the release notes from `CHANGELOG.md`. It rejects a tag that
@@ -42,6 +45,8 @@ on GitHub-hosted Ubuntu runners.
    or credentials with source history or release assets.
 2. Update package/compatibility versions as required and add the corresponding
    `## [VERSION]` entry to `CHANGELOG.md`. The first entry is already prepared.
+   Set the new tag in the quick start of `README.md` and in `docs/INSTALL.md`, and
+   remove notes there about features that were waiting for this release.
 3. Review the pinned builder and runner digests in **both** Dockerfiles. The
    current builder is Elixir 1.20.5 / OTP 29.1.2; the runner is Alpine 3.24.4.
    Source/unit CI also verifies Elixir 1.20.2 / OTP 29.0.4. Updating a base digest
@@ -131,7 +136,7 @@ cp .env.example .env.release
 chmod 600 .env.release
 ```
 
-Generate and set the secrets as described in the [installation guide](../README.md).
+Generate and set the secrets as described in the [quick start](../README.md#quick-start).
 Add these two fields to `.env.release`, replacing the namespace with the published
 GitHub repository's lowercase owner/name:
 
@@ -157,7 +162,7 @@ use the digest-qualified references from `release.json` in a Compose override.
 Before upgrading, back up the database and matching `DB_VAULT_KEY`. Deploy the
 server and every remote agent together. Startup applies migrations; rollback
 across a schema change requires the matching older image pair and database backup.
-See [backup and recovery](../README.md#back-up).
+See [backup and recovery](BACKUP_RESTORE.md).
 
 ## Failed publication
 

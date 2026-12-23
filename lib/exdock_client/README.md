@@ -1,6 +1,8 @@
-# Exdock Client
+# Exdock agent
 
-Standalone client release for an Exdock node.
+The agent runs on every Docker host and connects to the Exdock server. To install
+one, see [add another Docker host](../../docs/INSTALL.md#add-another-docker-host).
+This page is the reference. In the code, the agent is called the client.
 
 The client connects to the Exdock server over SSL, authenticates with the shared
 `AUTH_KEY`, validates and loads a SHA-256-protected runtime bundle, and executes
@@ -18,6 +20,7 @@ Runtime configuration is read from environment variables:
 | `SERVER_PORT` | `5000` | Exdock server TCP port. |
 | `AUTH_KEY` | Required in production | Shared secret used to authenticate the client. |
 | `STACKS_DIR` | `/opt/exdock/stacks` | Folder for the files of stacks deployed from Git. |
+| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready. `0` turns the check off. |
 
 Both the server and client hash `AUTH_KEY` with SHA-256 before comparing it.
 Production releases refuse to start when `AUTH_KEY` is missing or empty. Use a
@@ -88,14 +91,14 @@ Wire format, compatibility, and upgrade procedures are documented in the
 
 For a focused client-only check, run the nested pipeline from this directory:
 
-```powershell
+```sh
 mix precommit
 ```
 
 Before committing or deploying, run the authoritative pipeline from the
 repository root. It includes the client and client-runtime checks:
 
-```powershell
+```sh
 cd ../..
 mix precommit
 ```
@@ -103,8 +106,9 @@ mix precommit
 ## Deployment and upgrades
 
 Server and client releases must be built from a compatible commit and upgraded
-together. Protocol v3 and older versions are rejected. A version mismatch stops
-automatic reconnect attempts, so this is not a rolling-compatible deployment.
+together. Agents of an incompatible release are rejected and stop reconnecting, so
+this is not a rolling upgrade. See the [upgrade guide](../../docs/UPGRADING.md) for
+the steps on a normal installation.
 
 1. Build and publish both release images.
 2. Deploy the server.
@@ -141,6 +145,6 @@ docker compose up -d client
 For source deployments, rebuild and recreate each agent. Build the client image
 from the repository root so its packaged support code is included:
 
-```powershell
+```sh
 docker build -f lib/exdock_client/Dockerfile .
 ```

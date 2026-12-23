@@ -176,28 +176,24 @@ stops downstream work.
 completion. Notification delivery is a consumer of lifecycle events rather than
 a state owner.
 
-## Protocol v4
+## Agent protocol
 
-The standalone client and server share
-`lib/exdock_client/exdock_protocol`. TLS transport uses OTP `packet: 4`; the
-inner frame is:
-
-```text
-<<4::8, message_type::8, payload::binary>>
-```
+The standalone agent and the server share `lib/exdock_client/exdock_protocol`. The
+connection runs on `NodeWire` over TLS, with the protocol `Exdock.Wire.V1` (ID
+`exdock.agent`, version `1`, required capability `jobs.v1`). `NodeWire` owns framing,
+negotiation, authentication deadlines, heartbeats, limits, and reconnection.
+[CLIENT_CONNECTION_FLOW.md](CLIENT_CONNECTION_FLOW.md) describes the sequence.
 
 Terms are decoded with Erlang safe decoding and then validated by the receiving
-endpoint. Wire messages are explicit maps for:
+endpoint. `Exdock.Wire.Phases` defines which message each side may send in which
+phase. Application messages are explicit maps for:
 
-- `hello`
 - `runtime_bundle`
 - `ready`
 - `command`
 - `progress`
 - `result`
 - `resource_sample`
-- `heartbeat`
-- `error`
 
 The command allowlist is node refresh, container recreate/start/stop/restart/
 logs/resource sampling, image pull/delete, and stack deploy/preview/remove. A message cannot choose an
@@ -212,8 +208,12 @@ the connection initialized. It also reports bounded, validated metadata for the
 agent platform, agent version, Elixir version, and OTP release. This metadata is
 kept only for the lifetime of the connected node and is not persisted.
 
-Protocol v3 is rejected. Version mismatches stop reconnect loops because v4 is
-a coordinated server/client cutover, not a rolling-compatible deployment.
+An incompatible protocol, agent release, or authentication token stops the reconnect
+loop, because a server and its agents are upgraded together rather than one by one.
+
+The framing used before `v0.2.0`, wire v4, is retired. Its modules, such as
+`Exdock.Protocol.Contract`, `TCPServer.Listener`, and `TCPClient`, are still in the
+repository with their tests, but no supervisor starts them.
 
 The runtime bundle contains exactly `Exdock.AgentRuntime`,
 `Exdock.AgentRuntime.Executor`, `Exdock.AgentRuntime.Size`, and
@@ -279,7 +279,7 @@ Before release:
 For a protocol upgrade, publish both images first, deploy the server, and then
 immediately deploy every client. Old peers are intentionally rejected. Rollback
 must restore a matching server/client pair. See
-`lib/exdock_client/exdock_protocol/README.md` for the wire-version checklist.
+`lib/exdock_client/exdock_protocol/README.md` for the protocol checklist.
 
 ## Change rules
 

@@ -1,148 +1,88 @@
-# Exdock Protocol Contract
+# Exdock protocol contract
 
-This package is the single source of truth for the binary protocol shared by
-the Exdock server and standalone client. It lives inside the client tree so it
-is available when the client Docker image is built from `lib/exdock_client`,
-and both Mix projects include it as the local `:exdock_protocol` dependency.
+This package defines what the server and the agent say to each other. Both Mix
+projects include it as the local dependency `:exdock_protocol`. It lives in the
+agent's folder so that the agent image can be built with it.
 
-The protocol has three layers:
+For the sequence of a connection, see
+[Agent connection](../../../docs/CLIENT_CONNECTION_FLOW.md).
 
-1. `Exdock.Protocol.Contract` owns the wire version, numeric message IDs,
-   framing, and Erlang-term serialization.
-2. `Exdock.Server.Connection.Protocol` validates payloads accepted by the
-   server.
-3. `Exdock.Client.Connection.Protocol` validates payloads accepted by the
-   client.
+## Layers
 
-The current wire version is `4`. Payloads are validated maps for `hello`,
-`runtime_bundle`, `ready`, `command`, `progress`, `result`, `resource_sample`,
-`heartbeat`, and `error`. Commands use a fixed allowlist and never carry server
-job structs or `{module, function, args}` RPC values.
+1. **`NodeWire`**, a library, owns TLS framing, negotiation, heartbeats, limits, and
+   reconnection.
+2. **`Exdock.Wire.V1`** names the protocol and gives each message a numeric ID.
+   **`Exdock.Wire.Phases`** says who may send which message, and when.
+3. **`Exdock.Protocol.*`** describes and validates payloads: commands, results,
+   snapshots, stacks, and the runtime bundle.
+4. **The two handlers** connect this to the rest of the code:
+   `Exdock.Server.Connection.Native.Handler` and
+   `Exdock.Client.Connection.Native.Handler`.
 
-The authenticated handshake is:
+Commands use a fixed list. A message never carries a server struct or a
+`{module, function, args}` call. The only code that is ever sent is the runtime
+bundle, which has exactly four allowed modules and a SHA-256 digest.
 
-```text
-client hello -> server runtime_bundle -> client ready -> command/result traffic
-```
+## Versions
 
-The runtime bundle has a version, an aggregate SHA-256 digest, and the BEAM
-entries required by the fixed executor. The client validates the complete
-bundle before loading it and echoes the version/digest in `ready`, together
-with sanitized live agent metadata for platform and runtime versions.
+| Version | Where | Change it when |
+| --- | --- | --- |
+| Protocol, `1` | `Exdock.Wire.V1` | A change breaks peers that worked before |
+| Agent release and accepted range | `Exdock.Protocol.Compatibility` | The server needs something new from the agent |
+| Runtime bundle | `Exdock.Protocol.Compatibility` | The format of the bundle changes |
 
-The SSL socket uses `packet: 4`, so Erlang/OTP supplies the outer four-byte
-length prefix. The contract handles only this inner frame:
+They are independent. A new agent release does not replace a new protocol version.
 
-```text
-<<version::8, message_type::8, payload::binary>>
-```
+`Exdock.Protocol.Contract` and the wire version `4` in `Compatibility` belong to the
+framing used before `v0.2.0`. Nothing uses them for connections anymore, but their
+tests still run. **Do not add new messages there.**
 
-## Decide Whether To Bump The Wire Version
+## Does my change need a new version?
 
-Keep the current wire version only when the change preserves both the bytes on
-the wire and the set and meaning of accepted payloads. Examples include code
-cleanup, better logging, and stricter tests for behavior that was already part
-of the contract.
+**No**, if the bytes and the meaning of every accepted message stay the same. Examples
+are refactoring, better logs, and stricter tests.
 
-Bump the wire version when changing any of the following:
+**Also no** for an optional field that old receivers ignore and new receivers can do
+without. `repo_digests` in image snapshots is an example: without it, the receiver
+uses `digest`.
 
-- frame layout or serialization format;
-- a numeric message ID;
-- the shape or meaning of a message payload;
-- which side may send a message or at what handshake stage;
-- validation in a way that makes previously valid peers incompatible;
-- the message map, unless old peers have an explicitly tested fallback.
+**Yes**, if you change:
 
-Message IDs are permanent protocol identifiers. Never reuse an old numeric ID
-for a different meaning. New IDs must fit in one byte and should use the next
-available value.
+- the ID, shape, or meaning of an existing message;
+- who may send a message, or in which phase;
+- validation, so that messages accepted before are now rejected.
 
-Wire, agent release, accepted agent range, and runtime-bundle versions are
-separate values owned by `Exdock.Protocol.Compatibility`. Change the relevant
-value when shipping a new client or changing runtime capability requirements;
-do not use a release-version change as a substitute for a wire-version bump.
+A new command that an old agent does not know needs at least a new agent release and
+a new accepted range, so that the server refuses agents that cannot run it.
 
-## Upgrade Procedure
+**Never reuse a message ID** for something else.
 
-1. Change `Exdock.Protocol.Compatibility` and `Exdock.Protocol.Contract` first.
-   - Increment the compatibility module's wire version for a breaking change.
-   - Add new message names and IDs to `@message_types`.
-   - Do not renumber or repurpose existing IDs.
-2. Update both endpoint codecs in the same commit.
-   - Add or change their `encode_message/1` clauses.
-   - Add payload decoding and validation for the receiving endpoint.
-   - Keep trust-boundary validation out of the shared contract.
-3. Update message routing and handlers after decoding.
-4. Update the client release version and server minimum requirement when the
-   client runtime itself has changed.
-5. Update the fixed version and message-map assertions in
-   `test/exdock/protocol/contract_test.exs`.
-6. Extend
-   `test/exdock/server/connection/protocol_compatibility_test.exs` so every new
-   message is encoded by its sender and decoded by its receiver.
-7. Add malformed and unauthorized payload tests to the appropriate endpoint
-   protocol test.
-8. Update `docs/PROJECT_SPEC.md` and run `mix precommit` from the repository
-   root.
+## Change the protocol
 
-The compatibility test must continue to cover every entry returned by
-`Exdock.Protocol.Contract.message_types/0`. A message-map change is incomplete
-if it is not represented there.
+1. Change the message, phase, or payload in this package.
+2. Validate it on the side that **receives** it. Never trust the other side.
+3. Update both handlers in the same commit.
+4. Update `Exdock.Protocol.Compatibility` if the agent has to be upgraded.
+5. Test both directions, and test that malformed messages are rejected. Start with
+   `test/exdock/server/connection/native/loopback_test.exs`, which connects the real
+   handlers of both sides.
+6. Update [Agent connection](../../../docs/CLIENT_CONNECTION_FLOW.md) and
+   [the specification](../../../docs/PROJECT_SPEC.md#agent-protocol).
+7. Run `mix precommit` and `mix test.release` from the root of the repository.
 
-## Deploying A Single-Version Upgrade
+## Release a breaking change
 
-The current contract accepts exactly one wire version. A peer on an older
-version receives `:version_too_new`; a peer on a newer version receives
-`:version_too_old`. The standalone client disables reconnect attempts after a
-version mismatch. Consequently, a wire-version bump is a coordinated rollout,
-not a rolling upgrade.
+The server accepts one protocol version, so the server and all agents are upgraded
+together:
 
-Use this order:
+1. Build and publish both images from the same commit.
+2. Upgrade the server. Agents of the old release are now rejected and stop trying.
+3. Upgrade every agent right away.
+4. Check that every host is back and completes a refresh.
 
-1. Build and publish the new client image, but do not roll it out yet.
-2. Build the server and client from the same commit.
-3. Deploy the server.
-4. Immediately roll out every client node.
-5. Verify that every node authenticates, initializes, and completes a refresh.
+Containers keep running in between, but Exdock cannot manage them. To go back,
+restore the matching server, agents, and database.
 
-Old clients will disconnect between steps 3 and 4. Docker workloads continue
-to run, but Exdock cannot manage disconnected nodes during that interval.
-Rollback requires restoring compatible server and client versions together.
-
-## Supporting A Rolling Upgrade
-
-If a deployment cannot tolerate the coordinated disconnect window, implement
-dual-version support before changing the wire format. This is a protocol
-feature, not just a larger list of accepted version numbers. It requires:
-
-- immutable message maps and payload adapters for each supported version;
-- `decode_frame/1` returning the received version;
-- the server handler remembering the version selected by the client's first
-  frame;
-- encoding replies with that selected version rather than always using the
-  newest version;
-- compatibility fixtures and bidirectional tests for every supported version;
-- retaining the old decoder and encoder through the entire rollout and
-  rollback window.
-
-After all nodes have upgraded and the rollback window has closed, remove the
-old version in a separate change. Never mutate an old version's contract after
-it has been deployed.
-
-## Review Checklist
-
-- [ ] Wire-version decision is documented in the change.
-- [ ] Existing message IDs were not reused or renumbered.
-- [ ] Server and client codecs were changed together.
-- [ ] Payload validation remains at the correct trust boundary.
-- [ ] Bidirectional compatibility covers every message type.
-- [ ] Malformed, unknown, and unauthorized frames remain rejected.
-- [ ] Client image build includes the local protocol dependency.
-- [ ] Server and client deployment and rollback versions are identified.
-- [ ] `mix precommit` passes.
-
-Image snapshots include an optional `repo_digests` list containing the full
-repository-qualified manifest references. New senders preserve every reference;
-receivers accept older snapshots without this field and fall back to `digest`.
-This additive wire-v4 field is stored with image facts and used to compare each
-container against its own repository.
+`NodeWire` can offer several protocol versions at once. If a future change must not
+interrupt anything, define `Exdock.Wire.V2` next to `V1`, support both for one
+release, and remove `V1` later.

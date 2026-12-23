@@ -1,82 +1,82 @@
-# Client Connection Flow
+# Agent connection
 
-This document describes how a standalone Exdock node agent connects to the
-server. It does not describe browser/Phoenix LiveView connections.
+How a standalone agent connects to the server, step by step. This page does not
+cover the connection between the browser and the server. In the code, the agent is
+called the client.
 
 ## Overview
 
-```text
-Client                                      Server
-  |                                            |
-  |-- TCP + TLS handshake -------------------->|
-  |-- hello ---------------------------------->|
-  |                                            | validate versions, token,
-  |                                            | node name, and uniqueness
-  |<-- runtime_bundle -------------------------|
-  |                                            |
-  | validate and load BEAM modules             |
-  | start AgentRuntime                         |
-  |-- ready ---------------------------------->|
-  |                                            | verify bundle version/digest
-  |                                            | mark node online
-  |<-- command: node_refresh ------------------|
-  |-- result: containers/images -------------->|
-  |-- resource_sample(s), if enabled --------->|
-  |-- heartbeat every 10 seconds ------------->|
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant S as Server
+  A->>S: TLS handshake
+  A->>S: HELLO (protocols, capabilities, credentials)
+  Note over S: check release, token, name
+  S->>A: ACCEPT
+  S->>A: runtime_bundle
+  Note over A: validate and load modules
+  A->>S: ready
+  Note over S: check digest, mark host online
+  S->>A: command: node_refresh
+  A->>S: result: containers and images
+  A-->>S: resource_sample, if enabled
+  loop every 10 seconds
+    A-->>S: heartbeat
+  end
 ```
 
-## Transport and framing
+## Transport
 
-The client opens an SSL socket to the configured server host and port. Both
-sides use binary mode and `packet: 4`, so Erlang/OTP adds and removes an outer
-four-byte packet-length prefix.
+The connection runs on the [`NodeWire`](https://hex.pm/packages/node_wire) library
+over TLS. `NodeWire` owns framing, negotiation, heartbeats, limits, and reconnection.
+Exdock defines the messages in `Exdock.Wire.V1` and the order in which they are
+allowed in `Exdock.Wire.Phases`.
 
-The inner protocol frame is:
+| Property | Value |
+| --- | --- |
+| Protocol | `exdock.agent`, version `1` |
+| Payloads | Erlang external terms, decoded in safe mode and then validated |
+| Capabilities | `jobs.v1` (required), `metrics.v1` |
+| Largest message | 16 MiB |
+| Simultaneous handshakes | 128 |
+| Deadlines | TLS 5 seconds, authentication 10 seconds, `ready` 35 seconds |
 
-```text
-<<protocol_version::8, message_type::8, payload::binary>>
-```
+By default, the server creates a self-signed certificate at startup. The agent does
+not verify it: the connection is encrypted, but the agent cannot tell whether it
+talks to the right server. The shared key only authenticates the agent to the
+server. See the [accepted risk](UNVERIFIED_TLS_ACCEPTED_RISK_SPEC.md).
 
-The current protocol version is `4`. Most payloads are Erlang external-term
-binaries. Incoming terms are decoded with `binary_to_term(..., [:safe])`.
+## Messages
 
-The server limits frames to 16 MiB, permits up to 128 concurrent TLS handshake
-workers, and gives a TLS handshake five seconds to complete. A dedicated
-handler owns each accepted socket and reads one frame at a time.
+`HELLO`, `ACCEPT`, `REJECT`, `CLOSE`, and heartbeats belong to `NodeWire`. These
+belong to Exdock:
 
-TLS uses a server-generated self-signed certificate and neither side verifies a
-CA or hostname. The connection is encrypted, but the client does not
-cryptographically authenticate the server. The shared authentication key only
-authenticates the client to the server.
+| ID | Message | Sent by | Phase |
+| ---: | --- | --- | --- |
+| 1 | `runtime_bundle` | Server | Initializing |
+| 2 | `ready` | Agent | Initializing |
+| 3 | `command` | Server | Ready |
+| 4 | `progress` | Agent | Ready |
+| 5 | `result` | Agent | Ready |
+| 6 | `resource_sample` | Agent | Ready |
 
-## Message identifiers
-
-| ID | Message |
-|---:|---|
-| 1 | `heartbeat` |
-| 9 | `error` |
-| 10 | `hello` |
-| 11 | `runtime_bundle` |
-| 12 | `ready` |
-| 13 | `command` |
-| 14 | `progress` |
-| 15 | `result` |
-| 16 | `resource_sample` |
+A message that is not allowed in the current phase closes the connection.
 
 ## Handshake
 
-### 1. Client startup
+### 1. Agent startup
 
-The client reads its node name, server host, server port, and authentication
-key from configuration. It retains the authentication key as:
+The agent reads its name, the server address, and the shared key from its
+[configuration](CONFIGURATION.md#agent). It keeps only a hash of the key:
 
 ```elixir
 :crypto.hash(:sha256, auth_key) |> Base.encode16()
 ```
 
-### 2. `hello`
+### 2. Authentication
 
-After TLS succeeds, the client sends:
+The agent sends these credentials with its `HELLO`:
 
 ```elixir
 %{
@@ -86,16 +86,16 @@ After TLS succeeds, the client sends:
 }
 ```
 
-Before authentication, the server accepts only `hello`, `heartbeat`, and
-protocol error messages. It then validates, in order:
+The server checks that:
 
-1. The frame uses wire protocol version `4`.
+1. The node name is valid.
 2. The agent release matches `~> 1.2.0`.
-3. The token matches using constant-time comparison.
-4. The node name is valid.
-5. No connected client already owns that node name.
+3. The token matches, using a constant-time comparison.
+4. No connected agent already has that name.
 
-The wire protocol version and agent release version are independent.
+The first three failures all reach the agent as `authentication_failed`. A name that
+is in use is reported as `duplicate_identity`. The agent release and the protocol
+version are independent.
 
 ### 3. `runtime_bundle`
 
@@ -156,8 +156,7 @@ After the runtime starts, the client echoes:
 
 The server requires an exact version and digest match and validates each
 required metadata value as a bounded, non-empty string. Unknown metadata keys
-are ignored. TLS establishment, authentication, bundle installation, and
-readiness must finish within ten seconds.
+are ignored. `ready` must arrive within 35 seconds after `ACCEPT`.
 
 Only after `ready` is accepted does the server:
 
@@ -304,30 +303,33 @@ and a final result:
 
 ## Heartbeats, errors, and reconnection
 
-The client sends an empty heartbeat every ten seconds. Each heartbeat resets the
-server's 30-second timeout.
+The agent sends a heartbeat every ten seconds. The server closes a connection
+without one for 30 seconds.
 
-When a socket closes, a heartbeat times out, or a protocol error occurs:
+When a connection ends:
 
-- the server handler terminates;
-- the node name is removed from the connection registry;
-- the node is marked down;
-- in-flight jobs receive synthetic `:nodedown` results;
-- the client normally reconnects after 20 seconds.
+- the host is marked as down and its name becomes available again;
+- jobs that were running on it fail with `:nodedown`;
+- the agent normally connects again after 20 seconds.
 
-Wire-version mismatch, unsupported agent release, invalid authentication,
-duplicate node name, and invalid node name disable automatic reconnection,
-because retrying unchanged configuration cannot resolve those failures.
+The agent does **not** try again after a rejected login, a name that is in use, or an
+incompatible protocol, because repeating the attempt cannot help. An agent that is
+busy when a new runtime bundle arrives closes the connection and retries later, so
+running work can finish.
 
-## Primary implementation files
+## Main files
 
-- `lib/exdock_client/lib/connection/client.ex`
-- `lib/exdock_client/lib/connection/protocol.ex`
-- `lib/exdock_client/exdock_protocol/lib/exdock/protocol/contract.ex`
-- `lib/exdock_client/exdock_protocol/lib/exdock/protocol/runtime_bundle.ex`
-- `lib/exdock/server/connection/server/tcp_supervisor.ex`
-- `lib/exdock/server/connection/handler.ex`
-- `lib/exdock/server/connection/protocol.ex`
-- `lib/exdock/server/server.ex`
-- `lib/exdock/agent_runtime/executor.ex`
-- `lib/exdock/agent_runtime/wire.ex`
+| File | Purpose |
+| --- | --- |
+| `lib/exdock_client/exdock_protocol/lib/exdock/wire/` | Messages and phases |
+| `lib/exdock_client/exdock_protocol/lib/exdock/protocol/` | Payloads, commands, runtime bundle, compatible versions |
+| `lib/exdock/server/connection/supervisor.ex` | Starts the listener |
+| `lib/exdock/server/connection/native/handler.ex` | Server side of a connection |
+| `lib/exdock/server/connection/server.ex` | Sends commands, tracks which hosts are online |
+| `lib/exdock_client/lib/application.ex` | Starts the agent |
+| `lib/exdock_client/lib/connection/native/` | Agent side of a connection |
+| `lib/exdock_client/lib/connection/runtime_installer.ex` | Loads the runtime bundle |
+| `lib/exdock/agent_runtime/` | Runs commands on the agent |
+
+The framing used before `v0.2.0`, wire v4, is retired. Its modules are still in the
+repository with their tests, but nothing starts them.

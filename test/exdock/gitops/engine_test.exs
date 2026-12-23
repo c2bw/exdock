@@ -4,8 +4,9 @@ defmodule Exdock.GitOps.EngineTest do
   import Exdock.GitOpsRuntimeFake, only: [report: 3, succeed: 4, fail: 4, settle: 1, spec: 1]
 
   alias Exdock.{GitOpsRuntimeFake, GitRepo}
-  alias Exdock.GitOps.{Engine, Source, Store}
+  alias Exdock.GitOps.{Engine, Managed, Source, Store}
   alias Exdock.Runtime.Command
+  alias Exdock.Server.State.Storage.Persistence.UserSettings
 
   @moduletag :tmp_dir
   @moduletag :capture_log
@@ -318,6 +319,68 @@ defmodule Exdock.GitOps.EngineTest do
     end
   end
 
+  describe "turning GitOps off" do
+    test "leaves everything alone and turning it on applies the newest commit", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      assert Managed.deployed?("nas", "web")
+      switch(engine, false)
+      refute Managed.deployed?("nas", "web")
+      assert Managed.known?("nas", "web")
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      report(engine, "nas", [stopped("app")])
+      report(engine, "nas", [stopped("app")])
+      Engine.update_images([{"nas", "web", "app"}], engine)
+      send(engine, :tick)
+      settle(engine)
+      refute_deploy()
+      assert %{enabled?: false, sources: [%{checking?: false}]} = Engine.overview(engine)
+      assert {:error, :disabled} = Engine.request(stack(engine).id, :manual, [], engine)
+
+      flush_overviews()
+      switch(engine, true)
+      # The node reports before Git was read, which must not bring back "v1".
+      wait_for_check()
+      settle(engine)
+      {_id, command} = assert_deploy()
+      assert [%{"content" => "v2"}] = spec(command)["files"]
+      assert Managed.deployed?("nas", "web")
+    end
+
+    test "a repository can be connected and read without deploying it", %{engine: engine, repo: repo} do
+      switch(engine, false)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1", "nas/db/compose.yaml" => "x"})
+      check(engine)
+      report(engine, "nas", [])
+      refute_deploy()
+      assert ["db", "web"] = Enum.map(Engine.overview(engine).stacks, & &1.project)
+    end
+
+    test "a running deployment is still recorded", %{engine: engine} do
+      report(engine, "nas", [])
+      {id, _command} = assert_deploy()
+      switch(engine, false)
+      succeed(engine, id, "nas", result(["app"]))
+      assert %{deployed?: true, current?: true} = stack(engine)
+    end
+
+    test "a container the user stopped meanwhile stays stopped", %{engine: engine} do
+      deploy_first_version(engine)
+      switch(engine, false)
+      :ok = Store.hold("nas", "web", "app", "web-app-1")
+      assert :unmanaged = Exdock.GitOps.start("nas", "web-app-1")
+      assert Store.holds() == []
+      :ok = Store.hold("nas", "web", "app", "web-app-1")
+      flush_overviews()
+      switch(engine, true)
+      wait_for_check()
+      report(engine, "nas", [stopped("app")])
+      report(engine, "nas", [stopped("app")])
+      refute_deploy()
+      assert %{status: :synced, held: [%{service: "app"}]} = stack(engine)
+    end
+  end
+
   test "a secret that cannot be decrypted fails before the node is involved", %{engine: engine, repo: repo} do
     deploy_first_version(engine)
     Application.put_env(:exdock, :sops_command, "/missing/sops")
@@ -389,6 +452,12 @@ defmodule Exdock.GitOps.EngineTest do
     Store.delete_source(source)
     succeed(engine, id, "nas", result(["app"]))
     assert %{stacks: [], sources: []} = Engine.overview(engine)
+  end
+
+  defp switch(engine, enabled?) do
+    {:ok, _row} = UserSettings.insert(%{Exdock.Domain.UserSettings.default() | gitops_enabled: enabled?})
+    Exdock.Events.publish(:settings, %{source: :settings, data: %{}})
+    settle(engine)
   end
 
   defp deploy_first_version(engine, services \\ ["app"]) do

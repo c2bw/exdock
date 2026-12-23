@@ -6,7 +6,7 @@ defmodule ExdockWeb.SettingsCatalogTest do
   alias ExdockWeb.SettingsCatalog
 
   test "web controls use canonical external setting names" do
-    controls = SettingsCatalog.toggles(:preferences) ++ SettingsCatalog.toggles(:automation)
+    controls = Enum.flat_map([:dashboard, :updates, :automation], &SettingsCatalog.toggles/1)
 
     for control <- controls do
       assert control.external == UserFieldCatalog.external(control.key)

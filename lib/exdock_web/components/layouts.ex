@@ -251,9 +251,9 @@ defmodule ExdockWeb.Layouts do
     <.modal
       id="settings-page"
       title="Settings"
-      subtitle="Configure how Exdock monitors and manages your environment."
+      subtitle="Changes are saved at once and apply to the whole server."
       icon="hero-adjustments-horizontal"
-      max_width="max-w-3xl"
+      max_width="max-w-2xl"
     >
       <ExdockWeb.PageLive.SettingsPage.render
         id="settings-page-component"

@@ -3,9 +3,9 @@ defmodule Exdock.GitOps.Overview do
 
   alias Exdock.GitOps.{Decision, Source, Stack, Store}
 
-  defstruct sources: [], stacks: []
+  defstruct enabled?: true, sources: [], stacks: []
 
-  @type t :: %__MODULE__{sources: [map()], stacks: [map()]}
+  @type t :: %__MODULE__{enabled?: boolean(), sources: [map()], stacks: [map()]}
 
   @spec build(keyword()) :: t()
   def build(live \\ []) do
@@ -15,6 +15,7 @@ defmodule Exdock.GitOps.Overview do
     containers = Keyword.get(live, :containers, fn _stack -> [] end)
     holds = Enum.group_by(Store.holds(), &{&1.node, &1.project})
     now = DateTime.utc_now()
+    enabled? = Store.enabled?()
 
     decide =
       Keyword.get_lazy(live, :decide, fn ->
@@ -22,12 +23,14 @@ defmodule Exdock.GitOps.Overview do
       end)
 
     %__MODULE__{
+      enabled?: enabled?,
       sources: Enum.map(Store.sources(), &source(&1, &1.id in checking)),
       stacks:
         Enum.map(Store.stacks(), fn stack ->
           stack
           |> stack(operations[stack.id], decide.(stack))
           |> Map.merge(%{
+            enabled?: enabled?,
             held: holds[{stack.node, stack.project}] |> List.wrap() |> Enum.map(&Map.take(&1, [:service, :container])),
             preview: preview(previews[stack.id], stack.tree),
             existing: containers.(stack)

@@ -11,7 +11,7 @@ defmodule ExdockWeb.StacksLive.Index do
 
   alias Exdock.{Events, Operations, ReadModel}
   alias ExdockWeb.PageLive.Utils.LiveOperation
-  alias ExdockWeb.StacksLive.{Overview, StackPage}
+  alias ExdockWeb.StacksLive.{Components, Overview, StackPage}
 
   def bootstrap_page(params, _session, socket, _context) do
     :ok = Events.subscribe(:stacks)
@@ -55,6 +55,7 @@ defmodule ExdockWeb.StacksLive.Index do
       </:aside>
 
       <div class="text-high-visibility">
+        <Components.gitops_off :if={!@overview.enabled?} id="stacks-gitops-off" />
         <%= if @stack do %>
           <StackPage.render stack={@stack} files={@files} history={@history} clock_now={@page_clock_now} />
         <% else %>
@@ -145,6 +146,7 @@ defmodule ExdockWeb.StacksLive.Index do
 
   defp rejection(:node_offline), do: "The node is offline or has not reported its containers yet."
   defp rejection(:needs_takeover), do: "Review what changes before Exdock takes over this stack."
+  defp rejection(:disabled), do: "GitOps is off. Turn it on first."
   defp rejection(:gone), do: "This stack was deleted from Git."
   defp rejection(:busy), do: "Exdock is already working on this stack."
   defp rejection(:in_git), do: "Git contains this stack again."

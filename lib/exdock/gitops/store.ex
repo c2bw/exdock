@@ -4,7 +4,17 @@ defmodule Exdock.GitOps.Store do
   import Ecto.Query
 
   alias Exdock.GitOps.{Deployment, Hold, Managed, Source, Stack}
+  alias Exdock.Database.UserSettings
   alias Exdock.Repo
+  alias Exdock.Settings.UserFieldCatalog
+
+  @doc "Whether Exdock may change nodes because of what Git contains."
+  @spec enabled?() :: boolean()
+  def enabled? do
+    user = UserFieldCatalog.default_user()
+    # Nothing is stored until the first setting is changed.
+    Repo.one(from s in UserSettings, where: s.user == ^user, select: s.gitops_enabled) != false
+  end
 
   @spec sources() :: [Source.t()]
   def sources, do: Repo.all(from s in Source, order_by: [s.url, s.branch])
@@ -116,12 +126,18 @@ defmodule Exdock.GitOps.Store do
   def deployments(%Stack{node: node, project: project}),
     do: Repo.all(from d in Deployment, where: d.node == ^node and d.project == ^project, order_by: [desc: d.id])
 
-  @doc "Publishes which stacks belong to Git for the rest of the server."
+  @doc """
+  Publishes which stacks belong to Git for the rest of the server.
+
+  While GitOps is off, their containers are treated like any others.
+  """
   @spec refresh_managed() :: :ok
   def refresh_managed do
+    enabled? = enabled?()
+
     from(s in Stack, select: {{s.node, s.project}, not is_nil(s.deployed_tree)})
     |> Repo.all()
-    |> Map.new()
+    |> Map.new(fn {stack, deployed?} -> {stack, enabled? and deployed?} end)
     |> Managed.put()
   end
 

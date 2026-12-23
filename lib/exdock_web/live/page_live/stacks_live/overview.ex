@@ -48,7 +48,12 @@ defmodule ExdockWeb.StacksLive.Overview do
       icon="hero-rectangle-stack"
       title="Run your stacks from Git"
     >
-      Connect a repository with your Compose files. Exdock deploys every commit and keeps your nodes the way Git describes them.
+      Connect a repository with your Compose files.
+      <%= if @overview.enabled? do %>
+        Exdock deploys every commit and keeps your nodes the way Git describes them.
+      <% else %>
+        Nothing is deployed until you turn GitOps on.
+      <% end %>
       <:action>
         <button
           id="stacks-connect-first"

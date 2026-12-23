@@ -42,7 +42,7 @@ defmodule ExdockWeb.StacksLive.Components do
   @doc "The one action that makes sense in the current state."
   def main_action(assigns) do
     ~H"""
-    <%= case @stack.status do %>
+    <%= case available(@stack) do %>
       <% :takeover -> %>
         <.link id={"#{@prefix}-review-#{@stack.id}"} navigate={~p"/stacks/#{@stack.id}"} class="btn-primary px-3 py-1.5 text-xs">
           Review
@@ -58,6 +58,7 @@ defmodule ExdockWeb.StacksLive.Components do
           Keep containers
         </button>
         <.confirm_delete
+          :if={@stack.enabled?}
           id={"#{@prefix}-remove-#{@stack.id}"}
           event="stack_approve_removal"
           label="Remove"
@@ -78,7 +79,7 @@ defmodule ExdockWeb.StacksLive.Components do
         </button>
       <% status when status in [:deploying, :removing, :pending, :drifted] -> %>
         <.icon name="hero-arrow-path" class="size-4 text-eye motion-safe:animate-spin" />
-      <% :waiting_for_node -> %>
+      <% :nothing -> %>
       <% status -> %>
         <button
           id={"#{@prefix}-deploy-#{@stack.id}"}
@@ -95,4 +96,37 @@ defmodule ExdockWeb.StacksLive.Components do
     <% end %>
     """
   end
+
+  attr :id, :string, required: true
+
+  def gitops_off(assigns) do
+    ~H"""
+    <div id={@id} class="stack-notice mb-5 items-center" data-tone="quiet" role="status">
+      <.icon name="hero-pause-circle" class="size-5 shrink-0" />
+      <p class="min-w-0 flex-1">
+        <span class="font-semibold text-high-visibility">GitOps is off.</span>
+        You can connect repositories and look at their stacks. Exdock checks Git and changes containers once you turn it on.
+      </p>
+      <button
+        id={"#{@id}-turn-on"}
+        type="button"
+        class="btn-primary shrink-0 px-3 py-1.5 text-xs phx-click-loading:opacity-60"
+        phx-click="change_user_settings"
+        phx-value-key="gitops_enabled"
+        phx-value-val="true"
+      >
+        Turn on
+      </button>
+    </div>
+    """
+  end
+
+  defp available(%{status: :waiting_for_node}), do: :nothing
+
+  # Without GitOps there is nothing to deploy, only choices to make.
+  defp available(%{enabled?: false, operation: nil, status: status})
+       when status not in [:takeover, :confirm_removal, :paused],
+       do: :nothing
+
+  defp available(%{status: status}), do: status
 end

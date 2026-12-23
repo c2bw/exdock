@@ -69,7 +69,7 @@ defmodule ExdockWeb.StacksLive.Repositories do
         </div>
         <p :if={source.last_error} id={"repository-#{source.id}-error"} class="stack-notice" data-tone="bad">
           <.icon name="hero-exclamation-triangle" class="size-4 shrink-0" />
-          <span>{source.last_error} Running stacks are left as they are.</span>
+          <span>{String.trim_trailing(source.last_error, ".")}. Running stacks are left as they are.</span>
         </p>
         <ul :if={source.problems != []} id={"repository-#{source.id}-problems"} class="stack-notice" data-tone="attention">
           <li :for={problem <- source.problems}>{problem}</li>

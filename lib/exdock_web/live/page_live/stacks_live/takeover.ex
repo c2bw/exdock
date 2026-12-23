@@ -88,6 +88,7 @@ defmodule ExdockWeb.StacksLive.Takeover do
           id="stack-take-over"
           type="button"
           class="btn-primary px-3 py-1.5 text-xs phx-click-loading:opacity-60"
+          disabled={!@stack.enabled?}
           phx-click="stack_take_over"
           phx-value-id={@stack.id}
         >
@@ -102,6 +103,9 @@ defmodule ExdockWeb.StacksLive.Takeover do
         >
           Preview again
         </button>
+        <p :if={!@stack.enabled?} id="stack-take-over-off" class="text-xs text-low-visibility">
+          Turn GitOps on to take over.
+        </p>
       </div>
     </div>
     """

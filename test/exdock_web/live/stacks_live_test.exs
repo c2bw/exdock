@@ -145,6 +145,29 @@ defmodule ExdockWeb.StacksLiveTest do
     refute_received {:command, _id, %Command.Stack{action: :remove_stack}}
   end
 
+  test "the page stays usable while GitOps is off and can turn it on", %{conn: conn, engine: engine, repo: repo} do
+    :ok = subscribe_to_operations!()
+    {:ok, _id} = Exdock.Operations.change_user_setting("gitops_enabled", "false")
+    await_operation!(:change_user_setting)
+    _ = :sys.get_state(engine)
+
+    connect!(conn, repo)
+    report(engine, "nas", [])
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    stack = Store.stack_for("nas", "web")
+    assert has_element?(view, "#nav-stacks-index")
+    assert has_element?(view, "#stack-#{stack.id}-status", "On hold")
+    refute has_element?(view, "#stack-deploy-#{stack.id}")
+    refute_received {:command, _id, %Command.Stack{action: :deploy_stack}}
+
+    view |> element("#stacks-gitops-off-turn-on") |> render_click()
+    await_operation!(:change_user_setting)
+    wait_for_check()
+    _ = :sys.get_state(engine)
+    refute has_element?(view, "#stacks-gitops-off")
+    assert_command(:deploy_stack)
+  end
+
   test "credentials are saved but never shown", %{conn: conn, repo: repo} do
     connect!(conn, repo)
     [source] = Store.sources()

@@ -25,6 +25,7 @@ defmodule Exdock.Domain.UserSettings do
           pageload_node_refresh: boolean(),
           rendering_statistics: boolean(),
           container_resources: boolean(),
+          gitops_enabled: boolean(),
           automation_enabled: boolean(),
           auto_update_above: integer(),
           auto_update_containers: boolean(),

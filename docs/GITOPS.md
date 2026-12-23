@@ -66,6 +66,28 @@ Things to know:
 - Exdock's own containers are never changed through Git. Keep updating Exdock
   yourself.
 
+## Turn GitOps on or off
+
+The **GitOps** switch is in **Settings**, and it is on by default. You can turn it
+off to use Exdock without GitOps, or to connect your repositories before anything
+is deployed.
+
+While it is off:
+
+- Exdock does not check Git by itself and does not deploy, repair, or remove
+  anything. A deployment that is already running still finishes.
+- Your containers keep running. You can start, stop, recreate, and update them like
+  all others, on the schedule too.
+- The **Stacks** page still works. A repository is read when you connect it, save
+  its token, or use the button to check it. You can also preview a takeover.
+
+When you turn it on, Exdock reads Git first and then **applies the newest commit**.
+That undoes other changes made to these containers in the meantime and removes
+stacks that were deleted from Git. Containers you stopped in Exdock stay stopped.
+Stacks that need your approval still wait for it.
+
+Importing settings that were exported before this switch existed turns GitOps on.
+
 ## Image updates
 
 Git decides the image tag. Exdock keeps that tag current, with the schedule and

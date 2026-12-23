@@ -12,6 +12,8 @@ Deploys Compose stacks from Git. See [stacks from Git](docs/GITOPS.md).
 
 - Reads stacks from GitHub, GitLab, or any other Git server, deploys them with Docker Compose on the agents, and restores containers that were changed outside Exdock.
 - A container stopped in Exdock stays stopped through new commits until it is started again.
+- GitOps can be turned off in the settings. Existing containers keep running, and repositories can be connected before anything is deployed.
+- The settings window is grouped by topic and explains each switch. The JSON import has its own window.
 - Decrypts files encrypted with SOPS at the moment of a deployment.
 - Takes over existing stacks, for example from Portainer, after a preview.
 - Scheduled image updates of these stacks run through Docker Compose and show the old and new image build.

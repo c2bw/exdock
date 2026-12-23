@@ -24,7 +24,7 @@ defmodule Exdock.GitOps.Managed do
   @spec any?() :: boolean()
   def any?, do: get() != %{}
 
-  @doc "Returns whether Exdock deployed this project from Git."
+  @doc "Returns whether Exdock deployed this project from Git. Always false while GitOps is off."
   @spec deployed?(String.t(), String.t()) :: boolean()
   def deployed?(node, project), do: Map.get(get(), {node, project}, false)
 

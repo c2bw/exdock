@@ -24,6 +24,7 @@
 .stack-status[data-tone="busy"] .stack-status-dot { animation: stack-pulse 1.4s ease-in-out infinite; }
 @keyframes stack-pulse { 50% { opacity: 0.35; } }
 
+[data-tone="quiet"] { --tone: var(--status-neutral); }
 [data-tone="good"] { --tone: var(--status-success-bright); }
 [data-tone="busy"] { --tone: var(--status-info); }
 [data-tone="attention"] { --tone: var(--status-warning-bright); }

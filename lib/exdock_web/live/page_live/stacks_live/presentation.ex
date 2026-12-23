@@ -5,7 +5,11 @@ defmodule ExdockWeb.StacksLive.Presentation do
 
   @type tone :: :good | :busy | :attention | :bad | :quiet
 
+  # Exdock neither does nor knows anything new about these while GitOps is off.
+  @on_hold [:synced, :pending, :retrying, :failed, :drifted, :removing]
+
   @spec status(map()) :: {String.t(), tone()}
+  def status(%{enabled?: false, operation: nil, status: status}) when status in @on_hold, do: {"On hold", :quiet}
   def status(%{status: status}), do: status_label(status)
 
   defp status_label(:synced), do: {"Up to date", :good}
@@ -22,6 +26,10 @@ defmodule ExdockWeb.StacksLive.Presentation do
 
   @doc "One sentence that tells what is going on and what happens next."
   @spec summary(map(), DateTime.t()) :: String.t()
+  def summary(%{enabled?: false, operation: nil, status: status} = stack, _now)
+      when status in [:waiting_for_node | @on_hold],
+      do: hold_summary(status, stack)
+
   def summary(%{status: :takeover}, _now), do: "Its containers were not deployed by Exdock. Review the changes first."
 
   def summary(%{status: :confirm_removal}, _now),
@@ -78,6 +86,10 @@ defmodule ExdockWeb.StacksLive.Presentation do
   def ago(at, now) do
     if DateTime.diff(now, at) < 5, do: "just now", else: Datetime.duration_until(now, at) <> " ago"
   end
+
+  defp hold_summary(:removing, _stack), do: "Deleted from Git. Its containers are removed when you turn GitOps on."
+  defp hold_summary(_status, %{deployed?: true}), do: "Exdock leaves this stack alone while GitOps is off."
+  defp hold_summary(_status, _stack), do: "Deployed when you turn GitOps on."
 
   defp upcoming(at, now) do
     if DateTime.after?(at, now), do: "in " <> Datetime.duration_until(at, now), else: "soon"

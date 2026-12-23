@@ -6,6 +6,10 @@ defmodule Exdock.GitOps.Engine do
   newest report of its node. `Exdock.GitOps.Decision` holds the rules; this
   process runs them one step at a time and records the outcome. Everything it
   must remember across a restart is in the database.
+
+  While GitOps is turned off in the settings, the timer does nothing and no node
+  is changed. A repository is only read when the user asks for it, so that the
+  connection can be set up and tested.
   """
 
   use GenServer
@@ -31,6 +35,8 @@ defmodule Exdock.GitOps.Engine do
     :interval,
     :confirm_after,
     :now,
+    enabled?: true,
+    unread: MapSet.new(),
     operations: %{},
     requests: %{},
     observed: %{},
@@ -94,6 +100,7 @@ defmodule Exdock.GitOps.Engine do
 
     with :ok <- Jobs.subscribe(),
          :ok <- Events.subscribe(:operations),
+         :ok <- Events.subscribe(:settings),
          :ok <- Phoenix.PubSub.subscribe(Exdock.PubSub, "nodechange") do
       {:ok, state, {:continue, :start}}
     else
@@ -104,7 +111,7 @@ defmodule Exdock.GitOps.Engine do
   @impl true
   def handle_continue(:start, state) do
     Store.refresh_managed()
-    {:noreply, state |> tick() |> publish()}
+    {:noreply, %{state | enabled?: Store.enabled?()} |> tick() |> publish()}
   end
 
   @impl true
@@ -144,6 +151,7 @@ defmodule Exdock.GitOps.Engine do
 
   def handle_cast({:update_images, services}, state) do
     held = held_services()
+    services = if state.enabled?, do: services, else: []
 
     state =
       services
@@ -211,6 +219,12 @@ defmodule Exdock.GitOps.Engine do
     end
   end
 
+  # Any setting may have changed, not only the one for GitOps.
+  def handle_info({:exdock_event, :settings, _revision, _data}, state) do
+    enabled? = Store.enabled?()
+    if enabled? == state.enabled?, do: {:noreply, state}, else: {:noreply, state |> switch(enabled?) |> publish()}
+  end
+
   def handle_info({:nodechange, :down, node}, state) do
     {:noreply, publish(%{state | observed: Map.delete(state.observed, to_string(node))})}
   end
@@ -224,9 +238,25 @@ defmodule Exdock.GitOps.Engine do
 
   defp tick(state) do
     Process.send_after(self(), :tick, state.interval)
+    if state.enabled?, do: state |> look_around() |> evaluate(), else: state
+  end
+
+  defp look_around(state) do
     state = Enum.reduce(Store.sources(), state, &start_check/2)
     for node <- stack_nodes(), do: refresh_node(state, node)
-    evaluate(state)
+    state
+  end
+
+  # The stored files can be old by now, so nothing is deployed before Git was read.
+  defp switch(state, true) do
+    Store.refresh_managed()
+    look_around(%{state | enabled?: true, unread: MapSet.new(Store.sources(), & &1.id)})
+  end
+
+  # Running operations finish. Waiting ones belong to the moment they were asked for.
+  defp switch(state, false) do
+    Store.refresh_managed()
+    %{state | enabled?: false, requests: %{}, suspects: %{}}
   end
 
   defp start_check(%Source{id: id} = source, state) do
@@ -239,7 +269,10 @@ defmodule Exdock.GitOps.Engine do
     end
   end
 
-  defp finish_check(state, ref), do: %{state | checking: Map.delete(state.checking, ref)}
+  defp finish_check(state, ref) do
+    {source_id, checking} = Map.pop(state.checking, ref)
+    %{state | checking: checking, unread: MapSet.delete(state.unread, source_id)}
+  end
 
   defp observe_missing_nodes(state) do
     for node <- stack_nodes(), not is_map_key(state.observed, node), do: refresh_node(state, node)
@@ -260,6 +293,7 @@ defmodule Exdock.GitOps.Engine do
   defp requestable(state, stack_id, reason) do
     with {:ok, stack} <- fetch_stack(stack_id) do
       cond do
+        not state.enabled? -> {:error, :disabled}
         stack.gone -> {:error, :gone}
         not is_map_key(state.observed, stack.node) -> {:error, :node_offline}
         reason != :takeover and decide(state, %{stack | paused: false}).status == :takeover -> {:error, :needs_takeover}
@@ -302,7 +336,13 @@ defmodule Exdock.GitOps.Engine do
 
   ## Reconciling
 
-  defp evaluate(state), do: Enum.reduce(Store.stacks(), state, &evaluate_stack/2)
+  defp evaluate(%{enabled?: false} = state), do: state
+
+  defp evaluate(state) do
+    Store.stacks()
+    |> Enum.reject(&(&1.source_id in state.unread))
+    |> Enum.reduce(state, &evaluate_stack/2)
+  end
 
   defp evaluate_stack(%Stack{id: id, node: node} = stack, state) do
     cond do

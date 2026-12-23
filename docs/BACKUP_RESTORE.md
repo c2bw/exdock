@@ -45,7 +45,8 @@ If a command fails, resolve it before upgrading; start Exdock again if needed.
 Include any custom Compose overrides in your secure backup. Backups contain
 credentials and sensitive configuration: restrict access and copy them to
 separate protected storage. The database archive and its matching
-`DB_VAULT_KEY` are both required for recovery. Exdock backups do not include
+`DB_VAULT_KEY` are both required for recovery. If you use encrypted
+files in Git, also keep a copy of `SOPS_AGE_KEY`. Exdock backups do not include
 application volumes or data belonging to managed containers.
 
 ## Restore into a separate volume

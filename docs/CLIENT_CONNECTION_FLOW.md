@@ -272,6 +272,9 @@ Allowed command kinds are:
 - `container_restart`
 - `container_logs`
 - `container_resources`
+- `stack_deploy`
+- `stack_preview`
+- `stack_remove`
 
 Argument shapes are explicitly matched by the agent executor. The protocol does
 not support arbitrary module/function RPC.

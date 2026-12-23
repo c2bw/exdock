@@ -4,6 +4,8 @@ A multi-node dashboard for Docker containers.
 A Phoenix/LiveView server presents the dashboard; an agent on each Docker host
 connects to the server and executes commands.
 
+- Deploy Compose stacks from GitHub, GitLab, or any Git server, and keep them in
+  sync. See [stacks from Git](docs/GITOPS.md).
 - Start, stop, and restart containers; recreate them or pull and update their images.
 - Browse images, container logs, and resource usage across connected hosts.
 - Track registry updates and repository releases.
@@ -44,7 +46,7 @@ openssl rand -hex 24
 ```
 
 Keep `DB_VAULT_KEY` with your backups; changing or losing it makes stored
-container configuration unreadable. Keep `.env` private.
+container configuration and Git tokens unreadable. Keep `.env` private.
 
 For published images, add the image namespace and a matching **published**
 server/agent tag to `.env`, for example:
@@ -81,6 +83,8 @@ services:
       UI_EMAIL: "${UI_EMAIL:?Set UI_EMAIL in .env}"
       UI_PASSWORD: "${UI_PASSWORD:?Set UI_PASSWORD in .env}"
       TZ: "${TZ:-Etc/UTC}"
+      GIT_CHECK_INTERVAL_SECONDS: "${GIT_CHECK_INTERVAL_SECONDS:-180}"
+      SOPS_AGE_KEY: "${SOPS_AGE_KEY:-}" # Decrypts secrets in Git; see docs/GITOPS.md
     ports:
       - "127.0.0.1:${UI_PORT:-4000}:4000"
     volumes:
@@ -203,6 +207,8 @@ optional variable to `.env` also requires an entry in the service configuration.
 | `NODE_NAME` | Unique identity for each Docker host. |
 | `TZ` | Server timezone; default: `Etc/UTC`. |
 | `TRUSTED_PROXY_IPS` | Optional comma-separated proxy IPs trusted for forwarded login addresses. |
+| `GIT_CHECK_INTERVAL_SECONDS` | Seconds between checks for new commits; default: `180`. |
+| `SOPS_AGE_KEY` | Optional age key that decrypts [secrets in Git](docs/GITOPS.md#secrets). |
 | `GITHUB_API_TOKEN`, `LOKI_URL` | Optional GitHub release-lookup token and Loki logging endpoint. |
 | `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Optional server certificate and private key paths for the agent TLS listener. |
 | `RECREATE_READINESS_TIMEOUT_MS` | Agent recreation-readiness deadline; default: `30000`, `0` disables verification. |

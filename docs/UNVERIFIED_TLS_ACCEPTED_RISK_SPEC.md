@@ -37,6 +37,9 @@ equivalent to control of the managed Docker node. Certificate verification
 would provide defense in depth, but the current design places server-path
 authentication at the deployment boundary instead.
 
+Deployments of stacks from Git send the files of a stack to the client, including
+decrypted secrets. An active on-path attacker who takes over a connection could obtain them.
+
 ## 3. Required Deployment Boundary
 
 This accepted risk is valid only when every client-to-server connection uses at

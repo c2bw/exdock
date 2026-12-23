@@ -18,6 +18,8 @@ services:
       UI_PASSWORD: "${UI_PASSWORD:?You must set the UI_PASSWORD environment variable}" #The password used to log in to the web UI.
       TZ: "Etc/UTC" # Optional Timezone
       #LOKI_URL: "http://loki:3100" # Optional: URL of the Loki server.
+      #GIT_CHECK_INTERVAL_SECONDS: "180" # Optional: how often Git is checked for new commits.
+      #SOPS_AGE_KEY: "${SOPS_AGE_KEY}" # Optional: age key that decrypts secrets in Git.
       #GITHUB_API_TOKEN: "apitoken" # Optional: Github API token for higher limits.
     ports:
       - "4000:4000" #Phoenix app port

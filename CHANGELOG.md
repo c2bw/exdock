@@ -4,6 +4,28 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
+## [Unreleased]
+
+Deploys Compose stacks from Git. See [stacks from Git](docs/GITOPS.md).
+
+### Features and improvements
+
+- Reads stacks from GitHub, GitLab, or any other Git server, deploys them with Docker Compose on the agents, and restores containers that were changed outside Exdock.
+- A container stopped in Exdock stays stopped through new commits until it is started again.
+- Decrypts files encrypted with SOPS at the moment of a deployment.
+- Takes over existing stacks, for example from Portainer, after a preview.
+- Scheduled image updates of these stacks run through Docker Compose and show the old and new image build.
+
+### Fixes
+
+- Containers no longer disappear from the dashboard when the tag of their image moves to a newer build and Docker uses the containerd image store.
+
+### Compatibility and migration
+
+- Agent compatibility version: `1.2.0`; server accepts `~> 1.2.0`. **Upgrade the server and every agent together.**
+- To deploy stacks, mount `/opt/exdock/stacks` at the same path in every agent container.
+- The server image now contains `git` and `sops`; the agent image contains Docker Compose.
+
 ## [0.2.0]
 
 Native `NodeWire` agent transport and increased container resource sampling concurrency.

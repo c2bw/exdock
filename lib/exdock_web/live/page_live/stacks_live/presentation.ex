@@ -65,7 +65,7 @@ defmodule ExdockWeb.StacksLive.Presentation do
   def short(commit), do: String.slice(commit, 0, 8)
 
   @spec short_image(String.t()) :: String.t()
-  def short_image(id), do: id |> String.replace_prefix("sha256:", "") |> String.slice(0, 12)
+  defdelegate short_image(id), to: ExdockWeb.PageLive.Log.EntryViewModel
 
   @doc "Address of a commit on the Git host, when it can be derived."
   @spec commit_url(String.t(), String.t() | nil) :: String.t() | nil

@@ -3,6 +3,7 @@ defmodule Exdock.Server.Logging.Status.StackAction do
 
   use Exdock.Server.Logging.Status.JobBehaviour
 
+  alias Exdock.GitOps.Deployment
   alias Exdock.Server.Jobs.Payload.StackAction
   alias Exdock.Server.Logging.Status.{ImageAction, Lifecycle}
 
@@ -16,7 +17,7 @@ defmodule Exdock.Server.Logging.Status.StackAction do
   def data_init(%StackAction{project: project}), do: project
 
   @impl true
-  def log(%StackAction{node: node, project: project}), do: {{node, project}, []}
+  def log(%StackAction{node: node, project: project}), do: {%{node: node, project: project, image_changes: []}, []}
 
   @impl true
   def add(status, %Lifecycle{job_name: name, locations: locations, data: %StackAction{project: project}}) do
@@ -37,6 +38,13 @@ defmodule Exdock.Server.Logging.Status.StackAction do
     %{label: label, error: action} = Map.fetch!(@actions, name)
     ImageAction.result_error(status, label, action, node, project(data), summary(error), occurred_at)
   end
+
+  @impl true
+  def completion_log_options(_status, %Lifecycle{data: %{"previous" => previous, "containers" => containers}})
+      when is_list(previous) and is_list(containers),
+      do: [lazy: true, change_message_data: {:image_changes, Deployment.image_changes(previous, containers)}]
+
+  def completion_log_options(_status, _lifecycle), do: [lazy: true]
 
   defp project(%{"project" => project}), do: project
   defp project(_data), do: "stack"

@@ -103,7 +103,8 @@ defmodule Exdock.Server.Jobs.Catalog do
       ),
     # The GitOps engine never starts two operations for one stack, and two
     # deployments can differ in their files, so stack work is never linked.
-    stack_deploy: entry.(:stack_action, client_result_handler: :container, failure_verb: "deploying stack"),
+    stack_deploy:
+      entry.(:stack_action, client_result_handler: :container, completion_log?: true, failure_verb: "deploying stack"),
     stack_preview: entry.(:stack_action, client_result_handler: :container, failure_verb: "previewing stack"),
     stack_remove: entry.(:stack_action, client_result_handler: :container, failure_verb: "removing stack")
   }

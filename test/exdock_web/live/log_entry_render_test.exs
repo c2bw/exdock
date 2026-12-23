@@ -29,6 +29,13 @@ defmodule ExdockWeb.LogEntryRenderTest do
      }},
     {:container_recreate, {:mass, {2, ["api", "worker"], true}}},
     {:container_restart, {"node-a", "api"}},
+    {:stack_deploy,
+     %{
+       node: "node-a",
+       project: "web",
+       image_changes: [%{"service" => "app", "to_image" => "app:1", "from_id" => "sha256:aaa", "to_id" => "sha256:bbb"}]
+     }},
+    {:stack_remove, %{node: "node-a", project: "web", image_changes: []}},
     {:node_connected, "node-a"},
     {:limited_entries, nil},
     {:no_log, nil}

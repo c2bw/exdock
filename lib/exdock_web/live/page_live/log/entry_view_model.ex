@@ -13,11 +13,10 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
     container_restart: {"restart", "container"},
     container_logs: {"fetch container logs", "container"},
     image_delete: {"delete", "image"},
-    image_pull: {"pull", "image"},
-    stack_deploy: {"deploy", "stack"},
-    stack_preview: {"preview", "stack"},
-    stack_remove: {"remove", "stack"}
+    image_pull: {"pull", "image"}
   }
+
+  @stack_actions %{stack_deploy: "deploy", stack_preview: "preview", stack_remove: "remove"}
 
   @type container_status_entry :: %{
           kind: :container_status,
@@ -74,6 +73,16 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
           subject: String.t()
         }
 
+  @type image_change :: %{service: String.t(), image: String.t(), from: String.t(), to: String.t()}
+
+  @type stack_action_entry :: %{
+          kind: :stack_action,
+          node: String.t(),
+          text: String.t(),
+          detailed_text: String.t(),
+          image_changes: [image_change()]
+        }
+
   @type node_state_entry :: %{
           kind: :node_state,
           node: term(),
@@ -91,6 +100,7 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
           | node_refresh_entry()
           | list_entry()
           | node_action_entry()
+          | stack_action_entry()
           | node_state_entry()
           | limited_entries()
           | unknown_entry()
@@ -169,6 +179,19 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
     }
   end
 
+  def build(message_id, %{node: node, project: project, image_changes: changes})
+      when is_map_key(@stack_actions, message_id) do
+    text = "#{Map.fetch!(@stack_actions, message_id)} [#{project}]"
+
+    %{
+      kind: :stack_action,
+      node: node,
+      text: text,
+      detailed_text: "#{text} node [#{node}]",
+      image_changes: Enum.map(changes, &image_change/1)
+    }
+  end
+
   def build(:node_connected, node) do
     %{kind: :node_state, node: node, text: "node up", text_color: "text-lime-600"}
   end
@@ -194,6 +217,13 @@ defmodule ExdockWeb.PageLive.Log.EntryViewModel do
   def status(%{status: :started}), do: %{icon: "hero-command-line", text_color: "text-low-visibility"}
   def status(%{status: :finished}), do: %{icon: "hero-check-circle", text_color: "text-success-icon"}
   def status(%{status: :errored}), do: %{icon: "hero-exclamation-circle", text_color: "text-error-two"}
+
+  defp image_change(%{"service" => service, "to_image" => image, "from_id" => from, "to_id" => to}),
+    do: %{service: service, image: image, from: short_image(from), to: short_image(to)}
+
+  @doc "Shortens an image id the way Docker does."
+  @spec short_image(String.t()) :: String.t()
+  def short_image(id), do: id |> String.replace_prefix("sha256:", "") |> String.slice(0, 12)
 
   defp pluralize(1, singular, _plural), do: singular
   defp pluralize(_count, _singular, plural), do: plural

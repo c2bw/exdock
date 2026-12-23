@@ -8,7 +8,6 @@ services:
     environment:
       SECRET_KEY_BASE: "${SECRET_KEY_BASE:?You must set the SECRET_KEY_BASE environment variable}" #Secret key used by Phoenix to encrypt session data. It should be unique for each node.
       PHX_HOST: "exdock.example.com" #The host that the Phoenix app will be accessible from. Use either the domain or the IP address (example: 192.168.1.50).
-      #TRUSTED_ORIGINS: "https://example1.com,https://example2.com" #OPTIONAL: needed if you want to allow users to access the UI from multiple domains.
       PORT: "4000" #The port that the Phoenix app will be accessible from.
       DATABASE_PATH: "/data/db/exdock.db" #The image default; override this only when mounting a different writable path.
       DB_VAULT_KEY: "${DB_VAULT_KEY:?You must set the DB_VAULT_KEY environment variable}"

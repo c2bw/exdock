@@ -33,10 +33,6 @@ bundle, which has exactly four allowed modules and a SHA-256 digest.
 
 They are independent. A new agent release does not replace a new protocol version.
 
-`Exdock.Protocol.Contract` and the wire version `4` in `Compatibility` belong to the
-framing used before `v0.2.0`. Nothing uses them for connections anymore, but their
-tests still run. **Do not add new messages there.**
-
 ## Does my change need a new version?
 
 **No**, if the bytes and the meaning of every accepted message stay the same. Examples

@@ -330,6 +330,3 @@ running work can finish.
 | `lib/exdock_client/lib/connection/native/` | Agent side of a connection |
 | `lib/exdock_client/lib/connection/runtime_installer.ex` | Loads the runtime bundle |
 | `lib/exdock/agent_runtime/` | Runs commands on the agent |
-
-The framing used before `v0.2.0`, wire v4, is retired. Its modules are still in the
-repository with their tests, but nothing starts them.

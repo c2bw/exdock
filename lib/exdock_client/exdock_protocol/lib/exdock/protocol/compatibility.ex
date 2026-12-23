@@ -1,18 +1,14 @@
 defmodule Exdock.Protocol.Compatibility do
   @moduledoc """
-  Release and wire compatibility values shared by server and agent.
+  Release compatibility values shared by server and agent.
 
-  Wire compatibility, agent release compatibility, and runtime-bundle
-  compatibility are independent contracts and are versioned separately.
+  Agent release compatibility and runtime-bundle compatibility are versioned
+  separately. The transport has its own version in `Exdock.Wire.V1`.
   """
 
-  @wire_version 4
   @agent_version "1.2.0"
   @agent_requirement "~> 1.2.0"
   @runtime_bundle_version "1"
-
-  @spec wire_version() :: pos_integer()
-  def wire_version, do: @wire_version
 
   @spec agent_version() :: String.t()
   def agent_version, do: @agent_version

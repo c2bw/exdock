@@ -211,10 +211,6 @@ kept only for the lifetime of the connected node and is not persisted.
 An incompatible protocol, agent release, or authentication token stops the reconnect
 loop, because a server and its agents are upgraded together rather than one by one.
 
-The framing used before `v0.2.0`, wire v4, is retired. Its modules, such as
-`Exdock.Protocol.Contract`, `TCPServer.Listener`, and `TCPClient`, are still in the
-repository with their tests, but no supervisor starts them.
-
 The runtime bundle contains exactly `Exdock.AgentRuntime`,
 `Exdock.AgentRuntime.Executor`, `Exdock.AgentRuntime.Size`, and
 `Exdock.AgentRuntime.Wire`. The executor delegates Docker work to

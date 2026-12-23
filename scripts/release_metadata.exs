@@ -58,7 +58,7 @@ defmodule Exdock.ReleaseMetadata do
         "protocol" => ProjectConfig.project(:exdock_protocol, :runtime_protocol, []) |> Keyword.fetch!(:version)
       },
       "compatibility" => %{
-        "wire" => Compatibility.wire_version(),
+        "wire" => wire_version!(),
         "agent" => Compatibility.agent_version(),
         "agent_requirement" => Compatibility.agent_requirement(),
         "runtime_bundle" => Compatibility.runtime_bundle_version()
@@ -76,6 +76,14 @@ defmodule Exdock.ReleaseMetadata do
     end
 
     IO.puts("Prepared #{tag} metadata for #{repository} (dirty=#{dirty}); nothing published")
+  end
+
+  # The release job runs before dependencies are fetched, so the protocol module,
+  # which uses NodeWire, cannot be loaded here.
+  defp wire_version! do
+    source = File.read!("lib/exdock_client/exdock_protocol/lib/exdock/wire/v1.ex")
+    [_, version] = Regex.run(~r/use NodeWire\.Protocol, id: "exdock\.agent", version: (\d+)/, source)
+    String.to_integer(version)
   end
 
   defp base_images! do

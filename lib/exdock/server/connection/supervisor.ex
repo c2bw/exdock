@@ -26,9 +26,9 @@ defmodule Exdock.Server.Connection.Supervisor do
     ]
 
     children = [
-      {TCPServer, name: TCPServer, registry: {:nodewire, Exdock.AgentServer}, reset_connections: true},
+      {TCPServer, name: TCPServer, server: Exdock.AgentServer, reset_connections: true},
       server_child_spec(server_options),
-      {Exdock.Server.Connection.Native.Registry, server: Exdock.AgentServer}
+      {TCPServer.ClientRegistry, server: Exdock.AgentServer}
     ]
 
     Supervisor.init(children, strategy: :one_for_all)

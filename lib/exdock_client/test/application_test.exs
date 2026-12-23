@@ -4,6 +4,6 @@ defmodule ExdockClient.ApplicationTest do
   test "test environment does not boot the standalone client supervision tree" do
     assert Application.spec(:exdock_client, :mod) == []
     refute Process.whereis(ExdockClient.Supervisor)
-    refute Process.whereis(Exdock.Client.Connection.TCPClient)
+    refute Process.whereis(Exdock.AgentConnection)
   end
 end

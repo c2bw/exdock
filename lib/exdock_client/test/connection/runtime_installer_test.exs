@@ -16,7 +16,7 @@ defmodule Exdock.Client.Connection.RuntimeInstallerTest do
     assert RuntimeInstaller.allowed_module?(Exdock.AgentRuntime.Size)
     assert RuntimeInstaller.allowed_module?(Exdock.AgentRuntime.Wire)
     refute RuntimeInstaller.allowed_module?(Exdock.AgentRuntime.Unexpected)
-    refute RuntimeInstaller.allowed_module?(Exdock.Client.Connection.TCPClient)
+    refute RuntimeInstaller.allowed_module?(Exdock.Client.Connection.Native.Handler)
     refute RuntimeInstaller.allowed_module?("Elixir.Exdock.AgentRuntime")
   end
 
@@ -45,10 +45,10 @@ defmodule Exdock.Client.Connection.RuntimeInstallerTest do
 
     bundle =
       RuntimeBundle.build("1", [
-        {Exdock.Client.Connection.TCPClient, <<1, 2, 3>>, ~c"tcp_client.beam"}
+        {Exdock.Client.Connection.Native.Handler, <<1, 2, 3>>, ~c"handler.beam"}
       ])
 
-    assert {:error, {:module_not_allowed, Exdock.Client.Connection.TCPClient}} =
+    assert {:error, {:module_not_allowed, Exdock.Client.Connection.Native.Handler}} =
              RuntimeInstaller.install(bundle, "node-a", Exdock.AgentRuntime)
   end
 

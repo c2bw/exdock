@@ -54,8 +54,8 @@ LiveView -> Operations -> Runtime / Jobs -> Connection -> AgentRuntime -> Docker
   agent code needs a new agent image.
 - `mix phx.server` with a local agent acts on the developer's **real** containers.
   Use `mix test.docker` to test Docker behavior.
-- The old wire-v4 modules still exist, with tests, but nothing starts them. The
-  connection runs on NodeWire. See `docs/CLIENT_CONNECTION_FLOW.md`.
+- The connection between server and agents runs on the NodeWire library. Exdock has no
+  framing code of its own. See `docs/CLIENT_CONNECTION_FLOW.md`.
 
 ### Before you finish
 

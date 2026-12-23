@@ -9,11 +9,10 @@ defmodule ExdockClient.MixProject do
     ProjectConfig.project(:exdock_client, :control_plane,
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      # Application boot and the real SSL adapter are environment boundaries;
-      # the connection state machine and its effects are measured here.
+      # Application boot is an environment boundary.
       test_coverage: [
         summary: [threshold: 75],
-        ignore_modules: [ExdockClient.Application, Exdock.Client.Connection.Transport]
+        ignore_modules: [ExdockClient.Application]
       ],
       deps: deps()
     )

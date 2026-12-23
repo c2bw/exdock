@@ -1,50 +1,32 @@
-defmodule Exdock.Server.Connection.Handler.State do
+defmodule Exdock.Server.Connection.Native.State do
   @moduledoc """
-  Mutable connection-handler data and remote-job timer lifecycle.
+  Domain data of one agent connection and the timers of its remote jobs.
 
-  The GenServer owns socket I/O and protocol routing; this module owns the shape
-  of its state and the bookkeeping transitions for dispatched remote jobs.
+  NodeWire owns the socket and the connection phases. This module owns the
+  authenticated node name and the bookkeeping of dispatched jobs.
   """
 
   alias Exdock.Protocol.Messages.JobResult
-  alias Exdock.Server.Connection.{RemoteJobs, Session, WireMessage}
+  alias Exdock.Server.Connection.{RemoteJobs, WireMessage}
   alias Exdock.Server.Jobs.Job
 
   @remote_job_timeout Exdock.Protocol.ExecutionBudget.result_timeout()
 
-  defstruct parent_pid: nil,
-            auth_key: nil,
-            socket: nil,
-            heartbeat_timer: nil,
-            connected_at: nil,
-            session: nil,
-            remote_jobs: nil
+  @enforce_keys [:auth_key, :remote_jobs]
+  defstruct auth_key: nil, client_name: nil, remote_jobs: nil
 
   @type t :: %__MODULE__{
-          parent_pid: pid(),
           auth_key: String.t(),
-          socket: :ssl.sslsocket(),
-          heartbeat_timer: reference() | nil,
-          connected_at: DateTime.t(),
-          session: Session.t(),
+          client_name: String.t() | nil,
           remote_jobs: RemoteJobs.t()
         }
 
-  @spec new(pid(), String.t(), :ssl.sslsocket()) :: t()
-  def new(parent_pid, auth_key, socket) do
-    %__MODULE__{
-      parent_pid: parent_pid,
-      auth_key: auth_key,
-      socket: socket,
-      connected_at: DateTime.utc_now(),
-      session: Session.new(),
-      remote_jobs: RemoteJobs.new()
-    }
-  end
+  @spec new(String.t()) :: t()
+  def new(auth_key), do: %__MODULE__{auth_key: auth_key, remote_jobs: RemoteJobs.new()}
 
-  @spec put_session(t(), Session.t()) :: t()
-  def put_session(%__MODULE__{} = state, %Session{} = session),
-    do: %{state | session: session}
+  @spec identify(t(), String.t()) :: t()
+  def identify(%__MODULE__{} = state, client_name) when is_binary(client_name),
+    do: %{state | client_name: client_name}
 
   @spec track_dispatched_job(t(), Job.t()) :: t()
   def track_dispatched_job(
@@ -64,7 +46,7 @@ defmodule Exdock.Server.Connection.Handler.State do
   @spec renew_dispatched_job(t(), WireMessage.t()) :: {:ok, t()} | {:error, term()}
   def renew_dispatched_job(state, %WireMessage{type: :progress} = message) do
     # Correlation is pure; keep the original entries while validating identity.
-    case RemoteJobs.correlate(state.remote_jobs, state.session.client_name, %{message | type: :result}) do
+    case RemoteJobs.correlate(state.remote_jobs, state.client_name, %{message | type: :result}) do
       {:ok, _consumed_copy, _timer, job} -> {:ok, track_job(state, job)}
       {:error, reason} -> {:error, reason}
     end
@@ -84,7 +66,7 @@ defmodule Exdock.Server.Connection.Handler.State do
   @spec correlate_wire_result(t(), WireMessage.t()) ::
           {:ok, t(), Job.t()} | {:error, :unknown_job | :job_mismatch | :node_mismatch}
   def correlate_wire_result(%__MODULE__{} = state, %WireMessage{type: :result} = message) do
-    case RemoteJobs.correlate(state.remote_jobs, state.session.client_name, message) do
+    case RemoteJobs.correlate(state.remote_jobs, state.client_name, message) do
       {:ok, remote_jobs, timer, job} ->
         Process.cancel_timer(timer)
         {:ok, put_remote_jobs(state, remote_jobs), job}
@@ -98,7 +80,7 @@ defmodule Exdock.Server.Connection.Handler.State do
           {:ok, t(), JobResult.t()} | {:error, :unknown_job}
   def expire_dispatched_job(%__MODULE__{} = state, job_id, token)
       when is_binary(job_id) and is_reference(token) do
-    case RemoteJobs.expire(state.remote_jobs, state.session.client_name, job_id, token) do
+    case RemoteJobs.expire(state.remote_jobs, state.client_name, job_id, token) do
       {:ok, remote_jobs, timer, message} ->
         Process.cancel_timer(timer)
         {:ok, put_remote_jobs(state, remote_jobs), message}

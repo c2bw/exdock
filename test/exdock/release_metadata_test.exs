@@ -14,7 +14,7 @@ defmodule Exdock.ReleaseMetadataTest do
     assert metadata["packages"] == %{"server" => "0.2.0", "agent" => "0.2.0", "runtime" => "0.1.0", "protocol" => "0.1.0"}
 
     assert metadata["compatibility"] == %{
-             "wire" => 4,
+             "wire" => Exdock.Wire.V1.version(),
              "agent" => "1.2.0",
              "agent_requirement" => "~> 1.2.0",
              "runtime_bundle" => "1"

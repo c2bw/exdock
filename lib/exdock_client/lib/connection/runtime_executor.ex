@@ -2,8 +2,8 @@ defmodule Exdock.Client.Connection.RuntimeExecutor do
   @moduledoc """
   Execution boundary for commands handled by the dynamically installed runtime.
 
-  Keeping this adapter in connection state lets the TCP client route commands
-  without hard-coding the runtime module into its mailbox handling.
+  This adapter lets the connection handler route commands without a hard-coded
+  reference to the runtime module, which the server installs later.
   """
 
   @compile {:no_warn_undefined, Exdock.AgentRuntime}

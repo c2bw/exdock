@@ -53,22 +53,19 @@ defmodule ExdockWeb.Commons.ContainerManager.StatusMessages do
                     <span class="text-container-outdated">outdated </span>
                     and local was built on <span class="text-mid-visibility">{local}</span>
                     with latest on <span class="text-mid-visibility">{remote}</span>
-                    , <span class="text-mid-visibility">{"#{days}"}</span>
-                    days old.
+                    , <span class="text-mid-visibility">{"#{days}"}</span> days old.
                   </p>
                 <% {:error, error} -> %>
                   <p class="ms-1">Image status is <span class="text-error">{"#{error} "}</span>.</p>
                 <% {:image_present, true} -> %>
                   <p class="ms-1">
                     <.icon name="hero-check-circle" class="w-4 h-4 text-success-icon mb-0.5 mr-0" /> The updated image
-                    <span class="text-success">has</span>
-                    been pulled.
+                    <span class="text-success">has</span> been pulled.
                   </p>
                 <% {:image_present, false} -> %>
                   <p class="ms-1">
                     <.icon name="hero-no-symbol" class="w-4 h-4 text-error mb-0.5 mr-0" /> The updated image
-                    <span class="text-warning">has not</span>
-                    been pulled.
+                    <span class="text-warning">has not</span> been pulled.
                   </p>
               <% end %>
             </li>

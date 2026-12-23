@@ -19,8 +19,7 @@ defmodule ExdockWeb.Commons.ContainerManager.InfoMessages do
                   <% :recreate_disabled -> %>
                     <p class="ms-1">
                       <span class="text-mid-visibility">Recreate</span>
-                      is <span class="text-mid-visibility">disabled</span>
-                      for Exdock containers.
+                      is <span class="text-mid-visibility">disabled</span> for Exdock containers.
                     </p>
                 <% end %>
               </li>

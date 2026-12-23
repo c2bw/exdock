@@ -1,7 +1,7 @@
 defmodule ExdockWeb.PageLive.Utils.EventParams do
   @moduledoc false
 
-  alias Exdock.Container.Policy
+  alias Exdock.Container.{LogLines, Policy}
 
   @spec priority(any()) :: {:ok, integer()} | {:error, :invalid_priority}
   def priority(value) when is_binary(value) do
@@ -13,6 +13,18 @@ defmodule ExdockWeb.PageLive.Utils.EventParams do
 
   def priority(value) when is_integer(value), do: validate_priority(value)
   def priority(_value), do: {:error, :invalid_priority}
+
+  @spec log_lines(any()) :: {:ok, pos_integer()} | {:error, :invalid_log_lines}
+  def log_lines(value) when is_binary(value) do
+    with {lines, ""} <- value |> String.trim() |> Integer.parse(),
+         true <- LogLines.valid?(lines) do
+      {:ok, lines}
+    else
+      _invalid -> {:error, :invalid_log_lines}
+    end
+  end
+
+  def log_lines(_value), do: {:error, :invalid_log_lines}
 
   @spec boolean(any()) :: {:ok, boolean()} | {:error, :invalid_boolean}
   def boolean("true"), do: {:ok, true}

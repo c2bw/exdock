@@ -76,9 +76,9 @@ defmodule Exdock.Operations do
     with :unmanaged <- GitOps.start(node, name), do: submit(Command.Container.restart(node, name))
   end
 
-  @spec fetch_container_logs(node_id(), String.t()) :: result()
-  def fetch_container_logs(node, name),
-    do: submit(Command.Container.logs(node, name))
+  @spec fetch_container_logs(node_id(), String.t(), pos_integer()) :: result()
+  def fetch_container_logs(node, name, lines),
+    do: submit(Command.Container.logs(node, name, lines))
 
   @spec fetch_repositories([String.t()]) :: result()
   def fetch_repositories(repositories),

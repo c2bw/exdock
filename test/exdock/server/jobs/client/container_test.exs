@@ -22,12 +22,13 @@ defmodule Exdock.Server.Jobs.Client.ContainerTest do
     assert ContainerJobs.stop(state_with_container("app"), "node", "missing") == nil
   end
 
-  test "logs action uses the container id and keeps empty log options in the remote parameters" do
-    detail = ContainerJobs.logs(state_with_container("app"), "node", "app")
+  test "logs action sends the container id and the requested number of lines" do
+    detail = ContainerJobs.logs(state_with_container("app"), "node", "app", 250)
 
     assert %Jobs.Detail{name: :container_logs, spec_list: [{%Jobs.Spec{} = spec, _id}]} = detail
-    assert spec.parameters == ["id-app", []]
+    assert spec.parameters == ["id-app", [tail: 250]]
     assert spec.data == ContainerAction.new("node", "app")
+    assert ContainerJobs.logs(state_with_container("app"), "node", "missing", 250) == nil
   end
 
   test "recreate skips missing and blacklisted containers" do

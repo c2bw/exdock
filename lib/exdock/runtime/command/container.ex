@@ -3,6 +3,7 @@ defmodule Exdock.Runtime.Command.Container do
 
   @behaviour Exdock.Runtime.Command.Handler
 
+  alias Exdock.Container.LogLines
   alias Exdock.Runtime.Command.Validation
   alias Exdock.Server.Jobs
   alias Exdock.Server.State
@@ -15,7 +16,7 @@ defmodule Exdock.Runtime.Command.Container do
     :fetch_container_logs
   ]
 
-  defstruct [:action, :node, :name, :containers, :pull_image]
+  defstruct [:action, :node, :name, :containers, :pull_image, :lines]
 
   @type t :: %__MODULE__{
           action:
@@ -27,7 +28,8 @@ defmodule Exdock.Runtime.Command.Container do
           node: String.t() | nil,
           name: String.t() | nil,
           containers: [{String.t(), String.t()}] | nil,
-          pull_image: boolean() | nil
+          pull_image: boolean() | nil,
+          lines: pos_integer() | nil
         }
 
   @spec recreate([{term(), String.t()}], boolean()) :: t()
@@ -50,9 +52,9 @@ defmodule Exdock.Runtime.Command.Container do
   def restart(node, name),
     do: action(:restart_container, node, name)
 
-  @spec logs(term(), String.t()) :: t()
-  def logs(node, name),
-    do: action(:fetch_container_logs, node, name)
+  @spec logs(term(), String.t(), pos_integer()) :: t()
+  def logs(node, name, lines),
+    do: %{action(:fetch_container_logs, node, name) | lines: lines}
 
   @impl true
   def kind(%__MODULE__{action: action}) when action in @actions, do: action
@@ -71,12 +73,21 @@ defmodule Exdock.Runtime.Command.Container do
     end
   end
 
+  def normalize(%__MODULE__{action: :fetch_container_logs, name: name, lines: lines} = command) when is_binary(name) do
+    with true <- LogLines.valid?(lines),
+         {:ok, node} <- Validation.runtime_node(command.node) do
+      {:ok, %{command | node: node}}
+    else
+      false -> {:error, :invalid_log_lines}
+      {:error, _reason} = error -> error
+    end
+  end
+
   def normalize(%__MODULE__{action: action, name: name} = command)
       when action in [
              :start_container,
              :stop_container,
-             :restart_container,
-             :fetch_container_logs
+             :restart_container
            ] and is_binary(name) do
     with {:ok, node} <- Validation.runtime_node(command.node) do
       {:ok, %{command | node: node}}
@@ -116,9 +127,9 @@ defmodule Exdock.Runtime.Command.Container do
 
   def execute(
         %State{} = state,
-        %__MODULE__{action: :fetch_container_logs, node: node, name: name}
+        %__MODULE__{action: :fetch_container_logs, node: node, name: name, lines: lines}
       ),
-      do: work(Jobs.Client.Container.logs(state, node, name))
+      do: work(Jobs.Client.Container.logs(state, node, name, lines))
 
   defp action(action, node, name),
     do: %__MODULE__{action: action, node: node, name: name}

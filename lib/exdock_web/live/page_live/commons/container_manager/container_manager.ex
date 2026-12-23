@@ -1,5 +1,6 @@
 defmodule ExdockWeb.Commons.ContainerManager do
   use ExdockWeb, :live_component
+  alias Exdock.Container.LogLines
   alias Exdock.ReadModel.{Repository, RepositoryPage}
   alias ExdockWeb.Commons.ContainerManager
   alias ExdockWeb.Commons.ContainerManager.Presentation
@@ -236,7 +237,8 @@ defmodule ExdockWeb.Commons.ContainerManager do
         :logs_form,
         to_form(%{
           "node" => to_string(socket.assigns.nodename),
-          "container_name" => socket.assigns.container_name
+          "container_name" => socket.assigns.container_name,
+          "lines" => LogLines.default()
         })
       )
     end

@@ -19,6 +19,15 @@ defmodule Exdock.Runtime.CommandTest do
     assert_receive {:"$gen_cast", {:node_is_down, "node-a"}}
   end
 
+  test "log requests need a supported number of lines" do
+    alias Exdock.Runtime.Command.Container
+    assert {:ok, %Container{lines: 250}} = Container.normalize(Container.logs("node-a", "web", 250))
+
+    for lines <- [0, 5_001, "all", nil] do
+      assert {:error, :invalid_log_lines} = Container.normalize(Container.logs("node-a", "web", lines))
+    end
+  end
+
   test "public submissions fail when the coordinator is unavailable" do
     operation_id = Ecto.UUID.generate()
 

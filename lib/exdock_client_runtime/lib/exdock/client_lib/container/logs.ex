@@ -3,7 +3,7 @@ defmodule Exdock.ClientLib.Container.Logs do
   Retrieves and decodes Docker container log streams.
   """
 
-  alias Exdock.ClientLib.Container.LogDecoder
+  alias Exdock.ClientLib.Container.{LogDecoder, LogLimit}
   alias Exdock.ClientLib.Utils
   alias Exdock.Docker
   alias Exdock.Docker.Error
@@ -20,7 +20,7 @@ defmodule Exdock.ClientLib.Container.Logs do
   defp decode(body) do
     case LogDecoder.decode(body) do
       {:ok, lines} ->
-        {:ok, lines}
+        {:ok, LogLimit.newest(lines)}
 
       {:error, :malformed_frame} ->
         {:error,

@@ -113,6 +113,25 @@ defmodule ExdockWeb.ContainersLive.ManagerTest do
     refute has_element?(view, "#container-manager-componentpanel-logs[hidden]")
   end
 
+  test "the number of log lines defaults to 100 and is not reset by live updates", %{conn: conn} do
+    {:ok, view, _html} = live_isolated(conn, ContainerManagerHarness)
+    field = "#container-manager-componentlogs-form [phx-update='ignore'] input[name='lines']"
+    wrapper = fn -> view |> element("#container-manager-componentlogs-form [phx-update='ignore']") |> render() end
+
+    assert has_element?(view, "#{field}[value='100'][min='1'][max='5000']")
+    before = wrapper.()
+
+    # The browser keeps the typed number for as long as this element stays the same.
+    send(view.pid, :fetch_logs)
+    send(view.pid, :advance_clock)
+    assert has_element?(view, "#container-manager-componentlogs pre", "hello")
+    assert wrapper.() == before
+
+    view |> form("#container-manager-componentlogs-form", %{"lines" => "250"}) |> render_submit()
+    assert has_element?(view, "#last-container-manager-params", ~s("lines" => "250"))
+    assert wrapper.() == before
+  end
+
   test "environment values reach the page only on request", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, ContainerManagerHarness)
     env = "#container-manager-componentconfiguration-env"

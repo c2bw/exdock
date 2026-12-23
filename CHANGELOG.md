@@ -23,6 +23,7 @@ Deploys Compose stacks from Git, and brings a redesigned dashboard. See
 - The home page shows the state of every host at a glance: one square per container, the load of each host, and what needs attention.
 - Recent activity stays visible in the sidebar, and the full activity log opens in a panel.
 - Containers of a host can be searched and filtered.
+- Choose how many log lines to fetch for a container, from 1 to 5000. The default is now 100 instead of 50.
 - The releases pages are built around the versions you run.
 - A calmer priorities page with colored badges.
 - Windows share one design and work on phones. The settings window is grouped by topic and explains each switch. The JSON import has its own window.

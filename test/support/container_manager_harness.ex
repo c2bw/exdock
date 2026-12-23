@@ -16,7 +16,16 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
   @impl true
   def mount(_params, _session, socket) do
     core = core_fixture()
-    {:ok, Phoenix.Component.assign(socket, core: core, clock_now: core.fetched_at, last_event: "", render?: true)}
+
+    {:ok,
+     Phoenix.Component.assign(socket,
+       core: core,
+       clock_now: core.fetched_at,
+       last_event: "",
+       last_params: %{},
+       render?: true,
+       extended: Extended.new()
+     )}
   end
 
   @impl true
@@ -39,8 +48,8 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
     {:noreply,
      Phoenix.Component.assign(
        socket,
-       :last_event,
-       "#{event}:#{event_value}"
+       last_event: "#{event}:#{event_value}",
+       last_params: params
      )}
   end
 
@@ -52,6 +61,11 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
 
   def handle_info({:render_manager, render?}, socket) do
     {:noreply, Phoenix.Component.assign(socket, :render?, render?)}
+  end
+
+  def handle_info(:fetch_logs, socket) do
+    extended = Extended.set_logs(socket.assigns.extended, ["hello"], socket.assigns.clock_now)
+    {:noreply, Phoenix.Component.assign(socket, :extended, extended)}
   end
 
   def handle_info(:advance_clock, socket) do
@@ -92,11 +106,12 @@ defmodule ExdockWeb.ContainersLiveTest.ContainerManagerHarness do
         nodename="harness_node"
         container_name="api"
         core={@core}
-        extended={Extended.new()}
+        extended={@extended}
         release_data={release_data_fixture()}
         clock_now={@clock_now}
       />
       <p id="last-container-manager-event">{@last_event}</p>
+      <p id="last-container-manager-params">{inspect(@last_params)}</p>
     </div>
     """
   end

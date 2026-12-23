@@ -20,6 +20,23 @@ defmodule Exdock.ClientLib.JobsTest do
     assert_receive {:docker_engine, :list_images}
   end
 
+  test "node refresh reports images that Docker no longer lists while containers run on them", %{context: context} do
+    alias Exdock.Protocol.Snapshot
+
+    containers = [
+      %Snapshot.Container{name: "a", image_id: "sha256:old", image_tag: "example/app:1"},
+      %Snapshot.Container{name: "b", image_id: "sha256:old", image_tag: "example/app:1"},
+      %Snapshot.Container{name: "c", image_id: "sha256:new", image_tag: "example/app:1"}
+    ]
+
+    listed = %Snapshot.Image{id: "sha256:new", name: "example/app", tags: ["example/app:1"]}
+    DockerEngineFake.put_result(:list_containers, {:ok, %{ok: containers, errored: []}})
+    DockerEngineFake.put_result(:list_images, {:ok, %{ok: [listed], errored: []}})
+
+    assert {:ok, {_containers, %{ok: [^listed, unlisted]}}} = Jobs.node_refresh("refresh-id", [], context)
+    assert %Snapshot.Image{id: "sha256:old", name: "example/app", tags: []} = unlisted
+  end
+
   test "node refresh does not fetch images after a container-list failure", %{context: context} do
     DockerEngineFake.put_result(:list_containers, {:error, "container list unavailable"})
 

@@ -70,6 +70,9 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
   defp pull_state(true, true), do: :present
   defp pull_state(true, _present?), do: :available
 
+  # Docker no longer knows when the image was built.
+  defp build_date(_outdated?, ~U[1970-01-01 00:00:00Z], _remote, _clock_now), do: %{mode: :unknown}
+
   defp build_date(false, local, _remote, clock_now) do
     %{
       mode: :current,

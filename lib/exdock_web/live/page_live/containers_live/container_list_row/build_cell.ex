@@ -17,6 +17,8 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.BuildCell do
             <span class="text-xs tracking-tighter">days</span>
           <% end %>
         </p>
+      <% :unknown -> %>
+        <p class="container-build-date" title="Docker no longer lists the image of this container">unknown</p>
       <% :current -> %>
         <p class="container-build-date">
           <time datetime={@build.local} title={@build.local}>{@build.relative}</time>

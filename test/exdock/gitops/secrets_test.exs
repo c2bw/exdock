@@ -55,6 +55,15 @@ defmodule Exdock.GitOps.SecretsTest do
     assert {:error, "Cannot decrypt .env: " <> reason} = Secrets.decrypt([file])
     assert reason =~ "SOPS_AGE_KEY"
 
+    System.put_env("SOPS_AGE_KEY", "")
+    on_exit(fn -> System.delete_env("SOPS_AGE_KEY") end)
+    assert {:error, message} = Secrets.decrypt([file])
+    assert message =~ "has no key"
+
+    System.put_env("SOPS_AGE_KEY", "AGE-SECRET-KEY-OTHER")
+    assert {:error, message} = Secrets.decrypt([file])
+    assert message =~ "does not fit"
+
     fake_sops!(tmp, "echo 'MAC mismatch. File has 1, computed 2' >&2; exit 51")
     assert {:error, message} = Secrets.decrypt([file])
     assert message =~ "changed after it was encrypted"

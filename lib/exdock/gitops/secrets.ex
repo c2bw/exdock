@@ -116,7 +116,11 @@ defmodule Exdock.GitOps.Secrets do
   end
 
   defp keys do
-    for {name, value} <- System.get_env(), String.starts_with?(name, "SOPS_") or name == "GNUPGHOME", do: {name, value}
+    # Compose passes an unset variable on as an empty one.
+    for {name, value} <- System.get_env(),
+        value != "",
+        String.starts_with?(name, "SOPS_") or name == "GNUPGHOME",
+        do: {name, value}
   end
 
   defp describe(:not_installed), do: "the sops command is not installed on the Exdock server"

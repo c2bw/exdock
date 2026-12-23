@@ -5,6 +5,7 @@ defmodule ExdockWeb.StacksLive.StackPage do
 
   import ExdockWeb.StacksLive.Components
 
+  alias ExdockWeb.PageLive.Utils.IdUtils
   alias ExdockWeb.StacksLive.{Presentation, Takeover}
 
   attr :stack, :map, required: true
@@ -91,7 +92,12 @@ defmodule ExdockWeb.StacksLive.StackPage do
       </section>
 
       <section :if={output(@stack) != ""} id="stack-output">
-        <details class="node-card" open={@stack.progress != [] or @stack.last_error != nil}>
+        <details
+          id={"stack-#{@stack.id}-output"}
+          phx-hook="CollapsibleState"
+          class="node-card"
+          open={@stack.progress != [] or @stack.last_error != nil}
+        >
           <summary class="stack-details-summary">{if(@stack.progress != [], do: "Live output", else: "Last output")}</summary>
           <pre class="stack-code" phx-no-format>{output(@stack)}</pre>
         </details>
@@ -99,7 +105,13 @@ defmodule ExdockWeb.StacksLive.StackPage do
 
       <section id="stack-files" class="space-y-1.5">
         <h2 class="px-1 text-sm font-semibold text-high-visibility">Files</h2>
-        <details :for={{file, index} <- Enum.with_index(@files)} id={"stack-file-#{index}"} class="node-card">
+        <details
+          :for={file <- @files}
+          id={IdUtils.create_id("stack_file_#{@stack.id}_#{file.path}")}
+          phx-hook="CollapsibleState"
+          data-path={file.path}
+          class="node-card"
+        >
           <summary class="stack-details-summary font-mono">
             {file.path}
             <span :if={file.encrypted?} data-role="encrypted" class="ml-2 font-sans text-xs text-low-visibility">

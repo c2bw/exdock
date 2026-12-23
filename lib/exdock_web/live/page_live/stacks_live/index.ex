@@ -17,7 +17,7 @@ defmodule ExdockWeb.StacksLive.Index do
     :ok = Events.subscribe(:stacks)
 
     socket
-    |> assign(forms: %{connect: connect_form(), token: token_form()}, stack: nil, files: [], history: [])
+    |> assign(forms: %{connect: connect_form(), token: token_form(), token_saves: 0}, stack: nil, files: [], history: [])
     |> assign(overview: ReadModel.stacks())
     |> open_stack(params)
   end
@@ -93,7 +93,7 @@ defmodule ExdockWeb.StacksLive.Index do
   def handle_page_event("repository_token", %{"source_id" => id, "source" => attrs}, socket) do
     with_id(socket, id, fn id ->
       case Operations.update_repository_credentials(id, attrs) do
-        {:ok, _source} -> put_flash(socket, :info, "Access token saved.")
+        {:ok, _source} -> socket |> clear_token_fields() |> put_flash(:info, "Access token saved.")
         {:error, _reason} -> LiveOperation.invalid(socket, "The token or username contains characters that are not allowed.")
       end
     end)
@@ -167,6 +167,8 @@ defmodule ExdockWeb.StacksLive.Index do
 
   defp load_details(%{assigns: %{stack: stack}} = socket),
     do: assign(socket, files: ReadModel.stack_files(stack.id), history: ReadModel.stack_history(stack.id))
+
+  defp clear_token_fields(socket), do: update(socket, :forms, &%{&1 | token_saves: &1.token_saves + 1})
 
   defp connect_form, do: to_form(%{"url" => "", "branch" => "main", "username" => "", "token" => ""}, as: :source)
   defp token_form, do: to_form(%{"username" => "", "token" => ""}, as: :source)

@@ -15,6 +15,15 @@ defmodule ExdockWeb.LivePageTest do
     assert has_element?(view, "#lifecycle-images-loaded", "false")
   end
 
+  test "renders the content of modals that were open when the connection was lost", %{conn: conn} do
+    nested = "#manage-repositories-overrides"
+    {:ok, first, _html} = conn |> put_connect_params(%{"open_modals" => []}) |> live(~p"/stacks")
+    refute has_element?(first, nested)
+
+    {:ok, again, _html} = conn |> put_connect_params(%{"open_modals" => ["settings-page"]}) |> live(~p"/stacks")
+    assert has_element?(again, nested)
+  end
+
   test "routes page-specific messages before reducing shared broadcasts", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, LifecycleHarness)
 

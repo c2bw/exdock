@@ -61,12 +61,51 @@ defmodule ExdockWeb.StacksLiveTest do
     assert has_element?(view, status <> "[data-status=synced]")
 
     {:ok, page, _html} = live(conn, ~p"/stacks/#{stack.id}")
-    assert has_element?(page, "#stack-file-0", "image: nginx")
+    assert has_element?(page, "#stack-files details[data-path='compose.yaml']", "image: nginx")
     assert has_element?(page, "#stack-history li", "New version from Git")
 
     page |> element("#page-deploy-#{stack.id}") |> render_click()
     assert_command(:deploy_stack)
     assert has_element?(page, "#stack-status[data-status=deploying]")
+  end
+
+  test "dropdowns keep their state per stack through live updates", %{conn: conn, engine: engine, repo: repo} do
+    GitRepo.commit!(repo, %{
+      "nas/web/compose.yaml" => "services: {app: {image: nginx}}",
+      "nas/db/compose.yaml" => "services: {app: {image: postgres}}"
+    })
+
+    connect!(conn, repo)
+    report(engine, "nas", [])
+    succeed(engine, assert_command(:deploy_stack), "nas", result())
+
+    ids =
+      for project <- ["web", "db"] do
+        {:ok, page, _html} = live(conn, ~p"/stacks/#{Store.stack_for("nas", project).id}")
+        refute has_element?(page, "details:not([phx-hook='CollapsibleState'])")
+
+        page
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#stack-files details")
+        |> LazyHTML.attribute("id")
+      end
+
+    assert [[web], [db]] = ids
+    refute web == db
+  end
+
+  test "typed repository fields survive live updates, and a saved token is cleared", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    assert has_element?(view, "#repository-connect-form [phx-update=ignore] input[type=url]")
+    assert has_element?(view, "#repository-connect-form [phx-update=ignore] input[type=password]")
+
+    before = token_fields_id(view)
+    view |> form("form[id$='-token-form']", source: %{token: "has space"}) |> render_submit()
+    assert token_fields_id(view) == before
+    view |> form("form[id$='-token-form']", source: %{token: "new-token"}) |> render_submit()
+    refute token_fields_id(view) == before
   end
 
   test "shows a failure and lets the user retry", %{conn: conn, engine: engine, repo: repo} do
@@ -184,6 +223,17 @@ defmodule ExdockWeb.StacksLiveTest do
   test "an unknown stack leads back to the list", %{conn: conn} do
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/999")
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/x")
+  end
+
+  defp token_fields_id(view) do
+    [id] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("form[id$='-token-form'] [phx-update=ignore]")
+      |> LazyHTML.attribute("id")
+
+    id
   end
 
   defp connect!(conn, repo) do

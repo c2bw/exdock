@@ -21,6 +21,7 @@ Deploys Compose stacks from Git. See [stacks from Git](docs/GITOPS.md).
 ### Fixes
 
 - Containers no longer disappear from the dashboard when the tag of their image moves to a newer build and Docker uses the containerd image store.
+- Dropdowns, half-filled forms, and open windows keep their state when a page updates or reconnects.
 
 ### Compatibility and migration
 

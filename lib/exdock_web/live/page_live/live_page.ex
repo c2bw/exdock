@@ -143,11 +143,22 @@ defmodule ExdockWeb.PageLive.LivePage do
     end
   end
 
+  # After a lost connection the browser still shows its open modals, while this
+  # process is new and would render them without their content.
+  defp open_modals(socket) do
+    case Phoenix.LiveView.get_connect_params(socket) do
+      %{"open_modals" => ids} when is_list(ids) -> Enum.filter(ids, &is_binary/1)
+      _none -> []
+    end
+  end
+
   defp assign_page_defaults(socket, title, user_settings, opts) when is_binary(title) do
+    open_modals = open_modals(socket)
+
     socket
     |> assign(
-      modals_to_render: %{},
-      active_modal_id: nil,
+      modals_to_render: Map.new(open_modals, &{&1, true}),
+      active_modal_id: List.last(open_modals),
       metrics_timer: RenderStatistics.set(nil, user_settings.rendering_statistics),
       server_render_time: nil,
       client_latency: nil,

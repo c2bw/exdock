@@ -74,7 +74,7 @@ defmodule ExdockWeb.StacksLive.Repositories do
         <ul :if={source.problems != []} id={"repository-#{source.id}-problems"} class="stack-notice" data-tone="attention">
           <li :for={problem <- source.problems}>{problem}</li>
         </ul>
-        <.token_modal source={source} form={@forms.token} />
+        <.token_modal source={source} form={@forms.token} saves={@forms.token_saves} />
       </article>
     </section>
     """
@@ -92,29 +92,31 @@ defmodule ExdockWeb.StacksLive.Repositories do
       max_width="max-w-xl"
     >
       <.form for={@form} id="repository-connect-form" phx-submit="repository_connect" class="space-y-4">
-        <.input
-          field={@form[:url]}
-          type="url"
-          label="Repository address"
-          placeholder="https://github.com/you/homelab.git"
-          autocomplete="off"
-          required
-          bg_color="bg-primary"
-          text_color="text-high-visibility"
-          custom_classes="px-3 py-2 font-mono text-sm"
-          data-modal-focus
-        />
-        <.input
-          field={@form[:branch]}
-          type="text"
-          label="Branch"
-          autocomplete="off"
-          required
-          bg_color="bg-primary"
-          text_color="text-high-visibility"
-          custom_classes="px-3 py-2 font-mono text-sm"
-        />
-        <.credentials form={@form} prefix="connect" />
+        <.keep_draft id="repository-connect-fields" saved={@form.errors} class="space-y-4">
+          <.input
+            field={@form[:url]}
+            type="url"
+            label="Repository address"
+            placeholder="https://github.com/you/homelab.git"
+            autocomplete="off"
+            required
+            bg_color="bg-primary"
+            text_color="text-high-visibility"
+            custom_classes="px-3 py-2 font-mono text-sm"
+            data-modal-focus
+          />
+          <.input
+            field={@form[:branch]}
+            type="text"
+            label="Branch"
+            autocomplete="off"
+            required
+            bg_color="bg-primary"
+            text_color="text-high-visibility"
+            custom_classes="px-3 py-2 font-mono text-sm"
+          />
+          <.credentials form={@form} prefix="connect" />
+        </.keep_draft>
         <div class="rounded-lg border border-primary p-3 text-xs leading-5 text-low-visibility">
           Exdock looks for <code class="text-mid-visibility">node-name/stack-name/compose.yaml</code>
           and deploys each stack to the node with that name.
@@ -143,7 +145,9 @@ defmodule ExdockWeb.StacksLive.Repositories do
         class="space-y-4"
       >
         <input type="hidden" name="source_id" value={@source.id} />
-        <.credentials form={@form} prefix={"repository-#{@source.id}"} />
+        <.keep_draft id={"repository-#{@source.id}-token-fields"} saved={@saves} class="space-y-4">
+          <.credentials form={@form} prefix={"repository-#{@source.id}"} />
+        </.keep_draft>
         <div class="flex justify-end">
           <button id={"repository-#{@source.id}-token-save"} type="submit" class="btn-primary px-4 py-2 text-xs">
             Save

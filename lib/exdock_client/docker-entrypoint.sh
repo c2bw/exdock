@@ -16,4 +16,14 @@ if [ -S "$docker_socket" ]; then
   run_as="nonroot:$socket_group"
 fi
 
+# Compose files from Git are written here by the unprivileged agent user. The
+# folder only counts when it is mounted from the host.
+stacks_dir="${STACKS_DIR:-/opt/exdock/stacks}"
+if [ -d "$stacks_dir" ]; then
+  chown nonroot:nonroot "$stacks_dir"
+fi
+
+# The Docker CLI looks for registry credentials in the home folder.
+export HOME=/home/nonroot
+
 exec su-exec "$run_as" "$@"

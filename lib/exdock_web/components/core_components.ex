@@ -72,6 +72,7 @@ defmodule ExdockWeb.CoreComponents do
       phx-mounted={@show && show_modal(@id)}
       phx-remove={hide_modal(@id)}
       data-cancel={JS.exec(@on_cancel, "phx-remove")}
+      data-modal
       class="relative z-50 hidden"
     >
       <div id={"#{@id}-bg"} class="fixed inset-0 bg-black/55 backdrop-blur-sm transition-opacity" aria-hidden="true" />
@@ -239,7 +240,7 @@ defmodule ExdockWeb.CoreComponents do
 
   def keep_draft(assigns) do
     ~H"""
-    <div id={"#{@id}-#{:erlang.phash2(@saved)}"} phx-update="ignore" {@rest}>{render_slot(@inner_block)}</div>
+    <div id={"#{@id}-#{:erlang.phash2(@saved)}"} phx-update="ignore" phx-hook="KeepDraft" {@rest}>{render_slot(@inner_block)}</div>
     """
   end
 

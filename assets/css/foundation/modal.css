@@ -240,7 +240,7 @@
   .modal-viewport-framed { padding: 0; }
   .modal-panel { --modal-max-height: 100dvh; min-height: 100dvh; border: 0; border-radius: 0; }
   .modal-frame { max-height: 100dvh; }
-  .modal-frame-header,   /* The manager header is tall here, so everything scrolls below sticky tabs. */
+  /* The manager header is tall here, so everything scrolls below sticky tabs. */
   .container-manager-surface { display: block; height: 100dvh; overflow-y: auto; }
   .container-manager-tabs { position: sticky; top: 0; z-index: 10; padding-inline: 0.5rem; }
   .container-manager-tab > [class*="hero-"] { display: none; }

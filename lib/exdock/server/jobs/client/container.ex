@@ -8,6 +8,7 @@ defmodule Exdock.Server.Jobs.Client.Container do
   """
 
   alias Exdock.Container.Policy
+  alias Exdock.GitOps.Managed
   alias Exdock.Server.Jobs
   alias Exdock.Server.Jobs.Detail
   alias Exdock.Server.Jobs.Payload.ContainerAction
@@ -52,7 +53,9 @@ defmodule Exdock.Server.Jobs.Client.Container do
   defp load_recreate_container_candidate(storage, {node, name})
        when is_binary(node) and is_binary(name) do
     with %Domain.Container{} = container <- Storage.Containers.get_container(storage, node, name, :name),
-         true <- Policy.recreatable?(name, container.core) do
+         true <- Policy.recreatable?(name, container.core),
+         # Only Compose may replace containers of a stack that Git manages.
+         false <- Managed.container?(container) do
       [container]
     else
       _ -> []

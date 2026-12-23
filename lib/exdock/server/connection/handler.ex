@@ -72,7 +72,7 @@ defmodule Exdock.Server.Connection.Handler do
 
   @impl true
   def handle_call({:send_command, %Job{} = job}, _from, state) do
-    command = Message.command(job.id, job.name, job.parameters)
+    command = Message.command(job.id, job.name, Exdock.Sensitive.unwrap_all(job.parameters))
 
     case SessionEffects.send_message(state.socket, {:command, command}) do
       :ok ->

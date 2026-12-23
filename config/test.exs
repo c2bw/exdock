@@ -19,6 +19,9 @@ config :exdock, ExdockWeb.Endpoint,
 
 config :exdock, :start_server, false
 
+# Tests read repositories from the local disk.
+config :exdock, :gitops_url_schemes, ["https", "http", "file"]
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

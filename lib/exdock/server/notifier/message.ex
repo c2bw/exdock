@@ -9,7 +9,7 @@ defmodule Exdock.Server.Notifier.Message do
 
   @spec job_error(atom(), String.t(), boolean(), term(), term()) :: String.t()
   def job_error(name, id, automated, node, error) do
-    "job_name=#{name} job_id=#{id} automated=#{automated} node=#{node} error=\"#{error}\""
+    "job_name=#{name} job_id=#{id} automated=#{automated} node=#{node} error=\"#{format_error(error)}\""
   end
 
   @spec container_status(term(), String.t(), atom(), term(), term()) :: String.t()
@@ -36,4 +36,30 @@ defmodule Exdock.Server.Notifier.Message do
       }) do
     "tag=#{tag} platform=#{platform} date=\"#{Datetime.utc_to_timezone(date)}\" digest=#{digest}"
   end
+
+  # Job errors may be any term, so only interpolate values known to be text.
+  defp format_error({:registry_fetch_failed, %{request_failures: failures, worker_exits: exits}}) do
+    details =
+      Enum.map(failures, &format_request_failure/1) ++
+        Enum.map(exits, &"worker exit: #{format_error(&1)}")
+
+    "registry fetch failed: #{Enum.join(details, "; ")}"
+  end
+
+  defp format_error(%Regc.Oci.Error{message: message, code: code, status: status}) when is_binary(message) do
+    context = if status, do: "#{code}, status #{status}", else: "#{code}"
+    "#{message} [#{context}]"
+  end
+
+  defp format_error(error) when is_exception(error), do: Exception.message(error)
+  defp format_error(error) when is_atom(error), do: Atom.to_string(error)
+
+  defp format_error(error) when is_binary(error) do
+    if String.valid?(error), do: error, else: inspect(error)
+  end
+
+  defp format_error(error), do: inspect(error)
+
+  defp format_request_failure(%{tag: tag, platform: platform, reason: reason}),
+    do: "#{tag} (#{platform}): #{format_error(reason)}"
 end

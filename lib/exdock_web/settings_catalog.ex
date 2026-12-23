@@ -9,11 +9,18 @@ defmodule ExdockWeb.SettingsCatalog do
   alias Exdock.Container.Policy
   alias Exdock.Settings.UserFieldCatalog
 
-  @preference_toggles [
-    {:pageload_node_refresh, "Auto-refresh nodes on page load", "change_user_settings"},
-    {:container_resources, "Container resource statistics", "change_user_settings"},
-    {:rendering_statistics, "Rendering statistics", "toggle_rendering_statistics"},
-    {:automation_enabled, "Automation", "change_user_settings"}
+  @dashboard_toggles [
+    {:pageload_node_refresh, "Refresh nodes on page load", "change_user_settings",
+     "Ask every node for its containers when you open a page."},
+    {:container_resources, "Container statistics", "change_user_settings", "Show the CPU and memory use of each container."},
+    {:rendering_statistics, "Rendering statistics", "toggle_rendering_statistics", "Show in the sidebar how fast pages load."}
+  ]
+
+  @update_toggles [
+    {:gitops_enabled, "GitOps", "change_user_settings",
+     "Deploy your stacks from Git. Containers keep running while this is off."},
+    {:automation_enabled, "Automation", "change_user_settings",
+     "Update containers and releases on the schedule of the Automation page."}
   ]
 
   @automation_toggles [
@@ -26,7 +33,8 @@ defmodule ExdockWeb.SettingsCatalog do
           key: UserFieldCatalog.key(),
           external: String.t(),
           label: String.t(),
-          event: String.t()
+          event: String.t(),
+          description: String.t() | nil
         }
 
   @type threshold :: %{
@@ -38,8 +46,9 @@ defmodule ExdockWeb.SettingsCatalog do
           max: non_neg_integer()
         }
 
-  @spec toggles(:preferences | :automation) :: [toggle()]
-  def toggles(:preferences), do: Enum.map(@preference_toggles, &toggle/1)
+  @spec toggles(:dashboard | :updates | :automation) :: [toggle()]
+  def toggles(:dashboard), do: Enum.map(@dashboard_toggles, &toggle/1)
+  def toggles(:updates), do: Enum.map(@update_toggles, &toggle/1)
   def toggles(:automation), do: Enum.map(@automation_toggles, &toggle/1)
 
   @spec automation_threshold() :: threshold()
@@ -54,7 +63,9 @@ defmodule ExdockWeb.SettingsCatalog do
     }
   end
 
-  defp toggle({key, label, event}) do
-    %{key: key, external: UserFieldCatalog.external(key), label: label, event: event}
+  defp toggle({key, label, event}), do: toggle({key, label, event, nil})
+
+  defp toggle({key, label, event, description}) do
+    %{key: key, external: UserFieldCatalog.external(key), label: label, event: event, description: description}
   end
 end

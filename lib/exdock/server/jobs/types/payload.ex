@@ -18,6 +18,7 @@ defmodule Exdock.Server.Jobs.Payload do
           | Payload.NodeRefresh.t()
           | Payload.RegistryFetch.t()
           | Payload.ReleasesFetch.t()
+          | Payload.StackAction.t()
           | map()
 
   @type parameter :: nil | boolean() | number() | String.t() | atom() | map() | list() | tuple()

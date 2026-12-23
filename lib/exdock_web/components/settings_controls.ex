@@ -10,32 +10,31 @@ defmodule ExdockWeb.SettingsControls do
   attr :enabled, :boolean, required: true
   attr :on_click, :string, required: true
   attr :setting_key, :string, required: true
+  attr :description, :string, default: nil
   attr :target, :any, default: nil
 
   def toggle(assigns) do
     ~H"""
-    <div id={@id <> "-row"} class="settings-toggle-row">
-      <span id={@id <> "-label"} class="min-w-0 pr-3 text-sm text-mid-visibility">
-        {@text}
-      </span>
+    <div id={@id <> "-row"} class="settings-row">
+      <div class="min-w-0 flex-1">
+        <p id={@id <> "-label"} class="settings-row-label">{@text}</p>
+        <p :if={@description} id={@id <> "-description"} class="settings-row-description">{@description}</p>
+      </div>
 
       <button
         id={@id}
         type="button"
-        class={[
-          "settings-state-control",
-          @enabled && "settings-state-control--enabled",
-          !@enabled && "settings-state-control--disabled"
-        ]}
+        role="switch"
+        class="settings-switch"
         phx-click={@on_click}
         phx-value-key={@setting_key}
         phx-value-val={to_string(!@enabled)}
         phx-target={@target}
-        aria-pressed={to_string(@enabled)}
+        aria-checked={to_string(@enabled)}
         aria-labelledby={@id <> "-label"}
+        aria-describedby={@description && @id <> "-description"}
       >
-        <span class="settings-state-dot" aria-hidden="true"></span>
-        {if @enabled, do: "Enabled", else: "Disabled"}
+        <span class="settings-switch-thumb" aria-hidden="true"></span>
       </button>
     </div>
     """

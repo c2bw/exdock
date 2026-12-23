@@ -77,6 +77,12 @@ using forwarded client addresses for login throttling. Do not trust arbitrary
 
 ### Preserve and protect secrets
 
+Git tokens are encrypted with `DB_VAULT_KEY` as well and only need read access.
+Files encrypted with SOPS stay encrypted in the database. The server decrypts them
+with `SOPS_AGE_KEY` during a deployment and sends them to the agent, which stores
+them in its stacks folder. Whoever can push to a connected repository controls
+the Docker hosts it names, so protect its branch like administrator access.
+
 Generate fresh production secrets; development defaults are for isolated local
 development. All agents sharing a server use its `AUTH_KEY`, so protect it on
 every host and rotate it across the server and all agents if disclosed.

@@ -84,6 +84,7 @@ defmodule ExdockWeb.HomepageLiveTest do
       # The field keeps a draft through live updates until the saved address changes.
       field = "##{node_settings_form_id} [phx-update='ignore'] input[name='val']"
       assert has_element?(view, field)
+      render_hook(view, "show_lazy_modal", %{"modal_id" => "settings-page"})
       assert has_element?(view, "#server-configuration-import-form [phx-update='ignore'] #server_configuration_textarea")
 
       view

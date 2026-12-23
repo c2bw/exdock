@@ -41,6 +41,15 @@ defmodule ExdockWeb.PageLive.Log.Entry do
             <.simple_text text={@entry.text} />
           <% :node_action -> %>
             <.two_line_node node={@entry.node} text={@entry.text} text_color="text-low-visibility" />
+          <% :stack_action -> %>
+            <.two_line_node node={@entry.node} text={@entry.text} text_color="text-low-visibility" />
+            <p
+              :for={change <- @entry.image_changes}
+              class="truncate"
+              title={"#{change.service}: #{change.from} → #{change.to}"}
+            >
+              {change.service} {change.from} → {change.to}
+            </p>
           <% :node_state -> %>
             <.one_line_node node={@entry.node} text={@entry.text} text_color={@entry.text_color} />
           <% :limited_entries -> %>

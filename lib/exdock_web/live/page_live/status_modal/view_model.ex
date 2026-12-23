@@ -53,6 +53,11 @@ defmodule ExdockWeb.PageLive.StatusModal.ViewModel do
         action_group("Images", "hero-square-2-stack", [
           action("Pull", Map.fetch!(dash, :image_pull), true),
           action("Delete", Map.fetch!(dash, :image_delete))
+        ]),
+        action_group("Stacks", "hero-rectangle-stack", [
+          action("Deploy", Map.fetch!(dash, :stack_deploy)),
+          action("Preview", Map.fetch!(dash, :stack_preview)),
+          action("Remove", Map.fetch!(dash, :stack_remove))
         ])
       ],
       has_errors?: has_errors?,

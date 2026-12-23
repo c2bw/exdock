@@ -14,6 +14,7 @@ defmodule ExdockWeb.Components.Sidebar do
   def navigation do
     [
       %{page: "homepage-index", text: "Dashboard", icon: "hero-home", path: ~p"/"},
+      %{page: "stacks-index", text: "Stacks", icon: "hero-rectangle-stack", path: ~p"/stacks"},
       %{page: "automation-index", text: "Automation", icon: "hero-calendar", path: ~p"/automation"},
       %{page: "images-index", text: "Images", icon: "hero-square-2-stack", path: ~p"/images"},
       %{page: "releases-index", text: "Releases", icon: "hero-rocket-launch", path: ~p"/releases"}

@@ -127,6 +127,18 @@ defmodule ExdockWeb.PageLive.LogModal.Entry do
     """
   end
 
+  defp details(%{view: %{kind: :stack_action}} = assigns) do
+    ~H"""
+    <ul :if={@view.image_changes != []} id={@id} class="mt-1 space-y-0.5 text-xs text-low-visibility">
+      <li :for={change <- @view.image_changes} data-role="image-change" class="flex flex-wrap items-baseline gap-x-2">
+        <span class="text-mid-visibility">{change.service}</span>
+        <span class="break-all">{change.image}</span>
+        <span class="font-mono">{change.from} → {change.to}</span>
+      </li>
+    </ul>
+    """
+  end
+
   defp details(assigns), do: ~H""
 
   attr :node, :any, required: true

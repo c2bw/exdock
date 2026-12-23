@@ -64,6 +64,11 @@ config :exdock, :auth_key, auth_key
 config :exdock, :ui_email, ui_email
 config :exdock, :ui_password, ui_password
 config :exdock, :timezone, System.get_env("TZ") || "Etc/UTC"
+
+git_check_interval = System.get_env("GIT_CHECK_INTERVAL_SECONDS", "180") |> String.to_integer()
+if git_check_interval < 10, do: raise("GIT_CHECK_INTERVAL_SECONDS must be at least 10")
+config :exdock, :gitops_interval_seconds, git_check_interval
+
 config :exdock, :github_api_token, System.get_env("GITHUB_API_TOKEN") || nil
 
 # Comma-separated addresses of reverse proxies allowed to supply

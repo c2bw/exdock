@@ -17,7 +17,8 @@ defmodule Exdock.Server.Logging.Status.JobRegistry do
     ImagePull,
     NodeRefresh,
     RegistryFetch,
-    ReleasesFetch
+    ReleasesFetch,
+    StackAction
   }
 
   alias Exdock.Server.Logging.Status.JobAdapter
@@ -31,7 +32,8 @@ defmodule Exdock.Server.Logging.Status.JobRegistry do
     container_action: ContainerAction,
     container_logs: ContainerLogs,
     image_delete: ImageDelete,
-    image_pull: ImagePull
+    image_pull: ImagePull,
+    stack_action: StackAction
   }
 
   @registrations Map.new(Catalog.all(), fn {job_name, entry} ->

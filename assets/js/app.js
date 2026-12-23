@@ -25,6 +25,8 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/exdock"
 import topbar from "../vendor/topbar"
 import {CollapsibleState} from "./collapsibleState.js"
+import {KeepDraft} from "./keepDraft.js"
+import {openModals} from "./openModals.js"
 import {RenderStatistics} from "./renderStatistics.js"
 import toggleThemeHook, {initializeTheme} from "../vendor/toggle_theme"
 
@@ -33,6 +35,7 @@ initializeTheme()
 const hooks = {
   ...colocatedHooks,
   CollapsibleState,
+  KeepDraft,
   RenderStatistics,
   DarkThemeToggle: toggleThemeHook,
 }
@@ -40,7 +43,7 @@ const hooks = {
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  params: {_csrf_token: csrfToken},
+  params: page => ({_csrf_token: csrfToken, open_modals: openModals(page)}),
   hooks,
 })
 

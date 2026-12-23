@@ -6,10 +6,10 @@ defmodule Exdock.Server.Connection.Handler.FrameRouterTest do
   alias Exdock.Server.Connection.Session
 
   test "routes an untrusted hello to authentication" do
-    hello = %{"agent_version" => "1.1.0", "auth_token" => "token", "node" => "node-a"}
+    hello = %{"agent_version" => "1.2.0", "auth_token" => "token", "node" => "node-a"}
     frame = Contract.encode_term_frame(:hello, hello)
 
-    assert {:authenticate, "1.1.0", "token", "node-a"} =
+    assert {:authenticate, "1.2.0", "token", "node-a"} =
              FrameRouter.route(Session.new(), frame)
   end
 

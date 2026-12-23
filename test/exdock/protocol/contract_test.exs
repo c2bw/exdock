@@ -23,13 +23,13 @@ defmodule Exdock.Protocol.ContractTest do
 
   test "keeps coordinated compatibility values in one contract" do
     assert Compatibility.wire_version() == Contract.current_version()
-    assert Compatibility.agent_version() == "1.1.0"
-    assert Compatibility.agent_requirement() == "~> 1.1.0"
+    assert Compatibility.agent_version() == "1.2.0"
+    assert Compatibility.agent_requirement() == "~> 1.2.0"
     assert Compatibility.runtime_bundle_version() == "1"
   end
 
   test "encodes and safely decodes map payloads" do
-    hello = %{"agent_version" => "1.1.0", "auth_token" => "token", "node" => "node-a"}
+    hello = %{"agent_version" => "1.2.0", "auth_token" => "token", "node" => "node-a"}
     frame = Contract.encode_term_frame(:hello, hello)
 
     assert {:ok, :hello, payload} = Contract.decode_frame(frame)

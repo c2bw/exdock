@@ -139,7 +139,7 @@ defmodule Exdock.Server.Connection.TCPServer do
   end
 
   defp dispatch_command(%{registry: {:nodewire, server}}, node, %Job{} = job) do
-    command = Exdock.Protocol.Message.command(job.id, job.name, job.parameters)
+    command = Exdock.Protocol.Message.command(job.id, job.name, Exdock.Sensitive.unwrap_all(job.parameters))
 
     case NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
       :ok -> :ok

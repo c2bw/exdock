@@ -7,8 +7,8 @@ defmodule Exdock.Protocol.Compatibility do
   """
 
   @wire_version 4
-  @agent_version "1.1.0"
-  @agent_requirement "~> 1.1.0"
+  @agent_version "1.2.0"
+  @agent_requirement "~> 1.2.0"
   @runtime_bundle_version "1"
 
   @spec wire_version() :: pos_integer()

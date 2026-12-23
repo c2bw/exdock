@@ -8,6 +8,7 @@ defmodule Exdock.Server.State.Jobs do
   """
 
   alias Exdock.Domain
+  alias Exdock.GitOps.{Engine, Managed}
   alias Exdock.Server.State
   alias Exdock.Server.Jobs
   alias Exdock.Server.Jobs.Detail
@@ -70,7 +71,7 @@ defmodule Exdock.Server.State.Jobs do
       |> Detail.set_continuation(Workflow.new(next_step, remaining_steps))
       |> Detail.set_automated()
 
-  defp auto_update_recreate_requests(%State{} = state, storage) do
+  defp containers_to_update(%State{} = state, storage) do
     %Domain.UserSettings{auto_update_above: update_above} = Settings.get(state.settings)
 
     storage
@@ -78,11 +79,11 @@ defmodule Exdock.Server.State.Jobs do
     # The auto-update threshold is evaluated from this cluster snapshot so only
     # currently eligible containers are recreated.
     |> Enum.filter(&Domain.Container.can_auto_update?(&1, update_above))
-    |> Enum.map(&container_recreate_request/1)
   end
 
-  defp container_recreate_request(%Domain.Container{node: node, name: name} = container) do
-    %{node: node, container: name, img_tag: Domain.Container.image_tag(container)}
+  defp stack_service(%Domain.Container{node: node} = container) do
+    {project, service} = Managed.identity(container)
+    {node, project, service}
   end
 
   defp build_step(%State{} = state, :node_refresh), do: Jobs.Client.Node.refresh_cluster(state, :normal)
@@ -90,11 +91,14 @@ defmodule Exdock.Server.State.Jobs do
 
   defp build_step(%State{} = state, :containers_update) do
     %State{cluster: %Cluster{storage: storage}} = state
-    recreate_requests = auto_update_recreate_requests(state, storage)
+    {managed, others} = state |> containers_to_update(storage) |> Enum.split_with(&Managed.container?/1)
+
+    # Stacks from Git get their new images through Compose instead.
+    managed |> Enum.map(&stack_service/1) |> Engine.update_images()
 
     Exdock.Server.Jobs.Client.Container.recreate(
       state,
-      Enum.map(recreate_requests, &{&1.node, &1.container}),
+      Enum.map(others, &{&1.node, &1.name}),
       true
     )
   end

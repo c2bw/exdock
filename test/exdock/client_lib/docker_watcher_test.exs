@@ -165,7 +165,7 @@ defmodule Exdock.ClientLib.DockerWatcherTest do
   end
 
   defp configure(watcher, enabled?),
-    do: DockerWatcher.configure(%{"enabled" => enabled?, "retrieve_resources" => false}, watcher)
+    do: DockerWatcher.configure(%{"enabled" => enabled?}, watcher)
 
   defp emit(watcher, reader, event), do: send(watcher, {:docker_stream, reader, event})
 

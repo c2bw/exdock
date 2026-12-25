@@ -313,7 +313,7 @@ defmodule Exdock.DockerTest.CommandsTest do
     engine = Context.new(Exdock.Docker.Engine.Local)
     start_supervised!({Exdock.ClientLib, {"docker-test-node", self(), nil, PlainWire, engine}})
     on_exit(fn -> Application.delete_env(:exdock_client, Exdock.ClientLib.DockerWatcher) end)
-    Exdock.ClientLib.watch_docker(%{"enabled" => true, "retrieve_resources" => false})
+    Exdock.ClientLib.watch_docker(%{"enabled" => true})
     assert_receive {:"$gen_cast", {:client_message, {:docker_change, %{"status" => "live"}}}}, 10_000
 
     H.docker!(context, ["stop", name])

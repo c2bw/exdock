@@ -72,14 +72,11 @@ defmodule Exdock.Protocol.Message do
   @change_statuses ~w(live down resync change)
 
   @doc "Turns the live Docker updates of an agent on or off."
-  @spec docker_events(boolean(), boolean()) :: map()
-  def docker_events(enabled, retrieve_resources) when is_boolean(enabled) and is_boolean(retrieve_resources),
-    do: %{"enabled" => enabled, "retrieve_resources" => retrieve_resources}
+  @spec docker_events(boolean()) :: map()
+  def docker_events(enabled) when is_boolean(enabled), do: %{"enabled" => enabled}
 
   @spec valid_docker_events?(term()) :: boolean()
-  def valid_docker_events?(%{"enabled" => enabled, "retrieve_resources" => resources}),
-    do: is_boolean(enabled) and is_boolean(resources)
-
+  def valid_docker_events?(%{"enabled" => enabled}), do: is_boolean(enabled)
   def valid_docker_events?(_payload), do: false
 
   @doc """

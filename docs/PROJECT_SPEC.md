@@ -100,7 +100,7 @@ decides which agents do. These rules must hold:
 - Live updates never replace the refresh button, the refresh when an agent
   connects, or the periodic refresh of nodes with stacks from Git.
 
-### Metrics history
+### Metrics
 
 Agents that offer the capability `stats.v1` measure their running containers every
 `METRICS_INTERVAL_SECONDS`, 10 by default, while the cluster-wide setting is on. `Exdock.Metrics.Store` keeps the points
@@ -111,6 +111,8 @@ These rules must hold:
 - Counters are stored as Docker reports them. Rates and totals are made when
   they are read.
 - The state owner never waits for the metrics database.
+- The numbers on the pages come from the same measurements, but from memory. A
+  refresh of a node never asks for statistics.
 - Charts read downsampled points. TempoDB selects them for one series at a time, so
   every container ID has its own queries.
 - Exdock starts and runs without the metrics database. Points are then lost.

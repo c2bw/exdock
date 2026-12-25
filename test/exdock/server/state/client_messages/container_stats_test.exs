@@ -6,6 +6,7 @@ defmodule Exdock.Server.State.ClientMessages.ContainerStatsTest do
   alias Exdock.Protocol.Messages.JobResult
   alias Exdock.Server.Jobs.{Job, Result}
   alias Exdock.Server.State.ClientMessages.ContainerStats
+  alias Exdock.Server.State.MetricsCollection
   alias Exdock.Server.State.Storage
   alias Exdock.TestSupport.DockerStats
 
@@ -35,6 +36,17 @@ defmodule Exdock.Server.State.ClientMessages.ContainerStatsTest do
   test "a late round is ignored after the setting was turned off" do
     state = state(false)
     assert {^state, []} = ContainerStats.reduce(state, stats([{"web-1", "web", DockerStats.sample(@now)}]), @now)
+  end
+
+  test "the last numbers disappear when the setting is turned off" do
+    on = state(true)
+    {measured, _effects} = ContainerStats.reduce(on, stats([{"web-1", "web", DockerStats.sample(@now)}]), @now)
+    settings = %{UserSettings.default() | container_metrics: false}
+    off = %{measured | settings: %Storage.Settings{user: %{settings.user => settings}}}
+
+    assert {cleared, effects} = MetricsCollection.settings_changed(off, measured)
+    assert find(cleared, "web").extended.resources.rates.cpu_usage == nil
+    assert {:broadcast, :containers, nil} in effects
   end
 
   defp state(enabled?) do

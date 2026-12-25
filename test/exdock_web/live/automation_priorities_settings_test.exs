@@ -66,7 +66,6 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
       for {event, key} <- [
             {"change_user_settings", "live_updates"},
             {"change_user_settings", "pageload_node_refresh"},
-            {"change_user_settings", "container_resources"},
             {"change_user_settings", "container_metrics"},
             {"toggle_rendering_statistics", "rendering_statistics"},
             {"change_user_settings", "gitops_enabled"},

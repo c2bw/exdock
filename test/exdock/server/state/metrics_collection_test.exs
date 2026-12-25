@@ -15,9 +15,9 @@ defmodule Exdock.Server.State.MetricsCollectionTest do
   test "only a change of this setting reaches the agents" do
     off = state(true, false)
     on = change(off, :container_metrics, true)
-    assert MetricsCollection.settings_changed(on, off) == [{:collect_stats, "node", true, 10}]
-    assert MetricsCollection.settings_changed(off, on) == [{:collect_stats, "node", false, 10}]
-    assert MetricsCollection.settings_changed(change(on, :gitops_enabled, false), on) == []
+    assert {^on, [{:collect_stats, "node", true, 10} | _]} = MetricsCollection.settings_changed(on, off)
+    assert {_off, [{:collect_stats, "node", false, 10} | _]} = MetricsCollection.settings_changed(off, on)
+    assert {_state, []} = MetricsCollection.settings_changed(change(on, :gitops_enabled, false), on)
   end
 
   test "is off by default" do

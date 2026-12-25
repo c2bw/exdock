@@ -85,8 +85,8 @@ defmodule Exdock.OperationsTest do
     assert_operation(Operations.set_image_delete_lock("node_a", "sha256:image", true))
     assert_state_change(Storage.Images, :delete_lock, {"node_a", "sha256:image", true})
 
-    assert_operation(Operations.change_user_setting(:container_resources, true))
-    assert_state_change(Storage.Settings, :user_setting, {:container_resources, true})
+    assert_operation(Operations.change_user_setting(:container_metrics, true))
+    assert_state_change(Storage.Settings, :user_setting, {:container_metrics, true})
 
     assert_operation(Operations.change_node_setting("node_a", :web_ui, "https://node-a.example"))
     assert_state_change(Storage.Nodes, :setting, {"node_a", :web_ui, "https://node-a.example"})
@@ -103,8 +103,8 @@ defmodule Exdock.OperationsTest do
     assert Operations.change_user_setting(:unknown, true) ==
              {:error, {:unknown_user_setting, :unknown}}
 
-    assert Operations.change_user_setting(:container_resources, :sometimes) ==
-             {:error, {:invalid_user_setting_value, :container_resources}}
+    assert Operations.change_user_setting(:container_metrics, :sometimes) ==
+             {:error, {:invalid_user_setting_value, :container_metrics}}
 
     assert Operations.change_user_setting(:cron_string, "not a cron") ==
              {:error, {:invalid_user_setting_value, :cron_string}}

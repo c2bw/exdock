@@ -19,14 +19,24 @@ defmodule Exdock.Server.State.MetricsCollection do
 
   def connected(transition, _node), do: transition
 
-  @spec settings_changed(State.t(), State.t()) :: [Effects.effect()]
+  @doc "Tells the agents, and removes the last numbers from the pages when this was turned off."
+  @spec settings_changed(State.t(), State.t()) :: {State.t(), [Effects.effect()]}
   def settings_changed(%State{settings: %Storage.Settings{}} = state, %State{settings: %Storage.Settings{}} = previous) do
-    if enabled?(state) == enabled?(previous),
-      do: [],
-      else: state.cluster.storage |> Storage.Nodes.list() |> Enum.flat_map(&ask(state, &1))
+    if enabled?(state) == enabled?(previous) do
+      {state, []}
+    else
+      nodes = Storage.Nodes.list(state.cluster.storage)
+      state = if enabled?(state), do: state, else: Enum.reduce(nodes, state, &clear_resources/2)
+      {state, Enum.flat_map(nodes, &ask(state, &1)) ++ Effects.broadcasts([:containers])}
+    end
   end
 
-  def settings_changed(%State{}, %State{}), do: []
+  def settings_changed(%State{} = state, %State{}), do: {state, []}
+
+  defp clear_resources(node, %State{cluster: %{storage: storage} = cluster} = state) do
+    containers = storage |> Storage.Containers.list_node(node) |> Enum.map(&Domain.Container.clear_resources/1)
+    %{state | cluster: %{cluster | storage: Storage.Containers.set_node(storage, node, containers)}}
+  end
 
   @spec enabled?(State.t()) :: boolean()
   def enabled?(%State{settings: %Storage.Settings{} = settings}), do: Storage.Settings.get(settings).container_metrics

@@ -45,7 +45,7 @@ defmodule ExdockWeb.ContainerManagerResourcesTest do
     running_html = render_component(&Resources.render/1, %{core: running.core, extended: running.extended})
     stopped_html = render_component(&Resources.render/1, %{core: stopped.core, extended: stopped.extended})
 
-    assert running_html =~ "Waiting for the next sample"
+    assert running_html =~ "Waiting for the next measurement"
     assert stopped_html =~ "Start the container to collect usage"
   end
 end

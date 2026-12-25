@@ -23,7 +23,6 @@ sequenceDiagram
   end
   S->>A: command: node_refresh
   A->>S: result: containers and images
-  A-->>S: resource_sample, if enabled
   loop while live updates are on
     A-->>S: docker_change
   end
@@ -187,7 +186,7 @@ The first normal command is:
   "id" => "<job id>",
   "kind" => "node_refresh",
   "args" => [
-    %{"retrieve_resources" => true_or_false}
+    %{"retrieve_resources" => false}
   ]
 }
 ```
@@ -196,9 +195,9 @@ The agent queries its local Docker Engine in this order:
 
 1. List and inspect containers.
 2. If that succeeds, list and inspect images.
-3. If enabled, schedule resource samples for running containers.
 
-The main refresh does not wait for resource samples.
+`retrieve_resources` is from older versions, where a refresh could also ask for
+statistics. The server never does now, as they come with [metrics](#metrics).
 
 The final refresh result is:
 
@@ -263,7 +262,7 @@ With **Live Docker updates** turned on, the server sends `docker_events` when an
 agent connects and whenever the setting changes:
 
 ```elixir
-%{"enabled" => true, "retrieve_resources" => true_or_false}
+%{"enabled" => true}
 ```
 
 The agent then follows the `/events` stream of its Docker Engine. It collects events
@@ -289,9 +288,9 @@ An inspection never overlaps a node refresh on the agent, so older data cannot
 replace newer data. While a node is `live`, the server skips the refresh after a
 container action. An agent without `events.v1` stays connected and works as before.
 
-## Metrics history
+## Metrics
 
-With **Metrics history** turned on, the server sends `collect_stats` to agents that
+With **Metrics** turned on, the server sends `collect_stats` to agents that
 offer `stats.v1`, when they connect and whenever the setting changes:
 
 ```elixir

@@ -51,8 +51,8 @@ defmodule ExdockWeb.Commons.NodeSummary.HardwareUsage do
         class="border-t border-secondary px-3 py-2.5 text-xs text-low-visibility"
       >
         {if(@monitoring_enabled?,
-          do: "Waiting for the first measurements from this node.",
-          else: "Resource monitoring is off. Turn on container resources in Settings to see load."
+          do: "Waiting for the first measurements from this node. An agent that is too old sends none.",
+          else: "Metrics are off. Turn them on in the settings to see load."
         )}
       </p>
     </section>

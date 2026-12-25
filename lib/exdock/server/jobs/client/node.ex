@@ -7,7 +7,6 @@ defmodule Exdock.Server.Jobs.Client.Node do
   cluster snapshot for each refreshed node.
   """
 
-  alias Exdock.Server.State.Storage.Settings
   alias Exdock.Server.State.Storage.Containers
   alias Exdock.Server.State.Storage
   alias Exdock.Server.State
@@ -18,8 +17,7 @@ defmodule Exdock.Server.Jobs.Client.Node do
 
   @type log_condition :: :normal | :hidden | :no
   @typep refresh_context :: %{
-           containers: %{String.t() => list(Domain.Container.t())},
-           settings: Domain.UserSettings.t()
+           containers: %{String.t() => list(Domain.Container.t())}
          }
 
   @doc """
@@ -63,7 +61,7 @@ defmodule Exdock.Server.Jobs.Client.Node do
         ) :: Detail.t()
   defp build_refresh_detail(
          nodes,
-         %{containers: containers, settings: %Domain.UserSettings{container_resources: resources}},
+         %{containers: containers},
          log
        )
        when is_list(nodes) do
@@ -77,7 +75,7 @@ defmodule Exdock.Server.Jobs.Client.Node do
       :node_refresh,
       Spec.new(
         Spec.Remote.new(nodes),
-        refresh_job_parameters(resources),
+        refresh_job_parameters(),
         refresh_job_data(nodes, initial_container_state, log)
       )
     )
@@ -85,13 +83,12 @@ defmodule Exdock.Server.Jobs.Client.Node do
 
   defp refresh_context(%State{} = state) do
     %{
-      containers: Containers.full_string_map(state),
-      settings: Settings.get(state.settings)
+      containers: Containers.full_string_map(state)
     }
   end
 
-  defp refresh_job_parameters(resources), do: [refresh_options(resources)]
-  defp refresh_options(retrieve_resources), do: %{"retrieve_resources" => retrieve_resources}
+  # Statistics come from `Exdock.Metrics` instead. Agents still require the option.
+  defp refresh_job_parameters, do: [%{"retrieve_resources" => false}]
 
   defp refresh_job_data(nodes, before_refresh, log) do
     NodeRefresh.new(

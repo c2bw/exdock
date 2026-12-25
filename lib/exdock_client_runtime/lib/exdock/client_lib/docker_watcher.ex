@@ -35,7 +35,6 @@ defmodule Exdock.ClientLib.DockerWatcher do
     :dispatcher,
     :timing,
     enabled?: false,
-    retrieve_resources: false,
     reader: nil,
     open_timer: nil,
     backoff: nil,
@@ -55,7 +54,7 @@ defmodule Exdock.ClientLib.DockerWatcher do
   end
 
   @spec configure(map(), GenServer.server()) :: :ok
-  def configure(%{"enabled" => _, "retrieve_resources" => _} = settings, server \\ __MODULE__),
+  def configure(%{"enabled" => _} = settings, server \\ __MODULE__),
     do: GenServer.cast(server, {:configure, settings})
 
   @impl true
@@ -91,9 +90,7 @@ defmodule Exdock.ClientLib.DockerWatcher do
     {:noreply, apply_settings(state, settings)}
   end
 
-  defp apply_settings(state, %{"enabled" => enabled?, "retrieve_resources" => resources?}) do
-    state = %{state | retrieve_resources: resources?}
-
+  defp apply_settings(state, %{"enabled" => enabled?}) do
     cond do
       enabled? and not state.enabled? ->
         open(%{state | enabled?: true, reported: nil, backoff: state.timing.min_backoff})
@@ -210,13 +207,13 @@ defmodule Exdock.ClientLib.DockerWatcher do
   defp start_inspection(state) do
     case activity(state) do
       %{busy?: false, refreshes: refreshes} ->
-        %{context: context, index: index, retrieve_resources: resources?} = state
+        %{context: context, index: index} = state
         ids = if index, do: MapSet.to_list(state.pending), else: []
 
         task =
           Task.Supervisor.async_nolink(@task_supervisor, fn ->
             {engine, conn} = Context.connect(context)
-            engine.inventory_changes(conn, ids, index, resources?)
+            engine.inventory_changes(conn, ids, index)
           end)
 
         state = %{state | inspection: %{task: task, ids: ids, refreshes: refreshes}}

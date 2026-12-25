@@ -3,7 +3,7 @@ defmodule Exdock.Server.State.LiveUpdates do
   Decides which agents follow the events of their Docker Engine.
 
   One setting covers the whole cluster. Agents are asked when they connect and
-  when a setting changes. What an agent reports back is kept with its node.
+  when the setting changes. What an agent reports back is kept with its node.
   """
 
   alias Exdock.Domain
@@ -25,7 +25,7 @@ defmodule Exdock.Server.State.LiveUpdates do
   def settings_changed(%State{settings: settings} = state, %State{settings: settings}), do: {state, []}
 
   def settings_changed(%State{settings: %Storage.Settings{}} = state, %State{settings: %Storage.Settings{}} = previous) do
-    if wanted(state) == wanted(previous) do
+    if enabled?(state) == enabled?(previous) do
       {state, []}
     else
       {state, effects} =
@@ -62,7 +62,7 @@ defmodule Exdock.Server.State.LiveUpdates do
   end
 
   defp apply_to(state, node) do
-    {enabled?, retrieve_resources?} = wanted(state)
+    enabled? = enabled?(state)
 
     cond do
       not enabled? and not supported?(state, node) ->
@@ -72,8 +72,7 @@ defmodule Exdock.Server.State.LiveUpdates do
         {put_status(state, node, :unsupported), []}
 
       true ->
-        {put_status(state, node, next_status(enabled?, status(state, node))),
-         [{:watch_docker, node, enabled?, retrieve_resources?}]}
+        {put_status(state, node, next_status(enabled?, status(state, node))), [{:watch_docker, node, enabled?}]}
     end
   end
 
@@ -82,10 +81,7 @@ defmodule Exdock.Server.State.LiveUpdates do
   defp next_status(true, status) when status in [:live, :down], do: status
   defp next_status(true, _status), do: :starting
 
-  defp wanted(state) do
-    settings = Storage.Settings.get(state.settings)
-    {settings.live_updates, settings.container_resources}
-  end
+  defp enabled?(state), do: Storage.Settings.get(state.settings).live_updates
 
   defp supported?(%State{cluster: %{storage: storage}}, node),
     do: match?(%Domain.Node{metadata: %{"docker_events" => true}}, Storage.Nodes.get(storage, node))

@@ -70,7 +70,7 @@ defmodule Exdock.Server.State.Change do
       end)
 
     {reloaded_state, live_effects} = LiveUpdates.settings_changed(reloaded_state, previous_state)
-    metrics_effects = MetricsCollection.settings_changed(reloaded_state, previous_state)
+    {reloaded_state, metrics_effects} = MetricsCollection.settings_changed(reloaded_state, previous_state)
     changed_domains = [domain | dependents]
 
     effects =

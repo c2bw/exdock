@@ -30,9 +30,9 @@ defmodule Exdock.ClientLib.InventoryChanges do
   Without an index there is nothing to compare with, so only the new index is
   returned. `:resync` means that the server needs a full refresh instead.
   """
-  @spec fetch(Docker.Engine.connection(), [String.t()], index() | nil, boolean()) ::
+  @spec fetch(Docker.Engine.connection(), [String.t()], index() | nil) ::
           {:ok, changes() | :resync | nil, index()} | {:error, Error.t()}
-  def fetch(conn, container_ids, index, retrieve_resources) do
+  def fetch(conn, container_ids, index) do
     with {:ok, containers} <- list(:container_list, Docker.Local.Container.list(conn)),
          {:ok, images} <- list(:image_list, Docker.Local.Image.list(conn)) do
       new_index = index(containers, images)
@@ -41,7 +41,7 @@ defmodule Exdock.ClientLib.InventoryChanges do
         {:ok, nil, new_index}
       else
         plan = plan(container_ids, containers, images, index, new_index)
-        {:ok, inspect_changes(plan, conn, retrieve_resources), new_index}
+        {:ok, inspect_changes(plan, conn), new_index}
       end
     end
   end
@@ -79,11 +79,11 @@ defmodule Exdock.ClientLib.InventoryChanges do
     }
   end
 
-  defp inspect_changes(plan, conn, retrieve_resources) do
+  defp inspect_changes(plan, conn) do
     if length(plan.containers) + length(plan.images) > @max_changes do
       :resync
     else
-      containers = plan.containers |> Utils.async_stream(&Inventory.fetch_container(conn, &1, retrieve_resources)) |> results()
+      containers = plan.containers |> Utils.async_stream(&Inventory.fetch_container(conn, &1, false)) |> results()
       images = plan.images |> Utils.async_stream(&Image.fetch(conn, &1)) |> results()
 
       # A full refresh already knows how to keep what it could not inspect.

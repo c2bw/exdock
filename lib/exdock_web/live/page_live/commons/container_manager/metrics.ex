@@ -159,7 +159,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
   defp message(%{collection: nil}), do: "Loading metrics…"
 
   defp message(%{collection: :off}),
-    do: "Nothing is stored for this time. Turn on \"Metrics history\" in the settings to measure containers."
+    do: "Nothing is stored for this time. Turn on \"Metrics\" in the settings to measure containers."
 
   defp message(%{collection: :unsupported}), do: "The agent of this host is too old to send metrics. Upgrade it to see them here."
   defp message(%{collection: :disconnected}), do: "Nothing is stored for this time, and this host is not connected."

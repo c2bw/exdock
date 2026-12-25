@@ -7,8 +7,8 @@ defmodule Exdock.Server.State.LiveUpdatesTest do
   alias Exdock.Server.State.Change.Outcome
 
   test "asks a capable agent when it connects and marks an old one" do
-    assert {:starting, [{:watch_docker, "node", true, false}]} = connect(state(true, true))
-    assert {:off, [{:watch_docker, "node", false, false}]} = connect(state(true, false))
+    assert {:starting, [{:watch_docker, "node", true}]} = connect(state(true, true))
+    assert {:off, [{:watch_docker, "node", false}]} = connect(state(true, false))
     assert {:unsupported, []} = connect(state(false, true))
     assert {:off, []} = connect(state(false, false))
   end
@@ -16,23 +16,18 @@ defmodule Exdock.Server.State.LiveUpdatesTest do
   test "a changed setting reaches every agent" do
     on = LiveUpdates.put_status(state(true, true), "node", :live)
     off = change(on, :live_updates, false)
-    assert {off, [{:watch_docker, "node", false, false} | broadcasts]} = LiveUpdates.settings_changed(off, on)
+    assert {off, [{:watch_docker, "node", false} | broadcasts]} = LiveUpdates.settings_changed(off, on)
     assert LiveUpdates.status(off, "node") == :off
     assert {:broadcast, :nodes, nil} in broadcasts
 
-    assert {on, [{:watch_docker, "node", true, false} | _]} =
+    assert {on, [{:watch_docker, "node", true} | _]} =
              LiveUpdates.settings_changed(change(off, :live_updates, true), off)
 
     assert LiveUpdates.status(on, "node") == :starting
   end
 
-  test "container statistics reach a live agent without interrupting it" do
+  test "other settings do not reach the agents" do
     live = LiveUpdates.put_status(state(true, true), "node", :live)
-
-    assert {changed, [{:watch_docker, "node", true, true} | _]} =
-             LiveUpdates.settings_changed(change(live, :container_resources, true), live)
-
-    assert LiveUpdates.status(changed, "node") == :live
     assert {_state, []} = LiveUpdates.settings_changed(change(live, :gitops_enabled, false), live)
   end
 

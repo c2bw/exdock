@@ -131,6 +131,10 @@ defmodule Exdock.Domain.Container do
   def set_resources(%__MODULE__{extended: e} = c, %Resources.Record{time: now} = r),
     do: %{c | extended: Extended.add_record(e, r, now)}
 
+  @spec clear_resources(t()) :: t()
+  def clear_resources(%__MODULE__{extended: extended} = container),
+    do: %{container | extended: %{extended | resources: Resources.new()}}
+
   @spec get_settings(t()) :: Container.Settings.t()
   def get_settings(%__MODULE__{core: %Core{settings: settings}} = _), do: settings
 

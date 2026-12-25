@@ -51,9 +51,9 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   Only agents that negotiated `events.v1` understand this message.
   """
-  @spec watch_docker(String.t(), boolean(), boolean(), GenServer.server()) :: :ok
-  def watch_docker(node, enabled?, retrieve_resources?, server \\ __MODULE__) when is_binary(node),
-    do: GenServer.cast(server, {:watch_docker, node, enabled?, retrieve_resources?})
+  @spec watch_docker(String.t(), boolean(), GenServer.server()) :: :ok
+  def watch_docker(node, enabled?, server \\ __MODULE__) when is_binary(node),
+    do: GenServer.cast(server, {:watch_docker, node, enabled?})
 
   @doc """
   Turns the periodic container statistics of an agent on or off.
@@ -87,8 +87,8 @@ defmodule Exdock.Server.Connection.TCPServer do
   end
 
   @impl true
-  def handle_cast({:watch_docker, node, enabled?, retrieve_resources?}, state) do
-    message = {:docker_events, Exdock.Protocol.Message.docker_events(enabled?, retrieve_resources?)}
+  def handle_cast({:watch_docker, node, enabled?}, state) do
+    message = {:docker_events, Exdock.Protocol.Message.docker_events(enabled?)}
     send_setting(state, node, message, "live Docker updates")
   end
 

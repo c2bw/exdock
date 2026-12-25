@@ -14,7 +14,7 @@ defmodule Exdock.Metrics.HistoryTest do
 
   test "is empty before anything was stored", %{db: db} do
     assert {:ok, history} = fetch(db, "1h")
-    assert Enum.all?(history.series, fn {_name, points} -> points == [] end)
+    assert Enum.all?(history.series, fn {_name, series} -> series == %{stretches: [], average: nil, peak: nil} end)
     assert history.database_us >= 0
   end
 
@@ -23,7 +23,7 @@ defmodule Exdock.Metrics.HistoryTest do
     write(db, [{10, "a", %{pids: 99}}], "other")
     write(db, [{3_700, "a", %{pids: 77}}])
     # The end of the range is not part of it
-    assert values(db, "1h", "pids") == [20.0, 10.0]
+    assert values(db, "1h", "pids") == [20, 10]
   end
 
   test "counters become rates per second", %{db: db} do
@@ -42,18 +42,54 @@ defmodule Exdock.Metrics.HistoryTest do
     assert values(db, "30m", "disk_read_bytes") == [10.0, 5.0]
   end
 
-  test "combines points into buckets with their average and peak", %{db: db} do
-    # One bucket of five minutes, twice
-    write(db, for({ago, value} <- [{590, 10}, {580, 30}, {290, 5}, {280, 5}], do: {ago, "a", %{pids: value}}))
-    assert [{_, 20.0, 30.0}, {_, 5.0, 5.0}] = points(db, "24h", "pids")
+  test "a long timeframe has few points, with the average and the peak of all of them", %{db: db} do
+    peak = 4_321
+
+    write(
+      db,
+      for(
+        ago <- 86_390..10//-10,
+        do: {ago, "a", %{pids: if(ago == 50_000, do: peak, else: rem(ago, 70)), disk_read_bytes: (86_400 - ago) * 5}}
+      )
+    )
+
+    assert %{stretches: [points], average: average, peak: ^peak} = series(db, "24h", "pids")
+    assert length(points) in 300..400
+    assert Enum.any?(points, &(elem(&1, 1) == peak))
+    assert_in_delta average, 30.5, 0.1
+
+    assert %{stretches: [rates], average: 5.0, peak: 5.0} = series(db, "24h", "disk_read_bytes")
+    assert length(rates) in 100..400
+    assert Enum.all?(rates, &(elem(&1, 1) == 5.0))
   end
 
-  test "rates and buckets continue where the reading is divided", %{db: db} do
-    # Constant growth over ten days: every rate is the same, wherever a part ends.
-    write(db, for(hour <- 240..1//-1, do: {hour * 3_600, "a", %{disk_read_bytes: (240 - hour) * 7_200}}))
-    rates = values(db, "30d", "disk_read_bytes")
-    assert length(rates) in 119..121
-    assert Enum.all?(rates, &(&1 == 2.0))
+  test "a time without measurements divides the points and adds no rate", %{db: db} do
+    write(
+      db,
+      for({ago, bytes} <- [{920, 0}, {910, 100}, {20, 90_000}, {10, 90_300}], do: {ago, "a", %{disk_read_bytes: bytes, pids: 1}})
+    )
+
+    assert [[_, _], [_, _]] = series(db, "30m", "pids").stretches
+    assert [[{_, 10.0}], [{_, 30.0}]] = series(db, "30m", "disk_read_bytes").stretches
+  end
+
+  test "a container that was created again continues the line", %{db: db} do
+    write(db, for({ago, id} <- [{40, "a"}, {30, "a"}, {20, "b"}, {10, "b"}], do: {ago, id, %{pids: ago}}))
+    assert %{stretches: [points], average: 25.0, peak: 40} = series(db, "30m", "pids")
+    assert Enum.map(points, &elem(&1, 1)) == [40, 30, 20, 10]
+  end
+
+  # Docker reports no disk use before the first access, for example.
+  test "a field that is missing at first does not hide the others", %{db: db} do
+    write(db, [
+      {30, "a", %{pids: 1, cpu_time_ns: 0}},
+      {20, "a", %{pids: 2, cpu_time_ns: 10}},
+      {10, "a", %{pids: 3, cpu_time_ns: 20, disk_read_bytes: 1}}
+    ])
+
+    assert values(db, "30m", "pids") == [1, 2, 3]
+    assert values(db, "30m", "cpu_time_ns") == [1.0, 1.0]
+    assert values(db, "30m", "network_rx_bytes") == []
   end
 
   test "knows its timeframes" do
@@ -62,16 +98,14 @@ defmodule Exdock.Metrics.HistoryTest do
     assert History.timeframe("5y") == :error
   end
 
-  # Otherwise the charts show gaps between the points.
-  test "the expected distance of points is never below the interval", %{db: db} do
+  test "a slow interval is no gap", %{db: db} do
     seconds = Application.fetch_env!(:exdock, :metrics_interval_seconds)
     on_exit(fn -> Application.put_env(:exdock, :metrics_interval_seconds, seconds) end)
+    write(db, for(ago <- [1_200, 600, 10], do: {ago, "a", %{pids: 1}}))
 
-    for {interval, id, step} <- [{10, "1h", 10}, {600, "1h", 600}, {600, "24h", 600}, {600, "30d", 7_200}] do
-      Application.put_env(:exdock, :metrics_interval_seconds, interval)
-      assert {:ok, %{step_us: step_us}} = fetch(db, id)
-      assert step_us == step * 1_000_000
-    end
+    assert length(series(db, "30m", "pids").stretches) == 3
+    Application.put_env(:exdock, :metrics_interval_seconds, 600)
+    assert length(series(db, "30m", "pids").stretches) == 1
   end
 
   test "offers no timeframe that is longer than needed for what is kept" do
@@ -94,10 +128,10 @@ defmodule Exdock.Metrics.HistoryTest do
     History.fetch("node", "web", timeframe, @now, db)
   end
 
-  defp points(db, id, field) do
+  defp series(db, id, field) do
     {:ok, history} = fetch(db, id)
     history.series[field]
   end
 
-  defp values(db, id, field), do: db |> points(id, field) |> Enum.map(&elem(&1, 1))
+  defp values(db, id, field), do: for(stretch <- series(db, id, field).stretches, {_time, value} <- stretch, do: value)
 end

@@ -1,5 +1,5 @@
 // Shows the value under the pointer or the arrow keys. The chart itself is drawn by the server.
-// Each point is [x of 1000, y of 100, value, peak, time], with the last three as text.
+// Each point is [x of 1000, y of 100, value, time], with the last two as text.
 export const MetricChart = {
   mounted() {
     this.index = null
@@ -43,16 +43,15 @@ export const MetricChart = {
   },
 
   show(index) {
-    const [x, y, value, peak, time] = this.points[index]
+    const [x, y, value, time] = this.points[index]
     const readout = this.el.querySelector(".metric-chart-readout")
     const tooltip = readout.querySelector("[data-role=tooltip]")
-    const [valueText, peakText, timeText] = tooltip.children
+    const [valueText, timeText] = tooltip.children
     this.index = index
     readout.style.setProperty("--x", `${x / 10}%`)
     readout.style.setProperty("--y", `${y}%`)
     tooltip.dataset.side = x > 500 ? "left" : "right"
     valueText.textContent = value
-    peakText.textContent = peak === value ? "" : `peak ${peak}`
     timeText.textContent = time
     readout.hidden = false
   },

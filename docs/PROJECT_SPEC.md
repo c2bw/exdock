@@ -110,6 +110,8 @@ These rules must hold:
 - `Exdock.Metrics` lists the stored fields. A field never changes its name or type.
 - Counters are stored as Docker reports them. Rates are made when they are read.
 - The state owner never waits for the metrics database.
+- Charts read downsampled points. TempoDB selects them for one series at a time, so
+  every container ID has its own queries.
 - Exdock starts and runs without the metrics database. Points are then lost.
 - Turning the setting off keeps what is stored until it expires.
 

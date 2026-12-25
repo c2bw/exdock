@@ -53,7 +53,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
   end
 
   # The database is closed until something was stored in it.
-  defp empty?({:ok, history}), do: Enum.all?(history.series, fn {_name, points} -> points == [] end)
+  defp empty?({:ok, history}), do: Enum.all?(history.series, fn {_name, series} -> series.stretches == [] end)
   defp empty?({:error, :closed}), do: true
   defp empty?({:error, _reason}), do: false
 
@@ -102,10 +102,9 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
           :for={field <- Metrics.fields()}
           id={"#{@id}-chart-#{field.name}"}
           field={field}
-          points={Map.get(@history.series, field.name, [])}
+          series={@history.series[field.name]}
           from={@history.from}
           to={@history.to}
-          step_us={@history.step_us}
         />
       </div>
 

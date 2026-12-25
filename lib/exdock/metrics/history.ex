@@ -2,49 +2,49 @@ defmodule Exdock.Metrics.History do
   @moduledoc """
   Reads the metrics of one container for charts.
 
-  All points of the timeframe are read, a few days at a time, and combined into at
-  most a few hundred buckets. Counters become rates between neighboring points, so
-  a restart or a pause in the measurements never looks like a peak.
+  TempoDB selects the few hundred points that matter for the shape of a chart, so
+  most points never leave the database. The average and the peak of a gauge still
+  come from all points. Counters become rates between the selected points, which are
+  exact averages for the time between them, and their peak is the highest of these.
+
+  TempoDB downsamples one series at a time. A container that was created again has a
+  new ID and is a new series, and the stretches of all of them are joined here.
   """
 
   alias Exdock.Metrics
-  alias Exdock.Metrics.History.Fold
   alias Exdock.Metrics.Store
 
-  @minute 60
   @hour 3_600
   @day 86_400
 
-  # A bucket of nil keeps every point.
   @timeframes [
-    %{id: "30m", label: "30 min", seconds: 30 * @minute, bucket: nil},
-    %{id: "1h", label: "1 h", seconds: @hour, bucket: nil},
-    %{id: "3h", label: "3 h", seconds: 3 * @hour, bucket: 30},
-    %{id: "6h", label: "6 h", seconds: 6 * @hour, bucket: @minute},
-    %{id: "12h", label: "12 h", seconds: 12 * @hour, bucket: 2 * @minute},
-    %{id: "24h", label: "24 h", seconds: @day, bucket: 5 * @minute},
-    %{id: "3d", label: "3 days", seconds: 3 * @day, bucket: 15 * @minute},
-    %{id: "7d", label: "7 days", seconds: 7 * @day, bucket: 30 * @minute},
-    %{id: "14d", label: "14 days", seconds: 14 * @day, bucket: @hour},
-    %{id: "30d", label: "30 days", seconds: 30 * @day, bucket: 2 * @hour}
+    %{id: "30m", label: "30 min", seconds: 1_800},
+    %{id: "1h", label: "1 h", seconds: @hour},
+    %{id: "3h", label: "3 h", seconds: 3 * @hour},
+    %{id: "6h", label: "6 h", seconds: 6 * @hour},
+    %{id: "12h", label: "12 h", seconds: 12 * @hour},
+    %{id: "24h", label: "24 h", seconds: @day},
+    %{id: "3d", label: "3 days", seconds: 3 * @day},
+    %{id: "7d", label: "7 days", seconds: 7 * @day},
+    %{id: "14d", label: "14 days", seconds: 14 * @day},
+    %{id: "30d", label: "30 days", seconds: 30 * @day}
   ]
 
-  # Bounds the memory of a request: 69,120 points of a container at the shortest interval,
-  # while TempoDB returns at most 100,000.
-  @chunk_us 4 * @day * 1_000_000
+  # Points of a chart, about one for each pixel of its width
+  @resolution 400
 
-  @type timeframe :: %{id: String.t(), label: String.t(), seconds: pos_integer(), bucket: pos_integer() | nil}
+  # Queries at the same time
+  @concurrency 4
 
-  @typedoc "Time in Unix microseconds, the average, and the highest value."
-  @type point :: {integer(), number(), number()}
+  @type timeframe :: %{id: String.t(), label: String.t(), seconds: pos_integer()}
 
-  @type t :: %{
-          from: DateTime.t(),
-          to: DateTime.t(),
-          step_us: pos_integer(),
-          series: %{String.t() => [point()]},
-          database_us: non_neg_integer()
-        }
+  @typedoc "Time in Unix microseconds and the value, or the rate since the point before."
+  @type point :: {integer(), number()}
+
+  @typedoc "`stretches` have a time without measurements between them."
+  @type series :: %{stretches: [[point()]], average: number() | nil, peak: number() | nil}
+
+  @type t :: %{from: DateTime.t(), to: DateTime.t(), series: %{String.t() => series()}, database_us: non_neg_integer()}
 
   @doc "The timeframes up to the first one that covers everything that is kept."
   @spec timeframes(pos_integer()) :: [timeframe()]
@@ -63,91 +63,170 @@ defmodule Exdock.Metrics.History do
 
   @doc "`database_us` is the time that the database took, without the work on its answers."
   @spec fetch(String.t(), String.t(), timeframe(), DateTime.t(), TempoDB.db()) :: {:ok, t()} | {:error, term()}
-  def fetch(node, container, %{seconds: seconds, bucket: bucket}, now \\ DateTime.utc_now(), database \\ Store.database()) do
-    to = DateTime.to_unix(now, :microsecond)
-    from = to - seconds * 1_000_000
-    bucket_us = bucket && bucket * 1_000_000
-    start = if bucket_us, do: from - Integer.mod(from, bucket_us), else: from
+  def fetch(node, container, %{seconds: seconds}, now \\ DateTime.utc_now(), database \\ Store.database()) do
+    from = DateTime.add(now, -seconds, :second)
     tags = %{"node" => node, "container" => container}
+    step_us = div(seconds * 1_000_000, @resolution)
+    max_gap_us = 3 * max(step_us, Metrics.interval_seconds() * 1_000_000)
+    options = [range: {from, now}, tags: tags]
 
-    with {:ok, folds, database_us} <- read(database, tags, start, to, bucket_us) do
-      {:ok,
-       %{
-         from: DateTime.from_unix!(from, :microsecond),
-         to: now,
-         step_us: max(bucket_us || 0, Metrics.interval_seconds() * 1_000_000),
-         series: Map.new(folds, fn {name, fold} -> {name, fold |> close_bucket() |> Map.fetch!(:points) |> Enum.reverse()} end),
-         database_us: database_us
-       }}
+    {database_us, result} = :timer.tc(fn -> read(database, options, max_gap_us) end)
+
+    with {:ok, totals, selected} <- result do
+      series =
+        for {fields, segments} <- selected, field <- fields, into: %{} do
+          {field.name, series(field, segments, totals, step_us, max_gap_us)}
+        end
+
+      {:ok, %{from: from, to: now, series: series, database_us: database_us}}
     end
   end
 
-  defp read(database, tags, from, to, bucket_us) do
-    folds = Map.new(Metrics.fields(), &{&1.name, %Fold{kind: &1.kind, bucket_us: bucket_us}})
+  # Returns the selected points of each group of fields, in order of time.
+  defp read(database, options, max_gap_us) do
+    with {:ok, totals} <- totals(database, options),
+         {:ok, found} <- totals |> queries() |> run(database, options, max_gap_us) do
+      {:ok, totals, Enum.map(groups(), &{&1, in_order(for {fields, segments} <- found, fields == &1, do: segments)})}
+    end
+  end
 
-    from
-    |> Stream.iterate(&(&1 + @chunk_us))
-    |> Stream.take_while(&(&1 < to))
-    |> Enum.reduce_while({:ok, folds, 0}, fn start, {:ok, folds, total} ->
-      range = {start, min(start + @chunk_us, to)}
-      {elapsed, result} = :timer.tc(fn -> TempoDB.columns(database, Metrics.measurement(), range: range, tags: tags) end)
+  defp in_order(found), do: found |> Enum.concat() |> Enum.sort_by(fn [first | _] -> first.timestamp end, DateTime)
 
-      case result do
-        {:ok, columns} -> {:cont, {:ok, fold(folds, columns), total + elapsed}}
-        # Nothing was ever stored
-        {:error, :unknown_measurement} -> {:halt, {:ok, folds, total + elapsed}}
-        {:error, reason} -> {:halt, {:error, reason}}
-      end
+  # Every container ID gets a part of the resolution, by its number of points.
+  defp queries(totals) do
+    all = totals |> Enum.map(&points/1) |> Enum.sum()
+
+    for %{tags: %{"container_id" => id}} = total <- totals,
+        fields <- groups(),
+        # A field that was never measured cannot be selected.
+        names = for(%{name: name} <- fields, measured?(total, name), do: name),
+        names != [] do
+      %{fields: fields, names: names, id: id, points: max(2, ceil(@resolution * points(total) / all))}
+    end
+  end
+
+  defp measured?(%{values: values}, name), do: match?(%{count: count} when count > 0, values[name])
+
+  defp points(%{values: values}), do: for({_name, %{count: count}} <- values, do: count) |> Enum.max(fn -> 0 end)
+
+  defp run(queries, database, options, max_gap_us) do
+    queries
+    |> Task.async_stream(&{&1.fields, select(database, options, max_gap_us, &1)},
+      max_concurrency: @concurrency,
+      timeout: :infinity
+    )
+    |> Enum.reduce_while({:ok, []}, fn
+      {:ok, {fields, {:ok, segments}}}, {:ok, found} -> {:cont, {:ok, [{fields, Enum.reject(segments, &(&1 == []))} | found]}}
+      {:ok, {_fields, {:error, reason}}}, _found -> {:halt, {:error, reason}}
     end)
   end
 
-  defp fold(folds, %{timestamps: times, tags: tags, fields: fields}) do
-    Map.new(folds, fn {name, fold} ->
-      case fields do
-        %{^name => values} -> {name, add(times, tags["container_id"], values, fold)}
-        _never_measured -> {name, fold}
-      end
-    end)
+  defp totals(database, options) do
+    options = options ++ [aggregate: [:count, :mean, :max], group_by: ["container_id"]]
+
+    case TempoDB.query(database, Metrics.measurement(), options) do
+      # Nothing was ever stored
+      {:error, :unknown_measurement} -> {:ok, []}
+      result -> result
+    end
   end
 
-  defp add([], [], [], fold), do: fold
-  defp add([_ | times], [_ | ids], [nil | values], fold), do: add(times, ids, values, fold)
+  defp select(database, options, max_gap_us, query) do
+    options =
+      options
+      |> Keyword.update!(:tags, &Map.put(&1, "container_id", query.id))
+      |> Keyword.merge(
+        select: query.names,
+        downsample: :multivariate,
+        resolution: {:points, query.points},
+        max_gap: {:milliseconds, div(max_gap_us, 1_000)},
+        segments: true
+      )
 
-  defp add([time | times], [_ | ids], [value | values], %{kind: :gauge} = fold),
-    do: add(times, ids, values, measured(fold, time, value, 1))
+    TempoDB.query(database, Metrics.measurement(), options)
+  end
 
-  defp add([time | times], [id | ids], [value | values], %{kind: :counter, previous: previous} = fold) do
-    fold =
-      case previous do
-        {before, ^id, old} when time > before -> measured(fold, time, rise(old, value), (time - before) / 1_000_000)
-        _another_container -> fold
-      end
+  # A point that lacks a field is skipped for all fields of its query. These come and go together.
+  defp groups, do: Metrics.fields() |> Enum.group_by(& &1.group) |> Map.values()
 
-    add(times, ids, values, %{fold | previous: {time, id, value}})
+  defp series(field, segments, totals, step_us, max_gap_us) do
+    stretches =
+      segments
+      |> Enum.map(fn points ->
+        points =
+          for point <- points, value = point.fields[field.name], do: {DateTime.to_unix(point.timestamp, :microsecond), value}
+
+        if field.kind == :counter, do: rates(points, step_us), else: points
+      end)
+      |> Enum.reject(&(&1 == []))
+      |> join(max_gap_us)
+
+    Map.put(summary(field, stretches, totals), :stretches, stretches)
+  end
+
+  # A selection has points that are close to each other and points that are not. Every
+  # rate covers at least a step, so that short ones do not look like peaks.
+  defp rates([], _step_us), do: []
+
+  defp rates([{time, value} | points], step_us) do
+    {rates, since, last, _value, rise} =
+      Enum.reduce(points, {[], time, time, value, 0}, fn {time, value}, {rates, since, _last, before, rise} ->
+        rise = rise + rise(before, value)
+
+        if time - since >= step_us,
+          do: {[{time, per_second(rise, time - since)} | rates], time, time, value, 0},
+          else: {rates, since, time, value, rise}
+      end)
+
+    # Shorter than a step as a whole
+    if rates == [] and last > since, do: [{last, per_second(rise, last - since)}], else: Enum.reverse(rates)
   end
 
   # Below the previous value: the container was restarted and counts from zero.
-  defp rise(old, value) when value >= old, do: value - old
-  defp rise(_old, value), do: value
+  defp rise(before, value) when value >= before, do: value - before
+  defp rise(_before, value), do: value
 
-  defp measured(%{bucket_us: size} = fold, time, amount, weight) do
-    bucket = if size, do: div(time, size), else: time
-    fold = if bucket == fold.bucket, do: fold, else: %{close_bucket(fold) | bucket: bucket}
+  defp per_second(rise, microseconds), do: rise * 1_000_000 / microseconds
 
-    %{
-      fold
-      | count: fold.count + 1,
-        times: fold.times + time,
-        amount: fold.amount + amount,
-        weight: fold.weight + weight,
-        peak: max(fold.peak, amount / weight)
-    }
+  # A container that was created again continues the line.
+  defp join([], _max_gap_us), do: []
+
+  defp join([first | stretches], max_gap_us) do
+    stretches
+    |> Enum.reduce([first], fn [{start, _} | _] = stretch, [last | joined] ->
+      {stop, _} = List.last(last)
+      if start - stop <= max_gap_us, do: [last ++ stretch | joined], else: [stretch, last | joined]
+    end)
+    |> Enum.reverse()
   end
 
-  defp close_bucket(%{count: 0} = fold), do: fold
+  defp summary(%{kind: :gauge, name: name}, _stretches, totals) do
+    case for(%{values: %{^name => %{count: count} = value}} <- totals, count > 0, do: value) do
+      [] -> %{average: nil, peak: nil}
+      values -> %{average: weighted(Enum.map(values, &{&1.mean, &1.count})), peak: values |> Enum.map(& &1.max) |> Enum.max()}
+    end
+  end
 
-  defp close_bucket(fold) do
-    point = {div(fold.times, fold.count), fold.amount / fold.weight, fold.peak}
-    %{fold | points: [point | fold.points], count: 0, times: 0, amount: 0, weight: 0, peak: 0}
+  defp summary(%{kind: :counter}, stretches, _totals) do
+    case List.flatten(stretches) do
+      [] ->
+        %{average: nil, peak: nil}
+
+      points ->
+        %{average: weighted(Enum.flat_map(stretches, &with_seconds/1)), peak: points |> Enum.map(&elem(&1, 1)) |> Enum.max()}
+    end
+  end
+
+  # The time before the first rate is not known here; it counts as much as the next one.
+  defp with_seconds([{_time, rate}]), do: [{rate, 1}]
+
+  defp with_seconds([{first, rate}, {second, _} | _] = points) do
+    later = Enum.zip_with(points, tl(points), fn {before, _}, {time, rate} -> {rate, time - before} end)
+    [{rate, second - first} | later]
+  end
+
+  defp weighted(values) do
+    {sum, weight} = Enum.reduce(values, {0, 0}, fn {value, weight}, {sum, total} -> {sum + value * weight, total + weight} end)
+    sum / weight
   end
 end

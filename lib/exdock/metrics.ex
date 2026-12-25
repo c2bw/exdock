@@ -13,28 +13,58 @@ defmodule Exdock.Metrics do
   @measurement "container"
 
   @fields [
-    %{name: "cpu_percent", label: "CPU use", detail: "100% is one full core", kind: :gauge, unit: :percent},
-    %{name: "cpu_time_ns", label: "CPU time", detail: "Cores in use on average", kind: :counter, unit: :nanocores},
+    %{name: "cpu_percent", group: :gauges, label: "CPU use", detail: "100% is one full core", kind: :gauge, unit: :percent},
+    %{name: "cpu_time_ns", group: :cpu, label: "CPU time", detail: "Cores in use on average", kind: :counter, unit: :nanocores},
     %{
       name: "cpu_throttled_ns",
+      group: :cpu,
       label: "CPU throttling",
       detail: "Held back by a CPU limit",
       kind: :counter,
       unit: :nanoseconds_per_second
     },
-    %{name: "cpu_count", label: "CPUs", detail: "Available to the container", kind: :gauge, unit: :count},
-    %{name: "memory_used_bytes", label: "Memory used", detail: "Without file cache", kind: :gauge, unit: :bytes},
-    %{name: "memory_cache_bytes", label: "File cache", detail: "Memory that can be freed", kind: :gauge, unit: :bytes},
-    %{name: "memory_limit_bytes", label: "Memory limit", detail: "Of the container or the host", kind: :gauge, unit: :bytes},
-    %{name: "pids", label: "Processes", detail: "Processes and threads", kind: :gauge, unit: :count},
-    %{name: "disk_read_bytes", label: "Disk read", detail: "All disks", kind: :counter, unit: :bytes_per_second},
-    %{name: "disk_write_bytes", label: "Disk write", detail: "All disks", kind: :counter, unit: :bytes_per_second},
-    %{name: "network_rx_bytes", label: "Network down", detail: "All networks", kind: :counter, unit: :bytes_per_second},
-    %{name: "network_tx_bytes", label: "Network up", detail: "All networks", kind: :counter, unit: :bytes_per_second}
+    %{name: "cpu_count", group: :gauges, label: "CPUs", detail: "Available to the container", kind: :gauge, unit: :count},
+    %{name: "memory_used_bytes", group: :gauges, label: "Memory used", detail: "Without file cache", kind: :gauge, unit: :bytes},
+    %{
+      name: "memory_cache_bytes",
+      group: :gauges,
+      label: "File cache",
+      detail: "Memory that can be freed",
+      kind: :gauge,
+      unit: :bytes
+    },
+    %{
+      name: "memory_limit_bytes",
+      group: :gauges,
+      label: "Memory limit",
+      detail: "Of the container or the host",
+      kind: :gauge,
+      unit: :bytes
+    },
+    %{name: "pids", group: :gauges, label: "Processes", detail: "Processes and threads", kind: :gauge, unit: :count},
+    %{name: "disk_read_bytes", group: :disk, label: "Disk read", detail: "All disks", kind: :counter, unit: :bytes_per_second},
+    %{name: "disk_write_bytes", group: :disk, label: "Disk write", detail: "All disks", kind: :counter, unit: :bytes_per_second},
+    %{
+      name: "network_rx_bytes",
+      group: :network,
+      label: "Network down",
+      detail: "All networks",
+      kind: :counter,
+      unit: :bytes_per_second
+    },
+    %{
+      name: "network_tx_bytes",
+      group: :network,
+      label: "Network up",
+      detail: "All networks",
+      kind: :counter,
+      unit: :bytes_per_second
+    }
   ]
 
   @type unit :: :percent | :nanocores | :nanoseconds_per_second | :count | :bytes | :bytes_per_second
-  @type field :: %{name: String.t(), label: String.t(), detail: String.t(), kind: :gauge | :counter, unit: unit()}
+  @typedoc "Fields of a `group` are always measured together, and read with one query."
+  @type field :: %{name: String.t(), group: atom(), label: String.t(), detail: String.t(), kind: :gauge | :counter, unit: unit()}
 
   @spec fields() :: [field()]
   def fields, do: @fields

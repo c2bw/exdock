@@ -339,4 +339,3 @@
 }
 .metric-chart-readout [data-role="tooltip"][data-side="left"] { transform: translateX(calc(-100% - 1.25rem)); }
 .metric-chart-readout [data-role="tooltip"] strong { color: var(--text-high); font-size: 0.75rem; }
-.metric-chart-readout [data-role="tooltip"] span:empty { display: none; }

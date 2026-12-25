@@ -498,7 +498,7 @@ defmodule Exdock.DockerTest.Driver do
   def await_metrics!(context, target) do
     expression = """
     case Exdock.ReadModel.container_metrics("docker-test-node", #{inspect(target)}, "30m") do
-      {:ok, history} -> Map.new(history.series, fn {name, points} -> {name, length(points)} end)
+      {:ok, history} -> Map.new(history.series, fn {name, series} -> {name, series.stretches |> Enum.concat() |> length()} end)
       {:error, reason} -> %{"error" => inspect(reason)}
     end
     """

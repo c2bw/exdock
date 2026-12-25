@@ -15,22 +15,22 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
 
   attr :id, :string, required: true
   attr :field, :map, required: true
-  attr :points, :list, required: true
+  attr :series, :map, required: true
   attr :from, DateTime, required: true
   attr :to, DateTime, required: true
-  attr :step_us, :integer, required: true
 
   def render(assigns) do
-    %{points: points, field: %{unit: unit}, from: from, to: to} = assigns
+    %{series: series, field: %{unit: unit}, from: from, to: to} = assigns
+    points = Enum.concat(series.stretches)
     top = points |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end) |> nice_top(unit)
     scale = scale(from, to, top)
     clock = if DateTime.diff(to, from) > 86_400, do: "%d %b", else: "%H:%M"
 
     assigns =
       assigns
-      |> assign(:lines, points |> stretches(assigns.step_us) |> Enum.map(&line(&1, scale)))
+      |> assign(:lines, Enum.map(series.stretches, &line(&1, scale)))
       |> assign(:readout, readout(points, scale, unit, from, to))
-      |> assign(:summary, summary(points, unit))
+      |> assign(:summary, summary(series, unit))
       |> assign(:y_labels, Enum.map([top, top / 2, 0], &format(&1, unit)))
       |> assign(:x_labels, Enum.map([0, 1, 2], &label_time(DateTime.add(from, div(DateTime.diff(to, from) * &1, 2)), clock)))
       |> assign(width: @width, height: @height)
@@ -48,9 +48,9 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
         </div>
       </figcaption>
 
-      <p :if={@points == []} class="grid flex-1 place-items-center text-xs text-low-visibility">No data</p>
+      <p :if={@series.stretches == []} class="grid flex-1 place-items-center text-xs text-low-visibility">No data</p>
 
-      <div :if={@points != []} class="metric-chart-body">
+      <div :if={@series.stretches != []} class="metric-chart-body">
         <div class="metric-chart-y" aria-hidden="true"><span :for={label <- @y_labels}>{label}</span></div>
         <div
           id={@id <> "-plot"}
@@ -71,32 +71,13 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
           <div id={@id <> "-readout"} phx-update="ignore" class="metric-chart-readout" hidden>
             <span data-role="crosshair"></span>
             <span data-role="dot"></span>
-            <p data-role="tooltip" aria-live="polite"><strong></strong><span></span><span></span></p>
+            <p data-role="tooltip" aria-live="polite"><strong></strong><span></span></p>
           </div>
         </div>
         <div class="metric-chart-x" aria-hidden="true"><span :for={label <- @x_labels}>{label}</span></div>
       </div>
     </figure>
     """
-  end
-
-  # No line is drawn over a time without measurements.
-  defp stretches(points, step_us) do
-    Enum.chunk_while(
-      points,
-      [],
-      fn
-        {time, _, _} = point, [{previous, _, _} | _] = stretch when time - previous > 3 * step_us ->
-          {:cont, Enum.reverse(stretch), [point]}
-
-        point, stretch ->
-          {:cont, [point | stretch]}
-      end,
-      fn
-        [] -> {:cont, []}
-        stretch -> {:cont, Enum.reverse(stretch), []}
-      end
-    )
   end
 
   defp line(points, scale) do
@@ -113,7 +94,7 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
     start = DateTime.to_unix(from, :microsecond)
     length = DateTime.to_unix(to, :microsecond) - start
 
-    fn {time, value, _peak} ->
+    fn {time, value} ->
       x = (time - start) / length * @width
       {x |> max(0.0) |> min(@width * 1.0) |> Float.round(1), Float.round(@height - value / top * @height, 1)}
     end
@@ -123,19 +104,17 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
     clock = if DateTime.diff(to, from) > 86_400, do: "%d %b %H:%M", else: "%H:%M:%S"
 
     points
-    |> Enum.map(fn {time, value, peak} = point ->
+    |> Enum.map(fn {time, value} = point ->
       {x, y} = scale.(point)
-      [x, y, format(value, unit), format(peak, unit), time |> DateTime.from_unix!(:microsecond) |> label_time(clock)]
+      [x, y, format(value, unit), time |> DateTime.from_unix!(:microsecond) |> label_time(clock)]
     end)
     |> Jason.encode!()
   end
 
-  defp summary([], _unit), do: nil
+  defp summary(%{stretches: []}, _unit), do: nil
 
-  defp summary(points, unit) do
-    {_time, latest, _peak} = List.last(points)
-    average = Enum.sum_by(points, &elem(&1, 1)) / length(points)
-    peak = points |> Enum.map(&elem(&1, 2)) |> Enum.max()
+  defp summary(%{stretches: stretches, average: average, peak: peak}, unit) do
+    {_time, latest} = stretches |> List.last() |> List.last()
     %{latest: format(latest, unit), average: format(average, unit), peak: format(peak, unit)}
   end
 

@@ -159,7 +159,8 @@ Move one stack at a time. Exdock changes nothing until you approve it.
 5. Commit and push. The stack appears in Exdock as **Needs approval**.
 6. Open it and choose **Preview changes**. Exdock shows what Docker Compose would
    do, and warns if a container would use a different volume or folder than today.
-   If there is a warning, correct the file and preview again.
+   If there is a warning, correct the file and preview again. Containers that are
+   stopped are left out, because a takeover does not start them.
 7. Choose **Take over**. Containers that are stopped at that moment stay stopped.
 
 **Do not delete the stack in Portainer afterwards.** That can remove the

@@ -13,6 +13,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
   @output_lines 200
   @update_bytes 8_000
   @protected_message "This stack contains Exdock itself, which cannot be deployed or removed from Exdock"
+  @nothing_to_start "Every service in this stack is stopped by the user"
 
   @type result :: {:ok, map()} | {:error, String.t(), map()}
 
@@ -95,7 +96,8 @@ defmodule Exdock.ClientLib.Jobs.Stack do
     if status == :ok, do: {:ok, data}, else: {:error, reason(output), data}
   end
 
-  defp start_services(_job_id, _spec, [], _context), do: {:ok, "Every service in this stack is stopped by the user"}
+  # Without service names, Compose would act on the whole project.
+  defp start_services(_job_id, _spec, [], _context), do: {:ok, @nothing_to_start}
 
   defp start_services(job_id, spec, services, %Context{docker_cli: cli} = context) do
     opts = [on_output: publisher(job_id, :stack_deploy, spec["redact"])]
@@ -126,7 +128,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
   defp preview(%{"held" => held} = spec, config, containers, context) do
     services = Project.services(config) -- held
 
-    with {:ok, output} <- context.docker_cli.run(up_arguments(context, spec, services) ++ ["--dry-run"], []) do
+    with {:ok, output} <- dry_run(spec, services, context) do
       {:ok,
        %{
          "project" => spec["project"],
@@ -137,6 +139,11 @@ defmodule Exdock.ClientLib.Jobs.Stack do
        }}
     end
   end
+
+  defp dry_run(_spec, [], _context), do: {:ok, @nothing_to_start}
+
+  defp dry_run(spec, services, %Context{docker_cli: cli} = context),
+    do: cli.run(up_arguments(context, spec, services) ++ ["--dry-run"], [])
 
   # Mounts that change are the way a takeover can appear to lose data.
   defp storage_changes(config, containers) do

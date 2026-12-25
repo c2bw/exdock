@@ -6,6 +6,7 @@ defmodule Exdock.GitOpsTest do
   alias Exdock.{GitOps, GitOpsRuntimeFake, Operations}
   alias Exdock.GitOps.{Engine, Managed, Source, Stack, Store}
   alias Exdock.Runtime.Command
+  alias Exdock.Server.Jobs.Result
   alias Exdock.Server.State.Storage.Persistence.UserSettings
 
   @moduletag :capture_log
@@ -74,6 +75,42 @@ defmodule Exdock.GitOpsTest do
     assert {:ok, id} = GitOps.take_over(stack.id)
     assert_receive {:command, ^id, %Command.Stack{action: :deploy_stack} = command}
     assert spec(command)["held"] == ["db"]
+  end
+
+  test "a preview of a takeover expects what the takeover will do", %{stack: stack} do
+    Store.update_stack(stack, deployed_tree: nil, adopted: false)
+    :ok = Store.hold("nas", "web", "cache", "web-cache-1")
+    engine = start_engine!()
+
+    report(engine, "nas", [
+      container("app", true, "always"),
+      container("cache", false, "always"),
+      container("db", false, "always"),
+      container("init", false, "no")
+    ])
+
+    assert {:ok, id} = GitOps.preview(stack.id)
+    assert_receive {:command, ^id, %Command.Stack{action: :preview_stack} = preview}
+    assert Enum.sort(spec(preview)["held"]) == ["cache", "db"]
+    # Looking at a preview is not a decision yet.
+    assert [%{service: "cache"}] = Store.holds(stack)
+
+    :ok = Exdock.Events.operation_finished(id, :stack_preview, Result.new(id, "nas", %{"output" => ""}, nil))
+    settle(engine)
+
+    assert {:ok, id} = GitOps.take_over(stack.id)
+    assert_receive {:command, ^id, %Command.Stack{action: :deploy_stack} = deploy}
+    assert Enum.sort(spec(deploy)["held"]) == ["cache", "db"]
+  end
+
+  test "a preview of a managed stack still starts containers that stopped by themselves", %{stack: stack} do
+    Store.update_stack(stack, paused: true)
+    engine = start_engine!()
+    report(engine, "nas", [container("app", false, "always")])
+
+    assert {:ok, id} = GitOps.preview(stack.id)
+    assert_receive {:command, ^id, %Command.Stack{action: :preview_stack} = preview}
+    assert spec(preview)["held"] == []
   end
 
   test "a refused takeover does not mark containers as stopped by the user", %{stack: stack} do

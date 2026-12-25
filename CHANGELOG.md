@@ -4,6 +4,13 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
+## [Unreleased]
+
+### Fixed
+
+- The preview of a stack no longer says that containers would start when you stopped all of its services in Exdock. This needs the new agent image.
+- The preview of a takeover no longer says that stopped containers would start. A takeover leaves them stopped, and the preview now shows that.
+
 ## [0.3.0]
 
 Deploys Compose stacks from Git, and brings a redesigned dashboard. See

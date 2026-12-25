@@ -116,6 +116,24 @@ defmodule Exdock.ClientLib.Stack.StackJobsTest do
     refute File.exists?(compose)
   end
 
+  test "a preview does not claim to start services the user stopped", %{context: context, compose: compose} do
+    Cli.answer(:dry_run, {:ok, "Container web-app-1 Starting"})
+    held = spec("a", held: ["app", "db"])
+
+    assert {:ok, %{"output" => output, "services" => ["app", "db"], "storage" => []}} =
+             Stack.stack_preview("1", held, context)
+
+    refute Enum.any?(Cli.commands(), &("up" in &1))
+    refute File.exists?(compose)
+    assert {:ok, %{"output" => ^output}} = Stack.stack_deploy("2", held, context)
+
+    assert {:ok, _} = Stack.stack_preview("3", spec("a", held: ["db"]), context)
+    dry_run = Enum.find(Cli.commands(), &("--dry-run" in &1))
+    assert "--no-deps" in dry_run
+    assert "app" in dry_run
+    refute "db" in dry_run
+  end
+
   test "removal never asks Compose to delete volumes", %{context: context, compose: compose} do
     assert {:ok, _} = Stack.stack_deploy("1", spec("a"), context)
     assert {:ok, %{"containers" => []}} = Stack.stack_remove("2", "web", context)

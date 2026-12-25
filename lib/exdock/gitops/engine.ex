@@ -63,9 +63,14 @@ defmodule Exdock.GitOps.Engine do
   @spec request(integer(), request_reason(), keyword(), GenServer.server()) :: reply()
   def request(stack_id, reason, opts \\ [], server \\ __MODULE__), do: call(server, {:request, stack_id, reason, opts})
 
-  @doc "Asks Compose what a deployment would change."
-  @spec preview(integer(), GenServer.server()) :: reply()
-  def preview(stack_id, server \\ __MODULE__), do: call(server, {:preview, stack_id})
+  @doc """
+  Asks Compose what a deployment would change.
+
+  `:held` lists services the deployment will leave stopped, in addition to
+  those the user already stopped.
+  """
+  @spec preview(integer(), keyword(), GenServer.server()) :: reply()
+  def preview(stack_id, opts \\ [], server \\ __MODULE__), do: call(server, {:preview, stack_id, opts})
 
   @doc "Updates images through Compose. Never blocks the caller."
   @spec update_images([{String.t(), String.t(), String.t()}], GenServer.server()) :: :ok
@@ -133,11 +138,12 @@ defmodule Exdock.GitOps.Engine do
     end
   end
 
-  def handle_call({:preview, stack_id}, _from, state) do
+  def handle_call({:preview, stack_id, opts}, _from, state) do
     with {:ok, stack} <- fetch_stack(stack_id),
          :ok <- idle(state, stack_id) do
       state = %{state | previews: Map.delete(state.previews, stack_id)}
-      {id, state} = start(state, stack, :preview, %{id: Ecto.UUID.generate(), pull: [], recreate: []})
+      request = %{pull: [], recreate: [], held: Keyword.get(opts, :held, [])}
+      {id, state} = start(state, stack, :preview, request)
       {:reply, {:ok, id}, publish(state)}
     else
       {:error, _reason} = error -> {:reply, error, state}
@@ -473,7 +479,7 @@ defmodule Exdock.GitOps.Engine do
   defp command(stack, :remove, _request), do: {:ok, Command.Stack.remove(stack.node, stack.project)}
 
   defp command(stack, reason, request) do
-    held = held_services(stack)
+    held = Enum.uniq(held_services(stack) ++ Map.get(request, :held, []))
 
     with {:ok, %{files: files, redact: redact}} <- Secrets.decrypt(Store.files(stack.id)) do
       spec =

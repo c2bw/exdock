@@ -246,7 +246,7 @@ defmodule Exdock.GitOps.EngineTest do
       assert %{status: :takeover, id: id} = stack(engine)
       assert {:error, :needs_takeover} = Engine.request(id, :manual, [], engine)
 
-      assert {:ok, preview} = Engine.preview(id, engine)
+      assert {:ok, preview} = Engine.preview(id, [], engine)
       assert_receive {:command, ^preview, %Command.Stack{action: :preview_stack}}
       succeed(engine, preview, "nas", %{"output" => "app Recreate"})
       assert %{status: :takeover, preview: {:ok, %{"output" => "app Recreate"}}} = stack(engine)

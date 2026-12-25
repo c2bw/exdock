@@ -80,19 +80,21 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
   def render(assigns) do
     ~H"""
     <section id={@id} class="flex min-h-full flex-col gap-4" aria-label="Metrics history" aria-busy={to_string(@loading?)}>
-      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Timeframe">
-        <button
-          :for={timeframe <- @timeframes}
-          id={"#{@id}-timeframe-#{timeframe.id}"}
-          type="button"
-          class="log-filter"
-          aria-pressed={to_string(@timeframe == timeframe.id)}
-          phx-click="select_timeframe"
-          phx-value-timeframe={timeframe.id}
-          phx-target={@myself}
-        >
-          {timeframe.label}
-        </button>
+      <div id={"#{@id}-toolbar"} class="metric-toolbar">
+        <div class="metric-toolbar-timeframes" role="group" aria-label="Timeframe">
+          <button
+            :for={timeframe <- @timeframes}
+            id={"#{@id}-timeframe-#{timeframe.id}"}
+            type="button"
+            class="log-filter"
+            aria-pressed={to_string(@timeframe == timeframe.id)}
+            phx-click="select_timeframe"
+            phx-value-timeframe={timeframe.id}
+            phx-target={@myself}
+          >
+            {timeframe.label}
+          </button>
+        </div>
         <div class="ml-auto flex items-center gap-1.5" role="group" aria-label="Disk and network">
           <span class="text-xs text-low-visibility" aria-hidden="true">Disk and network</span>
           <button

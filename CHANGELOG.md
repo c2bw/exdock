@@ -4,7 +4,9 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
-## [Unreleased]
+## [0.3.1]
+
+Follows Docker changes live, and keeps a history of container metrics.
 
 ### Added
 
@@ -19,6 +21,10 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Compatibility and migration
 
+- Server and agent package versions: `0.3.1` from the same source revision.
+- Shared runtime/protocol package versions: `0.3.0`.
+- Agent compatibility version: `1.2.0`; server accepts `~> 1.2.0`. Agents of `v0.3.0` stay connected, but live updates and metrics need the new agent image.
+- Startup applies new database migrations. [Back up the database](https://github.com/c2bw/exdock/blob/v0.3.1/docs/BACKUP_RESTORE.md) and `DB_VAULT_KEY` before you upgrade.
 - **"Metrics" replaces the setting "Container statistics" and is off after the upgrade, also if you had statistics on.** Until you turn it on, the pages show no CPU, memory, disk, or network use. Hosts with an older agent show none until you upgrade the agent.
 - The metrics history is stored in `/metrics`, outside the main database. **Add the volume `exdock_metrics:/metrics` to the server**, or take the new Compose file, before you turn it on. Without the volume, the history is lost when the server container is replaced.
 

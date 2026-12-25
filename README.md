@@ -60,13 +60,13 @@ This installs the server and an agent for the same host, with fresh secrets:
 
 ```sh
 mkdir exdock && cd exdock
-curl -fsSLO https://github.com/c2bw/exdock/releases/download/v0.3.0/compose.release.yml
+curl -fsSLO https://github.com/c2bw/exdock/releases/download/v0.3.1/compose.release.yml
 
 (umask 077; set -o noclobber; cat > .env <<EOF
 COMPOSE_PROJECT_NAME=exdock
 COMPOSE_FILE=compose.release.yml
 EXDOCK_IMAGE_PREFIX=ghcr.io/c2bw/exdock
-EXDOCK_RELEASE_TAG=v0.3.0
+EXDOCK_RELEASE_TAG=v0.3.1
 NODE_NAME=docker-host-1
 UI_EMAIL=admin@example.com
 UI_PASSWORD=$(openssl rand -hex 12)

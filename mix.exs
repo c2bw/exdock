@@ -104,8 +104,7 @@ defmodule Exdock.MixProject do
       {:regc, "~> 0.0.2"},
       # A build tool of native dependencies: snappyrex asks for 0.36, vortex for 0.38.
       {:rustler, "~> 0.38.0", override: true, runtime: false},
-      # Not on Hex yet
-      {:tempo_db, github: "c2bw/tempodb", ref: "9c5dac4117aa714d63a100845d4fdf9876d16929"},
+      {:tempo_db, "~> 0.1.0"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
   end

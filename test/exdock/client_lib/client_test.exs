@@ -2,7 +2,7 @@ defmodule Exdock.ClientLibTest do
   use ExUnit.Case, async: false
 
   alias Exdock.ClientLib
-  alias Exdock.ClientLib.{Async, AsyncBatchScheduler, CommandDispatcher, DockerWatcher}
+  alias Exdock.ClientLib.{Async, AsyncBatchScheduler, CommandDispatcher, DockerWatcher, StatsCollector}
   alias Exdock.AgentRuntime.{Executor, Wire}
   alias Exdock.ClientLib.Jobs.Context
   alias Exdock.Docker.Error
@@ -40,7 +40,7 @@ defmodule Exdock.ClientLibTest do
     client_pid = start_supervised!({ClientLib, {"node_a", self(), Executor, Wire}})
 
     assert Enum.sort(Supervisor.which_children(client_pid) |> Enum.map(&elem(&1, 0))) ==
-             Enum.sort([AsyncBatchScheduler, CommandDispatcher, DockerWatcher])
+             Enum.sort([AsyncBatchScheduler, CommandDispatcher, DockerWatcher, StatsCollector])
 
     assert :sys.get_state(CommandDispatcher).owner == self()
 

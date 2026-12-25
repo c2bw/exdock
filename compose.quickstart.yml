@@ -21,11 +21,14 @@ services:
       UI_PASSWORD: "${UI_PASSWORD:?Set UI_PASSWORD in .env}"
       TZ: "${TZ:-Etc/UTC}"
       GIT_CHECK_INTERVAL_SECONDS: "${GIT_CHECK_INTERVAL_SECONDS:-180}"
+      METRICS_INTERVAL_SECONDS: "${METRICS_INTERVAL_SECONDS:-10}" # How often containers are measured
+      METRICS_RETENTION_DAYS: "${METRICS_RETENTION_DAYS:-30}" # How long the metrics history is kept
       SOPS_AGE_KEY: "${SOPS_AGE_KEY:-}" # Decrypts secrets in Git; see docs/GITOPS.md
     ports:
       - "127.0.0.1:${UI_PORT:-4000}:4000"
     volumes:
       - exdock_data:/data/db
+      - exdock_metrics:/metrics # History of container metrics
   client:
     build:
       context: .
@@ -46,3 +49,4 @@ services:
       - /opt/exdock/stacks:/opt/exdock/stacks # Compose files from Git; keep both sides identical
 volumes:
   exdock_data:
+  exdock_metrics:

@@ -82,7 +82,7 @@ defmodule Exdock.ReleaseMetadata do
   # which uses NodeWire, cannot be loaded here.
   defp wire_version! do
     source = File.read!("lib/exdock_client/exdock_protocol/lib/exdock/wire/v1.ex")
-    [_, version] = Regex.run(~r/use NodeWire\.Protocol, id: "exdock\.agent", version: (\d+)/, source)
+    [_, version] = Regex.run(~r/use NodeWire\.Protocol,\s+id: "exdock\.agent",\s+version: (\d+)/, source)
     String.to_integer(version)
   end
 

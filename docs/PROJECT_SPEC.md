@@ -100,6 +100,19 @@ decides which agents do. These rules must hold:
 - Live updates never replace the refresh button, the refresh when an agent
   connects, or the periodic refresh of nodes with stacks from Git.
 
+### Metrics history
+
+Agents that offer the capability `stats.v1` measure their running containers every
+`METRICS_INTERVAL_SECONDS`, 10 by default, while the cluster-wide setting is on. `Exdock.Metrics.Store` keeps the points
+in a TempoDB database next to SQLite for `METRICS_RETENTION_DAYS`, 30 by default.
+These rules must hold:
+
+- `Exdock.Metrics` lists the stored fields. A field never changes its name or type.
+- Counters are stored as Docker reports them. Rates are made when they are read.
+- The state owner never waits for the metrics database.
+- Exdock starts and runs without the metrics database. Points are then lost.
+- Turning the setting off keeps what is stored until it expires.
+
 ## Stacks from Git
 
 `Exdock.GitOps` owns everything that belongs to stacks from Git; the user guide is

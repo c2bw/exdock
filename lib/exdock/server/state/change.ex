@@ -9,7 +9,7 @@ defmodule Exdock.Server.State.Change do
 
   alias Exdock.Runtime.Mutation
   alias Exdock.Server.State
-  alias Exdock.Server.State.{ContainerStatus, Domain, Effects, LiveUpdates, Transition}
+  alias Exdock.Server.State.{ContainerStatus, Domain, Effects, LiveUpdates, MetricsCollection, Transition}
   alias Exdock.Server.State.Change.{Outcome, Plan, Prepared}
   alias Exdock.Server.State.Effects.Plan, as: EffectPlan
 
@@ -70,6 +70,7 @@ defmodule Exdock.Server.State.Change do
       end)
 
     {reloaded_state, live_effects} = LiveUpdates.settings_changed(reloaded_state, previous_state)
+    metrics_effects = MetricsCollection.settings_changed(reloaded_state, previous_state)
     changed_domains = [domain | dependents]
 
     effects =
@@ -81,7 +82,7 @@ defmodule Exdock.Server.State.Change do
           | Enum.map(dependents, &{:broadcast, &1, nil})
         ],
         derived_publications: Effects.derived_broadcasts(changed_domains),
-        follow_ups: scheduler_effects(previous_state, reloaded_state) ++ live_effects
+        follow_ups: scheduler_effects(previous_state, reloaded_state) ++ live_effects ++ metrics_effects
       )
       |> EffectPlan.effects()
 

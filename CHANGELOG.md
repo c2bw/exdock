@@ -9,12 +9,17 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 ### Added
 
 - Changes made outside Exdock, for example with the Docker command line or Portainer, now show up within a few seconds without a refresh. Stacks from Git notice them just as fast. This needs the new agent image; hosts with an older agent work as before and say so on the home page. Turn it off with "Live Docker updates" in the settings. The refresh buttons stay.
+- Metrics history: turn it on in the settings to measure every running container each 10 seconds. The new Metrics tab of a container then shows charts of CPU, memory, disk, network, and processes, from the last 30 minutes up to 30 days. Set `METRICS_INTERVAL_SECONDS` and `METRICS_RETENTION_DAYS` on the server to change how often containers are measured (10 seconds) and how long the history is kept (30 days). It is off by default and needs the new agent image.
 
 ### Fixed
 
 - A container that is removed and created again keeps its priority and update settings, even if Exdock refreshed the host in between.
 - The preview of a stack no longer says that containers would start when you stopped all of its services in Exdock. This needs the new agent image.
 - The preview of a takeover no longer says that stopped containers would start. A takeover leaves them stopped, and the preview now shows that.
+
+### Compatibility and migration
+
+- The metrics history is stored in `/metrics`, outside the main database. **Add the volume `exdock_metrics:/metrics` to the server**, or take the new Compose file, before you turn it on. Without the volume, the history is lost when the server container is replaced.
 
 ## [0.3.0]
 

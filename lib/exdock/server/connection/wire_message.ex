@@ -6,7 +6,7 @@ defmodule Exdock.Server.Connection.WireMessage do
   converts it to the internal message understood by state and job reducers.
   """
 
-  @type message_type :: :progress | :result | :resource_sample | :docker_change
+  @type message_type :: :progress | :result | :resource_sample | :docker_change | :container_stats
 
   @enforce_keys [:type, :node]
   defstruct [:type, :id, :kind, :node, :data, :error]
@@ -38,4 +38,8 @@ defmodule Exdock.Server.Connection.WireMessage do
   @spec docker_change(String.t(), Exdock.Protocol.Messages.DockerChange.t()) :: t()
   def docker_change(node, change) when is_binary(node),
     do: %__MODULE__{type: :docker_change, node: node, data: change}
+
+  @spec container_stats(String.t(), Exdock.Protocol.Messages.ContainerStats.t()) :: t()
+  def container_stats(node, stats) when is_binary(node),
+    do: %__MODULE__{type: :container_stats, node: node, data: stats}
 end

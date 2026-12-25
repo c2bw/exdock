@@ -33,6 +33,11 @@ defmodule Exdock.TestSupport.NativeAgent do
     {:noreply, test}
   end
 
+  def handle_message({:collect_stats, settings}, _, test) do
+    send(test, {:collect_stats, settings})
+    {:noreply, test}
+  end
+
   def handle_message({:command, command}, _, test) do
     send(test, {:command_accepted, command})
     {:noreply, test}

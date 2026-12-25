@@ -69,6 +69,22 @@ git_check_interval = System.get_env("GIT_CHECK_INTERVAL_SECONDS", "180") |> Stri
 if git_check_interval < 10, do: raise("GIT_CHECK_INTERVAL_SECONDS must be at least 10")
 config :exdock, :gitops_interval_seconds, git_check_interval
 
+metrics_interval_seconds =
+  case Integer.parse(System.get_env("METRICS_INTERVAL_SECONDS", "10")) do
+    # The range that agents accept
+    {seconds, ""} when seconds in 5..3600 -> seconds
+    _ -> raise "METRICS_INTERVAL_SECONDS must be a whole number of seconds from 5 to 3600"
+  end
+
+metrics_retention_days =
+  case Integer.parse(System.get_env("METRICS_RETENTION_DAYS", "30")) do
+    {days, ""} when days >= 1 -> days
+    _ -> raise "METRICS_RETENTION_DAYS must be a whole number of days, at least 1"
+  end
+
+config :exdock, :metrics_interval_seconds, metrics_interval_seconds
+config :exdock, :metrics_retention_days, metrics_retention_days
+
 config :exdock, :github_api_token, System.get_env("GITHUB_API_TOKEN") || nil
 
 # Comma-separated addresses of reverse proxies allowed to supply
@@ -115,6 +131,8 @@ if config_env() == :prod do
   config :exdock, Exdock.Repo,
     database: database_path,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "5")
+
+  config :exdock, :metrics_path, System.get_env("METRICS_PATH") || "/metrics"
 
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you

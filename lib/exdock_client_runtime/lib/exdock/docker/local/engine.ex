@@ -53,4 +53,7 @@ defmodule Exdock.Docker.Engine.Local do
   @impl true
   def inventory_changes(conn, container_ids, index, retrieve_resources),
     do: InventoryChanges.fetch(conn, container_ids, index, retrieve_resources)
+
+  @impl true
+  def container_stats(conn), do: Container.Stats.sample_all(conn)
 end

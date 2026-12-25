@@ -14,7 +14,10 @@ defmodule ExdockWeb.SettingsCatalog do
      "Show changes as soon as Docker reports them. Needs an up-to-date agent on each node."},
     {:pageload_node_refresh, "Refresh nodes on page load", "change_user_settings",
      "Ask every node for its containers when you open a page."},
-    {:container_resources, "Container statistics", "change_user_settings", "Show the CPU and memory use of each container."},
+    {:container_resources, "Container statistics", "change_user_settings",
+     "Show the CPU and memory use of each container after a refresh."},
+    {:container_metrics, "Metrics history", "change_user_settings",
+     "Measure every running container regularly and keep the history for charts. Needs an up-to-date agent on each node."},
     {:rendering_statistics, "Rendering statistics", "toggle_rendering_statistics", "Show in the sidebar how fast pages load."}
   ]
 

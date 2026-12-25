@@ -289,6 +289,29 @@ An inspection never overlaps a node refresh on the agent, so older data cannot
 replace newer data. While a node is `live`, the server skips the refresh after a
 container action. An agent without `events.v1` stays connected and works as before.
 
+## Metrics history
+
+With **Metrics history** turned on, the server sends `collect_stats` to agents that
+offer `stats.v1`, when they connect and whenever the setting changes:
+
+```elixir
+%{"enabled" => true, "interval_seconds" => 10}
+```
+
+The agent then reads the Docker stats of all running containers at that interval and
+sends each round as one `container_stats` message:
+
+```elixir
+%{
+  "node" => "<node name>",
+  "samples" => [%{"id" => container_id, "name" => container_name, "sample" => docker_container_stats}]
+}
+```
+
+A sample has only the parts of the Docker response that the server uses. While
+a round still runs, the next one is skipped, and a round is dropped when the connection
+is busy. An agent without `stats.v1` stays connected and works as before.
+
 ## Steady-state commands
 
 Every server command has this shape:

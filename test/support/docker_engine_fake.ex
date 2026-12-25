@@ -119,4 +119,7 @@ defmodule Exdock.TestSupport.DockerEngineFake do
 
   @impl true
   def inventory_changes(_conn, _ids, _index, _retrieve_resources), do: {:ok, nil, %{}}
+
+  @impl true
+  def container_stats(_conn), do: {:ok, []}
 end

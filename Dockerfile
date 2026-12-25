@@ -68,7 +68,7 @@ LABEL org.opencontainers.image.title="Exdock server" \
       org.opencontainers.image.licenses="MIT"
 
 # Install runtime dependencies and create the unprivileged release user.
-RUN apk add --no-cache ca-certificates git libstdc++ lksctp-tools ncurses-libs openssl sops && \
+RUN apk add --no-cache ca-certificates git libstdc++ lksctp-tools ncurses-libs openssl sops flock && \
   addgroup -S nonroot && \
   adduser -S nonroot -G nonroot
 
@@ -78,14 +78,15 @@ WORKDIR "/app"
 ENV MIX_ENV="prod"
 ENV PHX_SERVER="true"
 ENV DATABASE_PATH="/data/db/exdock.db"
+ENV METRICS_PATH="/metrics"
 
 # Copy the tested release and its project/dependency notices.
 COPY --from=builder /app/LICENSE /app/
 COPY --from=builder /app/release-licenses /app/licenses
 COPY --from=builder --chown=nonroot:nonroot /app/_build/${MIX_ENV}/rel/exdock ./
 RUN chmod +x /app/bin/server /app/bin/migrate && \
-  mkdir -p /data/db && \
-  chown -R nonroot:nonroot /data/db
+  mkdir -p /data/db /metrics && \
+  chown -R nonroot:nonroot /data/db /metrics
 
 USER nonroot
 

@@ -16,7 +16,9 @@ defmodule Exdock.Protocol.CompatibilityTest do
              result: 5,
              resource_sample: 6,
              docker_events: 7,
-             docker_change: 8
+             docker_change: 8,
+             collect_stats: 9,
+             container_stats: 10
            }
   end
 

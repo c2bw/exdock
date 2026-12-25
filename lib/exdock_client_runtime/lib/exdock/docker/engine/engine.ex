@@ -33,6 +33,9 @@ defmodule Exdock.Docker.Engine do
   @callback inventory_changes(connection(), [String.t()], map() | nil, boolean()) ::
               {:ok, map() | :resync | nil, map()} | {:error, Error.t()}
 
+  @doc "Samples every running container once. See `Exdock.ClientLib.Container.Stats`."
+  @callback container_stats(connection()) :: result([map()])
+
   @spec adapter() :: module()
   def adapter do
     case Application.fetch_env(:exdock, :docker_engine_adapter) do

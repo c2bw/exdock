@@ -118,5 +118,8 @@ defmodule Exdock.TestSupport.DockerEngineFake do
   def stream_events(_conn, _consumer), do: {:error, :unsupported}
 
   @impl true
-  def inventory_changes(_conn, _ids, _index, _retrieve_resources), do: {:ok, nil, %{}}
+  def inventory_changes(_conn, _ids, _index), do: {:ok, nil, %{}}
+
+  @impl true
+  def container_stats(_conn), do: {:ok, []}
 end

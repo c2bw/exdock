@@ -71,7 +71,7 @@ defmodule ExdockWeb.ContainersLive.Index do
           node_info={@node_info}
           containers_core={@containers_core}
           containers_extended={@containers_extended}
-          monitoring_enabled?={@server_configuration.user_settings.container_resources}
+          monitoring_enabled?={@server_configuration.user_settings.container_metrics}
           clock_now={@page_clock_now}
         />
       </div>

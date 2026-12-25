@@ -7,6 +7,8 @@ config :exdock, Exdock.Repo,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
 
+config :exdock, :metrics_path, Path.expand("../exdock_dev_metrics", __DIR__)
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #

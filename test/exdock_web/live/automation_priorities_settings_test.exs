@@ -51,6 +51,7 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
       assert has_element?(view, "button[phx-click='toggle_rendering_statistics'][phx-value-key='rendering_statistics']")
       assert has_element?(view, "#settings-toggle-pageload_node_refresh[aria-checked]")
       assert has_element?(view, "#settings-toggle-live_updates[aria-checked=true]")
+      assert has_element?(view, "#settings-toggle-container_metrics[aria-checked=false]")
       assert has_element?(view, "#manage-repositories-overrides")
       assert has_element?(view, "#manage-server-configuration")
       assert has_element?(view, "#manage-container-priorities-link[href='/priorities']")
@@ -65,7 +66,7 @@ defmodule ExdockWeb.AutomationPrioritiesSettingsTest do
       for {event, key} <- [
             {"change_user_settings", "live_updates"},
             {"change_user_settings", "pageload_node_refresh"},
-            {"change_user_settings", "container_resources"},
+            {"change_user_settings", "container_metrics"},
             {"toggle_rendering_statistics", "rendering_statistics"},
             {"change_user_settings", "gitops_enabled"},
             {"change_user_settings", "automation_enabled"}

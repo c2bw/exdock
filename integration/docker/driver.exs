@@ -489,6 +489,32 @@ defmodule Exdock.DockerTest.Driver do
     )
   end
 
+  def collect_metrics!(context, enabled?) do
+    change = "Exdock.Runtime.Mutation.user_setting!(:container_metrics, #{enabled?})"
+    {:ok, "ok"} = rpc(context, "GenServer.call(Exdock.Runtime.Coordinator, {:commit_state_change, #{change}})", 10)
+  end
+
+  @doc "Waits for two stored samples and returns the number of points for each metric."
+  def await_metrics!(context, target) do
+    expression = """
+    case Exdock.ReadModel.container_metrics("docker-test-node", #{inspect(target)}, "30m") do
+      {:ok, history} -> Map.new(history.series, fn {name, series} -> {name, series.stretches |> Enum.concat() |> length()} end)
+      {:error, reason} -> %{"error" => inspect(reason)}
+    end
+    """
+
+    H.eventually!(
+      fn ->
+        case rpc(context, expression, 10) do
+          # A rate needs two samples.
+          {:ok, %{"disk_read_bytes" => points} = series} when points > 0 -> {:ok, series}
+          _ -> false
+        end
+      end,
+      "stored metrics of #{target}"
+    )
+  end
+
   def rpc(context, code, timeout),
     do: release_rpc(context, "suite-server", "exdock", "Jason", code, timeout)
 

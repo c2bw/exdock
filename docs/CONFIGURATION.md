@@ -30,6 +30,8 @@ The included Compose files pass these to the server.
 | `UI_PORT` | `4000` | Port of the dashboard on the host |
 | `TZ` | `Etc/UTC` | Time zone of schedules and dates |
 | `GIT_CHECK_INTERVAL_SECONDS` | `180` | How often Git is checked for new commits, at least `10` |
+| `METRICS_INTERVAL_SECONDS` | `10` | How often containers are measured while **Metrics** is on, from `5` to `3600` |
+| `METRICS_RETENTION_DAYS` | `30` | How many days the metrics history is kept, at least `1`. A lower value deletes older data for good after a restart. The charts show at most the last 30 days |
 | `SOPS_AGE_KEY` | | Key that decrypts [secrets in Git](GITOPS.md#secrets) |
 
 ## Optional server settings
@@ -38,6 +40,7 @@ The included Compose files pass these to the server.
 | --- | --- |
 | `TRUSTED_PROXY_IPS` | IP addresses of your reverse proxies, separated by commas. Login limits then use the visitor's address |
 | `GITHUB_API_TOKEN` | Raises GitHub's limit for release lookups |
+| `METRICS_PATH` | Folder of the metrics history, `/metrics` by default. Not on a network file system |
 | `LOKI_URL` | Sends notifications to a Loki server |
 | `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Own certificate and key for the agent port, as paths inside the container |
 

@@ -41,6 +41,7 @@
 # Local SQLite databases, including WAL and shared-memory sidecars.
 **/*.db
 **/*.db-*
+/exdock_dev_metrics/
 
 # Mix artifacts
 /_build/

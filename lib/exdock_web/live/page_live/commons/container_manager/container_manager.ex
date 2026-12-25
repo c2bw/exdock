@@ -151,6 +151,16 @@ defmodule ExdockWeb.Commons.ContainerManager do
             </section>
           </div>
         </.panel>
+
+        <.panel id={@id} tab={:metrics} selected={@tab}>
+          <.live_component
+            module={ContainerManager.Metrics}
+            id={@id <> "metrics"}
+            nodename={@nodename}
+            container_name={@container_name}
+            active?={@tab == :metrics}
+          />
+        </.panel>
       </div>
     </div>
     """
@@ -180,7 +190,8 @@ defmodule ExdockWeb.Commons.ContainerManager do
       {:overview, "Overview", "hero-signal"},
       {:configuration, "Configuration", "hero-adjustments-horizontal"},
       {:logs, "Logs", "hero-bars-3-bottom-left"},
-      {:releases, "Releases", "hero-tag"}
+      {:releases, "Releases", "hero-tag"},
+      {:metrics, "Metrics", "hero-chart-bar"}
     ]
   end
 

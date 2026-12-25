@@ -72,14 +72,11 @@ defmodule Exdock.Protocol.Message do
   @change_statuses ~w(live down resync change)
 
   @doc "Turns the live Docker updates of an agent on or off."
-  @spec docker_events(boolean(), boolean()) :: map()
-  def docker_events(enabled, retrieve_resources) when is_boolean(enabled) and is_boolean(retrieve_resources),
-    do: %{"enabled" => enabled, "retrieve_resources" => retrieve_resources}
+  @spec docker_events(boolean()) :: map()
+  def docker_events(enabled) when is_boolean(enabled), do: %{"enabled" => enabled}
 
   @spec valid_docker_events?(term()) :: boolean()
-  def valid_docker_events?(%{"enabled" => enabled, "retrieve_resources" => resources}),
-    do: is_boolean(enabled) and is_boolean(resources)
-
+  def valid_docker_events?(%{"enabled" => enabled}), do: is_boolean(enabled)
   def valid_docker_events?(_payload), do: false
 
   @doc """
@@ -102,6 +99,35 @@ defmodule Exdock.Protocol.Message do
     do: is_binary(node) and node != "" and status in ["live", "down", "resync"]
 
   def valid_docker_change?(_payload), do: false
+
+  @stats_intervals 5..3_600
+
+  @doc "Turns the periodic statistics of an agent on or off."
+  @spec collect_stats(boolean(), pos_integer()) :: map()
+  def collect_stats(enabled, interval_seconds) when is_boolean(enabled) and interval_seconds in @stats_intervals,
+    do: %{"enabled" => enabled, "interval_seconds" => interval_seconds}
+
+  @spec valid_collect_stats?(term()) :: boolean()
+  def valid_collect_stats?(%{"enabled" => enabled, "interval_seconds" => interval}),
+    do: is_boolean(enabled) and is_integer(interval) and interval in @stats_intervals
+
+  def valid_collect_stats?(_payload), do: false
+
+  @doc "One round of statistics, with a Docker stats sample for each running container."
+  @spec container_stats(String.t(), [map()]) :: map()
+  def container_stats(node, samples) when is_binary(node) and is_list(samples),
+    do: %{"node" => node, "samples" => samples}
+
+  @spec valid_container_stats?(term()) :: boolean()
+  def valid_container_stats?(%{"node" => node, "samples" => samples}),
+    do: is_binary(node) and node != "" and is_list(samples) and Enum.all?(samples, &valid_stats_sample?/1)
+
+  def valid_container_stats?(_payload), do: false
+
+  defp valid_stats_sample?(%{"id" => id, "name" => name, "sample" => sample}),
+    do: is_binary(id) and id != "" and is_binary(name) and name != "" and String.valid?(name) and is_map(sample)
+
+  defp valid_stats_sample?(_sample), do: false
 
   defp valid_changes?(%{
          "containers" => containers,

@@ -187,6 +187,13 @@ defmodule Exdock.Server.State.Storage.SettingsTest do
     assert %UserSettings{automation_enabled: true} = UserSettingsPersistence.load(user)
   end
 
+  # From the versions before metrics
+  test "import/1 accepts the former setting for container statistics and leaves metrics off" do
+    configuration = %Configuration{user_settings: %{"container_resources" => true, "automation_enabled" => true}}
+    assert {:ok, settings, _report} = Settings.import(configuration)
+    assert %{container_metrics: false, automation_enabled: true} = Settings.get(settings)
+  end
+
   test "import/1 treats omitted user settings as optional" do
     node = insert_known_node("known-import-node-without-user-settings")
 

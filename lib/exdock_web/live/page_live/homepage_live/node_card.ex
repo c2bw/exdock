@@ -72,7 +72,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
           </div>
         </dl>
         <p :if={!@resources_enabled?} class="text-xs text-low-visibility">
-          Resource monitoring is off. Turn on container resources in Settings to see load.
+          Metrics are off. Turn them on in the settings to see load.
         </p>
       </article>
 

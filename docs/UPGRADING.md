@@ -14,6 +14,9 @@ running in the meantime.
    curl -fsSLO "https://github.com/c2bw/exdock/releases/download/$TAG/compose.release.yml"
    ```
 
+   If you keep your own Compose file, add the volume `exdock_metrics:/metrics` to the
+   server. It holds the history of container metrics.
+
 4. Set the same version as `EXDOCK_RELEASE_TAG` in `.env`.
 5. Upgrade the server and its local agent:
 

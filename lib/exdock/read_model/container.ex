@@ -86,6 +86,15 @@ defmodule Exdock.ReadModel.Container do
     if Enum.all?(values, &is_number/1), do: Enum.sum(values), else: nil
   end
 
+  @doc "Bytes read and written, or received and sent, since the container started."
+  @spec resource_total(map(), :io | :net) :: non_neg_integer() | nil
+  def resource_total(resources, type) when type in [:io, :net] do
+    case latest_resources(resources) do
+      nil -> nil
+      record -> record |> Map.fetch!(type) |> Map.values() |> Enum.sum()
+    end
+  end
+
   @spec empty_resources() :: map()
   defdelegate empty_resources(), to: Extended
 

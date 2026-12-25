@@ -94,17 +94,17 @@ defmodule Exdock.ServerTest do
 
   test "state mutations emit terminal operation completion" do
     state = State.create()
-    current = Storage.Settings.get(state.settings).container_resources
+    current = Storage.Settings.get(state.settings).container_metrics
     operation_id = Ecto.UUID.generate()
 
     assert {:noreply, %State{} = updated_state} =
              Server.handle_cast(
-               {:command, operation_id, Mutation.user_setting!(:container_resources, not current),
+               {:command, operation_id, Mutation.user_setting!(:container_metrics, not current),
                 operation_kind: :change_user_setting},
                state
              )
 
-    assert Storage.Settings.get(updated_state.settings).container_resources == not current
+    assert Storage.Settings.get(updated_state.settings).container_metrics == not current
 
     assert_receive {:exdock_event, :operations, _revision,
                     %{

@@ -80,8 +80,8 @@ defmodule Exdock.Runtime.CommandTest do
   test "user setting constructors return validation errors" do
     assert Mutation.user_setting(:unknown, true) == {:error, {:unknown_user_setting, :unknown}}
 
-    assert Mutation.user_setting(:container_resources, :sometimes) ==
-             {:error, {:invalid_user_setting_value, :container_resources}}
+    assert Mutation.user_setting(:container_metrics, :sometimes) ==
+             {:error, {:invalid_user_setting_value, :container_metrics}}
   end
 
   test "typed constructors normalize settings before building mutations" do
@@ -89,8 +89,8 @@ defmodule Exdock.Runtime.CommandTest do
             %Mutation{
               domain: :settings,
               action: :user_setting,
-              data: %UserSetting{key: :container_resources, value: true}
-            }} = Mutation.user_setting("container_resources", "true")
+              data: %UserSetting{key: :container_metrics, value: true}
+            }} = Mutation.user_setting("container_metrics", "true")
   end
 
   test "typed constructors reject malformed collection members" do

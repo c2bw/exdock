@@ -9,12 +9,18 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 ### Added
 
 - Changes made outside Exdock, for example with the Docker command line or Portainer, now show up within a few seconds without a refresh. Stacks from Git notice them just as fast. This needs the new agent image; hosts with an older agent work as before and say so on the home page. Turn it off with "Live Docker updates" in the settings. The refresh buttons stay.
+- Metrics: turn them on in the settings to measure every running container each 10 seconds. All pages then show the current use without a refresh, the container list also shows the total disk and network use since each container started, and the new Metrics tab of a container shows charts of CPU, memory, disk, network, and processes, from the last 30 minutes up to 30 days. Disk and network can also be shown as the total for that time. Set `METRICS_INTERVAL_SECONDS` and `METRICS_RETENTION_DAYS` on the server to change how often containers are measured (10 seconds) and how long the history is kept (30 days). Metrics are off by default and need the new agent image.
 
 ### Fixed
 
 - A container that is removed and created again keeps its priority and update settings, even if Exdock refreshed the host in between.
 - The preview of a stack no longer says that containers would start when you stopped all of its services in Exdock. This needs the new agent image.
 - The preview of a takeover no longer says that stopped containers would start. A takeover leaves them stopped, and the preview now shows that.
+
+### Compatibility and migration
+
+- **"Metrics" replaces the setting "Container statistics" and is off after the upgrade, also if you had statistics on.** Until you turn it on, the pages show no CPU, memory, disk, or network use. Hosts with an older agent show none until you upgrade the agent.
+- The metrics history is stored in `/metrics`, outside the main database. **Add the volume `exdock_metrics:/metrics` to the server**, or take the new Compose file, before you turn it on. Without the volume, the history is lost when the server container is replaced.
 
 ## [0.3.0]
 

@@ -294,15 +294,23 @@
   gap: 0 0.5rem;
 }
 
-/* The widest table, "Outdated", needs about 92rem on one line, and the sidebar and
-   page gutters take another 21rem. Below that, both cells use two lines. */
-@media (min-width: 116rem) {
+/* The widest table, "Outdated", needs about 102rem on one line, and the sidebar and
+   page gutters take another 21rem. Below that, both cells use two lines. The other
+   tables have fewer columns and fit earlier. */
+@media (min-width: 125rem) {
   .container-build-comparison {
     flex-direction: row;
     gap: 0.25rem;
   }
 
-  .container-resource-metrics {
+  .container-group--outdated .container-resource-metrics {
+    width: 22.5rem;
+    grid-template-columns: 4rem 5rem 6rem 6rem;
+  }
+}
+
+@media (min-width: 116rem) {
+  .container-group:not(.container-group--outdated) .container-resource-metrics {
     width: 22.5rem;
     grid-template-columns: 4rem 5rem 6rem 6rem;
   }
@@ -316,6 +324,23 @@
   gap: 0.25rem;
   color: var(--text-high);
   letter-spacing: -0.035em;
+}
+
+.node-containers-table .container-total-heading,
+.container-total-cell {
+  text-align: right;
+}
+
+.container-total-heading > svg,
+.container-total-heading > [class*="hero-"] {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.container-total-cell {
+  color: var(--text-high);
+  letter-spacing: -0.035em;
+  white-space: nowrap;
 }
 
 .container-duration {

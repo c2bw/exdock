@@ -51,6 +51,9 @@ defmodule Exdock.Docker.Engine.Local do
   def stream_events(conn, consumer), do: Events.stream(conn, consumer)
 
   @impl true
-  def inventory_changes(conn, container_ids, index, retrieve_resources),
-    do: InventoryChanges.fetch(conn, container_ids, index, retrieve_resources)
+  def inventory_changes(conn, container_ids, index),
+    do: InventoryChanges.fetch(conn, container_ids, index)
+
+  @impl true
+  def container_stats(conn), do: Container.Stats.sample_all(conn)
 end

@@ -51,9 +51,18 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   Only agents that negotiated `events.v1` understand this message.
   """
-  @spec watch_docker(String.t(), boolean(), boolean(), GenServer.server()) :: :ok
-  def watch_docker(node, enabled?, retrieve_resources?, server \\ __MODULE__) when is_binary(node),
-    do: GenServer.cast(server, {:watch_docker, node, enabled?, retrieve_resources?})
+  @spec watch_docker(String.t(), boolean(), GenServer.server()) :: :ok
+  def watch_docker(node, enabled?, server \\ __MODULE__) when is_binary(node),
+    do: GenServer.cast(server, {:watch_docker, node, enabled?})
+
+  @doc """
+  Turns the periodic container statistics of an agent on or off.
+
+  Only agents that negotiated `stats.v1` understand this message.
+  """
+  @spec collect_stats(String.t(), boolean(), pos_integer(), GenServer.server()) :: :ok
+  def collect_stats(node, enabled?, interval_seconds, server \\ __MODULE__) when is_binary(node),
+    do: GenServer.cast(server, {:collect_stats, node, enabled?, interval_seconds})
 
   @spec connected_clients() :: %{String.t() => pid()}
   def connected_clients do
@@ -78,12 +87,20 @@ defmodule Exdock.Server.Connection.TCPServer do
   end
 
   @impl true
-  def handle_cast({:watch_docker, node, enabled?, retrieve_resources?}, %{server: server} = state) do
-    message = {:docker_events, Exdock.Protocol.Message.docker_events(enabled?, retrieve_resources?)}
+  def handle_cast({:watch_docker, node, enabled?}, state) do
+    message = {:docker_events, Exdock.Protocol.Message.docker_events(enabled?)}
+    send_setting(state, node, message, "live Docker updates")
+  end
 
-    # A disconnected agent is asked again when it returns.
+  def handle_cast({:collect_stats, node, enabled?, interval_seconds}, state) do
+    message = {:collect_stats, Exdock.Protocol.Message.collect_stats(enabled?, interval_seconds)}
+    send_setting(state, node, message, "container statistics")
+  end
+
+  # A disconnected agent is asked again when it returns.
+  defp send_setting(%{server: server} = state, node, message, label) do
     with {:error, reason} when reason != :not_connected <- NodeWire.Server.send(server, node, message) do
-      Logger.error("Failed to change live Docker updates of [#{node}]: #{inspect(reason)}")
+      Logger.error("Failed to change the #{label} of [#{node}]: #{inspect(reason)}")
     end
 
     {:noreply, state}
@@ -128,7 +145,13 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   defp native_ready(s, id) do
     with {:ok, conn} <- Map.fetch(s.native_ready, id), {:ok, metadata} <- Map.fetch(s.native_metadata, id) do
-      ClientLifecycle.ready(conn.identity, Map.put(metadata, "docker_events", "events.v1" in conn.capabilities))
+      metadata =
+        Map.merge(metadata, %{
+          "docker_events" => "events.v1" in conn.capabilities,
+          "container_stats" => "stats.v1" in conn.capabilities
+        })
+
+      ClientLifecycle.ready(conn.identity, metadata)
       %{s | native_metadata: Map.delete(s.native_metadata, id), native_ready: Map.delete(s.native_ready, id)}
     else
       _ -> s

@@ -12,7 +12,7 @@ defmodule Exdock.TestSupport.EventStreamEngine do
     stream(consumer, monitor)
   end
 
-  def inventory_changes(:connection, ids, index, _retrieve_resources) do
+  def inventory_changes(:connection, ids, index) do
     send(test(), {:inspect, self(), ids, index})
 
     receive do

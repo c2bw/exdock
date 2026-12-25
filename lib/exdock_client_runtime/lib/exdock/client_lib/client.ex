@@ -4,13 +4,13 @@ defmodule Exdock.ClientLib do
 
   Commands and progress updates are owned by `CommandDispatcher`; periodic
   resource batches are owned by `AsyncBatchScheduler`, and live Docker updates by
-  `DockerWatcher`. Keeping those mailboxes
+  `DockerWatcher` and periodic statistics by `StatsCollector`. Keeping those mailboxes
   separate prevents long command bursts from delaying polling state changes.
   """
 
   use Supervisor
 
-  alias Exdock.ClientLib.{Async, AsyncBatchScheduler, CommandDispatcher, DockerWatcher}
+  alias Exdock.ClientLib.{Async, AsyncBatchScheduler, CommandDispatcher, DockerWatcher, StatsCollector}
   alias Exdock.ClientLib.Jobs.Context
   alias Exdock.Protocol.Messages
 
@@ -32,7 +32,8 @@ defmodule Exdock.ClientLib do
     children = [
       {CommandDispatcher, {node, owner, executor, wire, execution_context}},
       {AsyncBatchScheduler, {node, owner, wire}},
-      {DockerWatcher, {node, owner, wire, execution_context}}
+      {DockerWatcher, {node, owner, wire, execution_context}},
+      {StatsCollector, {node, owner, execution_context}}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
@@ -45,6 +46,10 @@ defmodule Exdock.ClientLib do
   @doc "Turns live Docker updates on or off, as the server asked."
   @spec watch_docker(map()) :: :ok
   def watch_docker(settings) when is_map(settings), do: DockerWatcher.configure(settings)
+
+  @doc "Turns periodic statistics on or off, as the server asked."
+  @spec collect_stats(map()) :: :ok
+  def collect_stats(settings) when is_map(settings), do: StatsCollector.configure(settings)
 
   @doc "Adds a batch of asynchronous resource-sampling jobs."
   @spec add_async_batch(Async.Batch.t()) :: :ok

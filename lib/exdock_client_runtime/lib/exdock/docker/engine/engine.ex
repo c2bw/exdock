@@ -30,8 +30,11 @@ defmodule Exdock.Docker.Engine do
   @callback stream_events(connection(), pid()) :: {:error, term()}
 
   @doc "Finds what changed since the previous index. See `Exdock.ClientLib.InventoryChanges`."
-  @callback inventory_changes(connection(), [String.t()], map() | nil, boolean()) ::
+  @callback inventory_changes(connection(), [String.t()], map() | nil) ::
               {:ok, map() | :resync | nil, map()} | {:error, Error.t()}
+
+  @doc "Samples every running container once. See `Exdock.ClientLib.Container.Stats`."
+  @callback container_stats(connection()) :: result([map()])
 
   @spec adapter() :: module()
   def adapter do

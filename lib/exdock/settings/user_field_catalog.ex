@@ -13,7 +13,7 @@ defmodule Exdock.Settings.UserFieldCatalog do
     %{external: "pageload_node_refresh", field: :pageload_node_refresh, kind: :boolean, default: false},
     %{external: "live_updates", field: :live_updates, kind: :boolean, default: true},
     %{external: "rendering_statistics", field: :rendering_statistics, kind: :boolean, default: false},
-    %{external: "container_resources", field: :container_resources, kind: :boolean, default: false},
+    %{external: "container_metrics", field: :container_metrics, kind: :boolean, default: false},
     %{external: "gitops_enabled", field: :gitops_enabled, kind: :boolean, default: true},
     %{external: "automation_enabled", field: :automation_enabled, kind: :boolean, default: false},
     %{external: "auto_update_above", field: :auto_update_above, kind: :priority_threshold, default: 3},
@@ -29,7 +29,7 @@ defmodule Exdock.Settings.UserFieldCatalog do
           :pageload_node_refresh
           | :live_updates
           | :rendering_statistics
-          | :container_resources
+          | :container_metrics
           | :gitops_enabled
           | :automation_enabled
           | :auto_update_above

@@ -18,8 +18,9 @@ defmodule Exdock.Database.UserSettings do
   @type t :: %Database.UserSettings{
           user: String.t(),
           pageload_node_refresh: boolean(),
+          live_updates: boolean(),
           rendering_statistics: boolean(),
-          container_resources: boolean(),
+          container_metrics: boolean(),
           gitops_enabled: boolean(),
           automation_enabled: boolean(),
           auto_update_above: integer(),
@@ -31,8 +32,9 @@ defmodule Exdock.Database.UserSettings do
   @primary_key {:user, :string, autogenerate: false}
   schema "user_settings" do
     field :pageload_node_refresh, :boolean
+    field :live_updates, :boolean, default: true
     field :rendering_statistics, :boolean
-    field :container_resources, :boolean
+    field :container_metrics, :boolean, default: false
     field :gitops_enabled, :boolean, default: true
     field :automation_enabled, :boolean
     field :auto_update_above, :integer

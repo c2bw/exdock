@@ -28,6 +28,16 @@ defmodule Exdock.TestSupport.NativeAgent do
     {:noreply, test, [{:send, {:ready, ready}}, {:phase, :ready}]}
   end
 
+  def handle_message({:docker_events, settings}, _, test) do
+    send(test, {:docker_events, settings})
+    {:noreply, test}
+  end
+
+  def handle_message({:collect_stats, settings}, _, test) do
+    send(test, {:collect_stats, settings})
+    {:noreply, test}
+  end
+
   def handle_message({:command, command}, _, test) do
     send(test, {:command_accepted, command})
     {:noreply, test}

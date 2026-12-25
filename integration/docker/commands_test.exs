@@ -299,6 +299,92 @@ defmodule Exdock.DockerTest.CommandsTest do
     end
   end
 
+  defmodule PlainWire do
+    def encode_result("node_refresh", {containers, images}),
+      do: %{"containers" => %{"ok" => containers.ok}, "images" => %{"ok" => images.ok}}
+  end
+
+  # The watcher runs in this VM. A release agent runs its own.
+  @tag mode: :adapter
+  test "live updates report outside changes from the real event stream", %{context: context} do
+    alias Exdock.ClientLib.Jobs.Context
+
+    name = fixture!(context)
+    engine = Context.new(Exdock.Docker.Engine.Local)
+    start_supervised!({Exdock.ClientLib, {"docker-test-node", self(), nil, PlainWire, engine}})
+    on_exit(fn -> Application.delete_env(:exdock_client, Exdock.ClientLib.DockerWatcher) end)
+    Exdock.ClientLib.watch_docker(%{"enabled" => true})
+    assert_receive {:"$gen_cast", {:client_message, {:docker_change, %{"status" => "live"}}}}, 10_000
+
+    H.docker!(context, ["stop", name])
+    assert await_change!(fn change -> Enum.find(change["containers"], &(&1.name == name and not &1.is_running)) end)
+
+    H.docker!(context, ["tag", "fixture:a", "live-updates:new"])
+    assert await_change!(fn change -> Enum.find(change["images"], &("live-updates:new" in &1.tags)) end)
+    H.docker!(context, ["rmi", "live-updates:new"])
+    assert await_change!(fn change -> Enum.find(change["images"], &("live-updates:new" not in &1.tags)) end)
+
+    id = H.inspect!(context, name)["Id"]
+    H.docker!(context, ["rm", name])
+    assert await_change!(fn change -> id in change["removed_containers"] end)
+  end
+
+  @tag mode: :release
+  test "the server follows outside changes without a refresh", %{context: context} do
+    refreshes = Driver.refresh_count(context)
+    name = fixture!(context)
+    Driver.await_live_state!(context, name, "running")
+    H.docker!(context, ["stop", name])
+    Driver.await_live_state!(context, name, "stopped")
+    H.docker!(context, ["rm", name])
+    Driver.await_live_state!(context, name, "missing")
+    assert Driver.refresh_count(context) == refreshes
+  end
+
+  @tag mode: :adapter
+  test "periodic statistics come from the real stats of running containers", %{context: context} do
+    alias Exdock.ClientLib.{Jobs.Context, StatsCollector}
+
+    name = fixture!(context)
+    stopped = fixture!(context)
+    H.docker!(context, ["stop", stopped])
+    engine = Context.new(Exdock.Docker.Engine.Local)
+    start_supervised!({Exdock.ClientLib, {"docker-test-node", self(), nil, PlainWire, engine}})
+    on_exit(fn -> Application.delete_env(:exdock_client, StatsCollector) end)
+    Exdock.ClientLib.collect_stats(%{"enabled" => true, "interval_seconds" => 5})
+
+    for _round <- 1..2 do
+      assert_receive {:"$gen_cast", {:client_message, {:container_stats, message}}}, 15_000
+      assert Exdock.Protocol.Message.valid_container_stats?(message)
+      refute Enum.any?(message["samples"], &(&1["name"] == stopped))
+      assert %{"sample" => sample} = Enum.find(message["samples"], &(&1["name"] == name))
+      assert sample["cpu_stats"]["cpu_usage"]["total_usage"] > 0
+      assert sample["memory_stats"]["usage"] > 0
+      assert sample["pids_stats"]["current"] > 0
+      assert map_size(sample["networks"]) > 0
+    end
+  end
+
+  @tag mode: :release
+  test "the server stores metrics while the setting is on and keeps them afterwards", %{context: context} do
+    name = fixture!(context)
+    on_exit(fn -> Driver.collect_metrics!(context, false) end)
+    Driver.collect_metrics!(context, true)
+    series = Driver.await_metrics!(context, name)
+
+    # Everything is measured, except for the CPU limit that not every host reports.
+    for {field, points} <- series, field != "cpu_throttled_ns", do: assert(points > 0, "no points for #{field}")
+    assert H.docker!(context, ["exec", "suite-server", "ls", "/metrics"]) =~ "VERSION"
+
+    Driver.collect_metrics!(context, false)
+    assert Driver.await_metrics!(context, name)["pids"] >= series["pids"]
+  end
+
+  defp await_change!(find) do
+    assert_receive {:"$gen_cast", {:client_message, {:docker_change, %{"status" => "change", "changes" => change}}}}, 10_000
+    find.(change) || await_change!(find)
+  end
+
   defp fixture!(context, opts \\ []) do
     name = H.create!(context, opts)
     on_exit(fn -> H.remove!(context, name) end)

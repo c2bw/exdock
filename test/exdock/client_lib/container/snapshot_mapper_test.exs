@@ -27,6 +27,16 @@ defmodule Exdock.ClientLib.Container.SnapshotMapperTest do
            } = SnapshotMapper.from_inspect(summary, inspect)
   end
 
+  test "a container that stopped after it was listed is not running" do
+    inspect = %{
+      :Image => "sha256:image",
+      :Config => %{:Image => "example/app:latest"},
+      :State => %{:Status => "exited"}
+    }
+
+    assert %Container{is_running: false} = SnapshotMapper.from_inspect(summary(state: "running"), inspect)
+  end
+
   test "handles inspect responses without labels" do
     inspect = %{
       :Image => "sha256:image",

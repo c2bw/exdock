@@ -21,12 +21,19 @@ defmodule Exdock.Server.State.Storage.Containers.ConfigurationReloader do
     |> NodeStorage.containers_map()
     |> Enum.reduce(storage, fn {node, containers}, acc ->
       context = ImageContext.new(storage, node)
-      refreshed = reload_node(containers, context, tags, reload_settings?)
+      refreshed = reload_containers(containers, context, tags, reload_settings?)
       NodeStorage.put_containers(acc, node, refreshed)
     end)
   end
 
-  defp reload_node(containers, %ImageContext{} = context, %Storage.TagsInfo{} = tags, reload_settings?) do
+  @doc "Matches the containers of one node with its images and tags again."
+  @spec reload_node(NodeStorage.t(), String.t(), Storage.TagsInfo.t()) :: NodeStorage.t()
+  def reload_node(%NodeStorage{} = storage, node, %Storage.TagsInfo{} = tags) when is_binary(node) do
+    containers = NodeStorage.get_containers(storage, node)
+    NodeStorage.put_containers(storage, node, reload_containers(containers, ImageContext.new(storage, node), tags, false))
+  end
+
+  defp reload_containers(containers, %ImageContext{} = context, %Storage.TagsInfo{} = tags, reload_settings?) do
     Enum.flat_map(
       containers,
       &reload_container(&1, context, tags, reload_settings?)

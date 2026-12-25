@@ -49,7 +49,7 @@ defmodule Exdock.Client.Connection.Native.RuntimeBridge do
       else: deliver({:resource_sample, payload}, s)
   end
 
-  def handle_cast({:client_message, {kind, _} = message}, s) when kind in [:progress, :result],
+  def handle_cast({:client_message, {kind, _} = message}, s) when kind in [:progress, :result, :docker_change, :container_stats],
     do: deliver(message, s)
 
   def handle_info({:timeout, timer, :retry_resources}, %{resource_retry_timer: timer} = s) do
@@ -75,6 +75,11 @@ defmodule Exdock.Client.Connection.Native.RuntimeBridge do
 
       {:error, :busy} when kind == :resource_sample ->
         {:noreply, queue_resource(s, payload)}
+
+      # The next round follows within seconds.
+      {:error, :busy} when kind == :container_stats ->
+        Logger.debug("Dropping a round of container statistics because the connection is busy")
+        {:noreply, s}
 
       {:error, :busy} ->
         recover_overload(s)

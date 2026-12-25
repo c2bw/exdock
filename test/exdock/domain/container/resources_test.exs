@@ -1,5 +1,6 @@
 defmodule Exdock.Domain.Container.ResourcesTest do
-  use ExUnit.Case, async: true
+  # Changes the interval for all tests.
+  use ExUnit.Case, async: false
 
   alias DockerEngineAPI.Model
   alias Exdock.Domain.Container.Resources
@@ -15,6 +16,23 @@ defmodule Exdock.Domain.Container.ResourcesTest do
     assert record.available_memory == 4_294_967_296
     assert record.io == %{read: 300, write: 75}
     assert record.net == %{rx: 1500, tx: 350}
+  end
+
+  test "disk and network rates also work when containers are measured rarely" do
+    seconds = Application.fetch_env!(:exdock, :metrics_interval_seconds)
+    on_exit(fn -> Application.put_env(:exdock, :metrics_interval_seconds, seconds) end)
+    Application.put_env(:exdock, :metrics_interval_seconds, 600)
+
+    now = ~U[2026-06-30 16:00:00Z]
+    record = Resources.Record.new(stats_response())
+    older = %{record | time: DateTime.add(now, -601, :second)}
+    newer = %{record | time: now, net: %{rx: record.net.rx + 6_010, tx: record.net.tx}}
+
+    assert Resources.new()
+           |> Resources.add_record(older, now)
+           |> Resources.add_record(newer, now)
+           |> get_in([Access.key(:rates), Access.key(:net)]) ==
+             %{rx: 10, tx: 0}
   end
 
   test "record new/1 returns nil for invalid read timestamps" do

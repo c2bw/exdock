@@ -458,6 +458,63 @@ defmodule Exdock.DockerTest.Driver do
     )
   end
 
+  @doc "Counts how often the agent read the whole node."
+  def refresh_count(context) do
+    {logs, 0} = H.docker(context, ["logs", "suite-agent"], 10)
+    logs |> String.split("Refreshing Node -> fetching [Containers]") |> length() |> Kernel.-(1)
+  end
+
+  @doc "Waits until the server knows a state that it can only have learned from Docker events."
+  def await_live_state!(context, target, expected) do
+    expression = """
+    page = Exdock.Runtime.Coordinator.query({:node_page, "docker-test-node", []})
+    live = Exdock.Runtime.Coordinator.query({:page, [:nodes]}).nodes["docker-test-node"].live_updates
+    core = Enum.find_value(page.node.containers_core, fn {key, core} -> key.name == #{inspect(target)} && core end)
+    state = cond do
+      is_nil(core) -> "missing"
+      core.is_running -> "running"
+      true -> "stopped"
+    end
+    [live, state]
+    """
+
+    H.eventually!(
+      fn ->
+        case rpc(context, expression, 10) do
+          {:ok, ["live", ^expected]} -> {:ok, true}
+          _ -> false
+        end
+      end,
+      "live update of #{target} to #{expected}"
+    )
+  end
+
+  def collect_metrics!(context, enabled?) do
+    change = "Exdock.Runtime.Mutation.user_setting!(:container_metrics, #{enabled?})"
+    {:ok, "ok"} = rpc(context, "GenServer.call(Exdock.Runtime.Coordinator, {:commit_state_change, #{change}})", 10)
+  end
+
+  @doc "Waits for two stored samples and returns the number of points for each metric."
+  def await_metrics!(context, target) do
+    expression = """
+    case Exdock.ReadModel.container_metrics("docker-test-node", #{inspect(target)}, "30m") do
+      {:ok, history} -> Map.new(history.series, fn {name, series} -> {name, series.stretches |> Enum.concat() |> length()} end)
+      {:error, reason} -> %{"error" => inspect(reason)}
+    end
+    """
+
+    H.eventually!(
+      fn ->
+        case rpc(context, expression, 10) do
+          # A rate needs two samples.
+          {:ok, %{"disk_read_bytes" => points} = series} when points > 0 -> {:ok, series}
+          _ -> false
+        end
+      end,
+      "stored metrics of #{target}"
+    )
+  end
+
   def rpc(context, code, timeout),
     do: release_rpc(context, "suite-server", "exdock", "Jason", code, timeout)
 

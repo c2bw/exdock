@@ -87,6 +87,37 @@ unit.
 Missing or corrupt records are handled at the adapter/reconciliation boundary;
 they must not produce a partially published snapshot.
 
+### Live Docker updates
+
+Agents that offer the capability `events.v1` follow the events of their Docker
+Engine while the cluster-wide setting is on. `Exdock.Server.State.LiveUpdates`
+decides which agents do. These rules must hold:
+
+- A change goes through the same reconciliation and transaction as a node refresh.
+- The agent never inspects a change while a node refresh runs.
+- Whenever events may have been missed, a full node refresh follows.
+- A container that disappears and returns keeps its saved settings.
+- Live updates never replace the refresh button, the refresh when an agent
+  connects, or the periodic refresh of nodes with stacks from Git.
+
+### Metrics
+
+Agents that offer the capability `stats.v1` measure their running containers every
+`METRICS_INTERVAL_SECONDS`, 10 by default, while the cluster-wide setting is on. `Exdock.Metrics.Store` keeps the points
+in a TempoDB database next to SQLite for `METRICS_RETENTION_DAYS`, 30 by default.
+These rules must hold:
+
+- `Exdock.Metrics` lists the stored fields. A field never changes its name or type.
+- Counters are stored as Docker reports them. Rates and totals are made when
+  they are read.
+- The state owner never waits for the metrics database.
+- The numbers on the pages come from the same measurements, but from memory. A
+  refresh of a node never asks for statistics.
+- Charts read downsampled points. TempoDB selects them for one series at a time, so
+  every container ID has its own queries.
+- Exdock starts and runs without the metrics database. Points are then lost.
+- Turning the setting off keeps what is stored until it expires.
+
 ## Stacks from Git
 
 `Exdock.GitOps` owns everything that belongs to stacks from Git; the user guide is
@@ -194,6 +225,8 @@ phase. Application messages are explicit maps for:
 - `progress`
 - `result`
 - `resource_sample`
+- `docker_events`
+- `docker_change`
 
 The command allowlist is node refresh, container recreate/start/stop/restart/
 logs/resource sampling, image pull/delete, and stack deploy/preview/remove. A message cannot choose an

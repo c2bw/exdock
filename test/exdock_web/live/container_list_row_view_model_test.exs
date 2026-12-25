@@ -1,6 +1,8 @@
 defmodule ExdockWeb.ContainerListRowViewModelTest do
   use ExUnit.Case, async: true
 
+  alias Exdock.Domain.Container.Resources
+  alias Exdock.TestSupport.DockerStats
   alias ExdockWeb.TestFixtures.Container, as: ContainerFixture
   alias ExdockWeb.ContainersLive.ContainerListRow.ViewModel
 
@@ -84,6 +86,25 @@ defmodule ExdockWeb.ContainerListRowViewModelTest do
 
     later_input = %{input | clock_now: ~U[2026-01-01 01:05:00Z]}
     assert ViewModel.build(later_input).duration == "1h"
+  end
+
+  test "shows the total disk and network use only when there is some" do
+    totals = fn container ->
+      row = ViewModel.build(row_input(container, false))
+      {row.io_total, row.net_total}
+    end
+
+    now = ~U[2026-01-01 00:00:00Z]
+    unmeasured = ContainerFixture.read_model(name: "web", is_running: true, now: now, fetched_at: now)
+    record = Resources.Record.new(DockerStats.sample(now))
+
+    with_record = fn record ->
+      put_in(unmeasured.extended.resources, Resources.add_record(Resources.new(), record, now))
+    end
+
+    assert totals.(unmeasured) == {nil, nil}
+    assert totals.(with_record.(record)) == {"33 B", "303 B"}
+    assert totals.(with_record.(%{record | io: %{read: 0, write: 0}})) == {nil, "303 B"}
   end
 
   defp row_input(container, outdated?) do

@@ -59,6 +59,13 @@ defmodule Exdock.GitOps.EngineTest do
       refute_deploy()
     end
 
+    test "a change reported by a live agent is enough to act on", %{engine: engine} do
+      GitOpsRuntimeFake.put_containers("nas", [])
+      :ok = Exdock.Events.publish(:node_changes, %{node: "nas"})
+      settle(engine)
+      assert_deploy()
+    end
+
     test "a commit is deployed without a click", %{engine: engine, repo: repo} do
       deploy_first_version(engine)
       GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
@@ -246,7 +253,7 @@ defmodule Exdock.GitOps.EngineTest do
       assert %{status: :takeover, id: id} = stack(engine)
       assert {:error, :needs_takeover} = Engine.request(id, :manual, [], engine)
 
-      assert {:ok, preview} = Engine.preview(id, engine)
+      assert {:ok, preview} = Engine.preview(id, [], engine)
       assert_receive {:command, ^preview, %Command.Stack{action: :preview_stack}}
       succeed(engine, preview, "nas", %{"output" => "app Recreate"})
       assert %{status: :takeover, preview: {:ok, %{"output" => "app Recreate"}}} = stack(engine)

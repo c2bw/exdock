@@ -16,6 +16,7 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow do
   attr :extended, :any, required: true
   attr :is_outdated, :boolean, required: true
   attr :is_running, :boolean, required: true
+  attr :totals?, :boolean, default: true, doc: "whether the table has the columns of the totals"
   attr :clock_now, :any, required: true
 
   def render(assigns) do
@@ -80,6 +81,9 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow do
       <td class="container-resources-cell">
         <ResourcesCell.render metrics={@row.resources} />
       </td>
+
+      <td :if={@totals?} id={"#{@id}-io-total"} class="container-total-cell">{@row.io_total}</td>
+      <td :if={@totals?} id={"#{@id}-net-total"} class="container-total-cell">{@row.net_total}</td>
 
       <td class="container-duration-cell">
         <span class="container-duration">{@row.duration}</span>

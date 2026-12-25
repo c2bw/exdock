@@ -50,6 +50,8 @@ defmodule Exdock.Application do
         Supervisor.child_spec({Phoenix.PubSub, name: Exdock.PubSub}, id: Exdock.PubSub),
         Exdock.Repo,
         {ExdockWeb.LoginRateLimiter, Application.fetch_env!(:exdock, :login_rate_limit)},
+        # Before the server, so that it stops after the last points were sent.
+        metrics_child(),
         server_child(tcp_port, auth_key, ui_email, ui_psw),
         # Keep the endpoint last so dependencies such as PubSub and Repo are
         # ready before HTTP and LiveView traffic can arrive.
@@ -69,6 +71,11 @@ defmodule Exdock.Application do
   def config_change(changed, _new, removed) do
     ExdockWeb.Endpoint.config_change(changed, removed)
     :ok
+  end
+
+  defp metrics_child do
+    if Application.get_env(:exdock, :start_server, true),
+      do: {Exdock.Metrics.Store, path: Application.fetch_env!(:exdock, :metrics_path)}
   end
 
   defp server_child(tcp_port, auth_key, ui_email, ui_psw) do

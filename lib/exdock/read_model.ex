@@ -7,6 +7,8 @@ defmodule Exdock.ReadModel do
   """
 
   alias Exdock.NodeId
+  alias Exdock.Runtime.Coordinator
+  alias Exdock.Metrics.History
   alias Exdock.ReadModel.{PageSnapshot, Repository, RepositoryOverview}
 
   @type projection :: :nodes | :containers | :images | :repositories | :cluster_info
@@ -41,6 +43,32 @@ defmodule Exdock.ReadModel do
 
   @spec stack_history(integer()) :: [Exdock.GitOps.Deployment.t()]
   defdelegate stack_history(id), to: Exdock.GitOps, as: :history
+
+  @doc "Timeframes that `container_metrics/3` accepts, shortest first."
+  @spec metrics_timeframes() :: [History.timeframe()]
+  defdelegate metrics_timeframes(), to: History, as: :timeframes
+
+  @doc "Stored metrics of a container up to now."
+  @spec container_metrics(String.t(), String.t(), String.t()) :: {:ok, History.t()} | {:error, term()}
+  def container_metrics(node, container, timeframe_id) do
+    case History.timeframe(timeframe_id) do
+      {:ok, timeframe} -> History.fetch(node, container, timeframe)
+      :error -> {:error, :unknown_timeframe}
+    end
+  end
+
+  @doc "Says whether a node sends metrics: `:off` in the settings, or not supported by its agent."
+  @spec metrics_collection(String.t()) :: :on | :off | :unsupported | :disconnected
+  def metrics_collection(node) do
+    page = Coordinator.query({:page, [:nodes]})
+
+    case page.nodes[node] do
+      _node when not page.user_settings.container_metrics -> :off
+      %{metadata: %{"container_stats" => true}} -> :on
+      %{metadata: %{"container_stats" => false}} -> :unsupported
+      _offline -> :disconnected
+    end
+  end
 
   @spec repository_data([Repository.t()], String.t()) :: Repository.t()
   def repository_data(repositories, repository_url)

@@ -94,7 +94,10 @@ defmodule ExdockWeb.Commons.ContainerManager.Resources do
         <p class="mt-2 text-xs font-medium text-mid-visibility">No live metrics</p>
 
         <p class="mt-0.5 text-xs text-low-visibility">
-          {if(@core.is_running, do: "Waiting for the next sample", else: "Start the container to collect usage")}
+          {if(@core.is_running,
+            do: "Waiting for the next measurement. Metrics have to be on in the settings.",
+            else: "Start the container to collect usage"
+          )}
         </p>
       </div>
     <% end %>

@@ -14,9 +14,11 @@ defmodule Exdock.ClientLib.Container.SnapshotMapper do
       :Config => %{:Image => image_tag} = config
     } = inspect
 
-    summary
-    |> base_snapshot()
+    snapshot = base_snapshot(summary)
+
+    snapshot
     |> Map.merge(%{
+      is_running: running?(inspect, snapshot.is_running),
       stack_name: compose_project(config),
       image_tag: image_tag,
       image_id: image_id,
@@ -46,6 +48,10 @@ defmodule Exdock.ClientLib.Container.SnapshotMapper do
       resources: nil
     }
   end
+
+  # The container may have started or stopped since it was listed.
+  defp running?(%{State: %{Status: status}}, _listed) when is_binary(status), do: status == "running"
+  defp running?(_inspect, listed), do: listed
 
   defp normalize_name(names) do
     names

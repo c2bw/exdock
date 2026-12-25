@@ -49,6 +49,24 @@ defmodule Exdock.Server.Connection.TCPServerTest do
       assert {:error, :node_not_connected} = TCPServer.send_command("node-b", @job)
     end
 
+    test "asks a connected agent to follow Docker events", %{agents: agents} do
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", %{"docker_events" => true}}}, 3_000
+
+      :ok = TCPServer.watch_docker("node-b", true)
+      :ok = TCPServer.watch_docker("node-a", true)
+      assert_receive {:docker_events, settings}, 1_000
+      assert settings == %{"enabled" => true}
+    end
+
+    test "asks a connected agent to send statistics", %{agents: agents} do
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", %{"container_stats" => true}}}, 3_000
+
+      :ok = TCPServer.collect_stats("node-a", true, 10)
+      assert_receive {:collect_stats, %{"enabled" => true, "interval_seconds" => 10}}, 1_000
+    end
+
     test "an invalid command fails alone and keeps every agent connected", %{agents: agents} do
       start_agent(agents)
       assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000

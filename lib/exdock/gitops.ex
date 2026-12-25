@@ -86,8 +86,17 @@ defmodule Exdock.GitOps do
   @spec deploy(id()) :: reply()
   def deploy(stack_id), do: Engine.request(stack_id, :manual)
 
+  @doc "Shows what a deployment would change, or what `take_over/1` would."
   @spec preview(id()) :: reply()
-  def preview(stack_id), do: Engine.preview(stack_id)
+  def preview(stack_id) do
+    held =
+      case find_overview(stack_id) do
+        %{status: :takeover, existing: [_ | _] = containers} -> containers |> stopped_on_purpose() |> Enum.map(& &1.service)
+        _managed -> []
+      end
+
+    Engine.preview(stack_id, held: held)
+  end
 
   @doc """
   Lets Exdock replace containers that something else created.
@@ -98,7 +107,7 @@ defmodule Exdock.GitOps do
   def take_over(stack_id) do
     with %Stack{} = stack <- Store.stack(stack_id) || {:error, :not_found} do
       held = stack |> Store.holds() |> MapSet.new(& &1.container)
-      stopped = for container <- existing(stack_id), stopped_on_purpose?(container), container.name not in held, do: container
+      stopped = for container <- stopped_on_purpose(existing(stack_id)), container.name not in held, do: container
 
       # The engine can deploy as soon as it is asked, so it must know these before.
       Enum.each(stopped, &hold_container(stack, &1))
@@ -210,8 +219,15 @@ defmodule Exdock.GitOps do
   defp find_container(node, name), do: node |> Runtime.containers() |> Enum.find(&(&1.name == name))
 
   defp existing(stack_id) do
-    Enum.find_value(overview().stacks, [], &if(&1.id == stack_id, do: &1.existing))
+    case find_overview(stack_id) do
+      %{existing: [_ | _] = containers} -> containers
+      _none -> []
+    end
   end
+
+  defp find_overview(stack_id), do: Enum.find(overview().stacks, &(&1.id == stack_id))
+
+  defp stopped_on_purpose(containers), do: Enum.filter(containers, &stopped_on_purpose?/1)
 
   # One-shot services are expected to be stopped.
   defp stopped_on_purpose?(%{running?: false, restart: restart}), do: restart not in @finished_restart_policies

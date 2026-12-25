@@ -8,10 +8,11 @@ defmodule Exdock.Server.Connection.Protocol do
 
   alias Exdock.Protocol.Snapshot.{Container, Image}
   alias Exdock.Protocol.Message
+  alias Exdock.Protocol.Messages.{ContainerStats, DockerChange}
   alias Exdock.NodeId
   alias Exdock.Server.Connection.WireMessage
 
-  @spec validate_payload(:progress | :result | :resource_sample, term()) ::
+  @spec validate_payload(:progress | :result | :resource_sample | :docker_change | :container_stats, term()) ::
           {:ok, WireMessage.t()} | {:error, term()}
   def validate_payload(:progress, payload) do
     if Message.valid_progress?(payload), do: progress_message(payload), else: {:error, :invalid_progress}
@@ -23,6 +24,14 @@ defmodule Exdock.Server.Connection.Protocol do
 
   def validate_payload(:resource_sample, payload) do
     if Message.valid_resource_sample?(payload), do: resource_message(payload), else: {:error, :invalid_sample}
+  end
+
+  def validate_payload(:docker_change, payload) do
+    if Message.valid_docker_change?(payload), do: change_message(payload), else: {:error, :invalid_docker_change}
+  end
+
+  def validate_payload(:container_stats, payload) do
+    if Message.valid_container_stats?(payload), do: stats_message(payload), else: {:error, :invalid_container_stats}
   end
 
   defp progress_message(%{"id" => id, "kind" => kind, "node" => node, "data" => data}) do
@@ -72,6 +81,38 @@ defmodule Exdock.Server.Connection.Protocol do
   defp resource_message(%{"node" => node, "container_id" => id, "sample" => sample}) do
     with {:ok, node} <- NodeId.normalize(node) do
       {:ok, WireMessage.resource_sample(node, id, sample)}
+    end
+  end
+
+  defp stats_message(%{"node" => node, "samples" => samples}) do
+    with {:ok, node} <- NodeId.normalize(node) do
+      samples = Enum.map(samples, &%{id: &1["id"], name: &1["name"], sample: &1["sample"]})
+      {:ok, WireMessage.container_stats(node, %ContainerStats{node: node, samples: samples})}
+    end
+  end
+
+  @change_statuses %{"live" => :live, "down" => :down, "resync" => :resync}
+
+  defp change_message(%{"node" => node, "status" => "change", "changes" => changes}) do
+    with {:ok, node} <- NodeId.normalize(node),
+         {:ok, containers} <- decode_values(changes["containers"], &Container.from_wire/1),
+         {:ok, images} <- decode_values(changes["images"], &Image.from_wire/1) do
+      change = %DockerChange{
+        node: node,
+        status: :change,
+        containers: containers,
+        images: images,
+        removed_containers: changes["removed_containers"],
+        removed_images: changes["removed_images"]
+      }
+
+      {:ok, WireMessage.docker_change(node, change)}
+    end
+  end
+
+  defp change_message(%{"node" => node, "status" => status}) do
+    with {:ok, node} <- NodeId.normalize(node) do
+      {:ok, WireMessage.docker_change(node, %DockerChange{node: node, status: Map.fetch!(@change_statuses, status)})}
     end
   end
 

@@ -26,6 +26,16 @@ defmodule Exdock.Docker.Engine do
   @callback pull_image(connection(), String.t(), boolean(), atom() | nil, String.t() | nil) :: result(term())
   @callback delete_image(connection(), String.t()) :: result(term())
 
+  @doc "Sends Docker events to a process until the stream ends. See `Exdock.Docker.Local.Events`."
+  @callback stream_events(connection(), pid()) :: {:error, term()}
+
+  @doc "Finds what changed since the previous index. See `Exdock.ClientLib.InventoryChanges`."
+  @callback inventory_changes(connection(), [String.t()], map() | nil) ::
+              {:ok, map() | :resync | nil, map()} | {:error, Error.t()}
+
+  @doc "Samples every running container once. See `Exdock.ClientLib.Container.Stats`."
+  @callback container_stats(connection()) :: result([map()])
+
   @spec adapter() :: module()
   def adapter do
     case Application.fetch_env(:exdock, :docker_engine_adapter) do

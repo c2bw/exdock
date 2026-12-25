@@ -222,6 +222,19 @@ defmodule ExdockWeb.HomepageLiveTest do
     end
   end
 
+  test "one setting decides whether the cards show the use of a node", %{conn: conn} do
+    %{node: node} = seed_node()
+    card = "[id$=-resources].node-resources"
+    {:ok, view, _html} = live(conn, ~p"/")
+    refute has_element?(view, card)
+
+    change = Exdock.Runtime.Mutation.user_setting!(:container_metrics, true)
+    :ok = GenServer.call(Exdock.Runtime.Coordinator, {:commit_state_change, change})
+    {:ok, view, _html} = live(conn, ~p"/")
+    assert has_element?(view, "#node-cards", node)
+    assert has_element?(view, card)
+  end
+
   defp seed_node do
     node = "homepage-node-#{System.unique_integer([:positive])}"
 

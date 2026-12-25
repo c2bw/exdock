@@ -26,6 +26,7 @@ import {hooks as colocatedHooks} from "phoenix-colocated/exdock"
 import topbar from "../vendor/topbar"
 import {CollapsibleState} from "./collapsibleState.js"
 import {KeepDraft} from "./keepDraft.js"
+import {MetricChart} from "./metricChart.js"
 import {openModals} from "./openModals.js"
 import {RenderStatistics} from "./renderStatistics.js"
 import toggleThemeHook, {initializeTheme} from "../vendor/toggle_theme"
@@ -36,6 +37,7 @@ const hooks = {
   ...colocatedHooks,
   CollapsibleState,
   KeepDraft,
+  MetricChart,
   RenderStatistics,
   DarkThemeToggle: toggleThemeHook,
 }

@@ -19,7 +19,13 @@ defmodule Exdock.Server.NodeLifecycle do
       when is_binary(node) and is_map(metadata) and is_atom(handler) do
     node = NodeId.normalize!(node)
 
-    {state, effects} = state |> State.nodeup(node, metadata) |> Policy.connected(node)
+    {state, effects} =
+      state
+      |> State.nodeup(node, metadata)
+      |> State.LiveUpdates.connected(node)
+      |> State.MetricsCollection.connected(node)
+      |> Policy.connected(node)
+
     :ok = handler.run(effects)
     state
   end

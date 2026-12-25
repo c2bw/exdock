@@ -39,6 +39,7 @@ npm-debug.log
 # Database files
 *.db
 *.db-*
+/exdock_dev_metrics/
 
 # Ignore Windows executable for regctl
 /bin/regclient/regctl.exe

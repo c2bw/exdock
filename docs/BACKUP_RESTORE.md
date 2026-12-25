@@ -46,7 +46,9 @@ Include any custom Compose overrides in your secure backup. Backups contain
 credentials and sensitive configuration: restrict access and copy them to
 separate protected storage. The database archive and its matching
 `DB_VAULT_KEY` are both required for recovery. If you use encrypted
-files in Git, also keep a copy of `SOPS_AGE_KEY`. Exdock backups do not include
+files in Git, also keep a copy of `SOPS_AGE_KEY`. This
+backup leaves out the metrics history in `/metrics`; to keep it, archive that folder
+in the same way while Exdock is stopped. Exdock backups do not include
 application volumes or data belonging to managed containers.
 
 ## Restore into a separate volume

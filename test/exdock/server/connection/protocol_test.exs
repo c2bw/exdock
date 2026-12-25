@@ -20,6 +20,56 @@ defmodule Exdock.Server.Connection.ProtocolTest do
             }} = Protocol.validate_payload(:result, payload)
   end
 
+  test "round trips a Docker change and rejects malformed ones" do
+    container = %Exdock.Protocol.Snapshot.Container{
+      name: "web",
+      id: "container-id",
+      is_running: true,
+      image_id: "sha256:image",
+      inspect: %{"State" => %{}}
+    }
+
+    changes = %{
+      "containers" => [Exdock.Protocol.Snapshot.Container.to_wire(container)],
+      "images" => [],
+      "removed_containers" => ["old"],
+      "removed_images" => []
+    }
+
+    assert {:ok, %WireMessage{type: :docker_change, node: "node", data: change}} =
+             Protocol.validate_payload(:docker_change, Message.docker_change("node", "change", changes))
+
+    assert %{status: :change, containers: [%{name: "web"}], removed_containers: ["old"]} = change
+
+    assert {:ok, %WireMessage{data: %{status: :live}}} =
+             Protocol.validate_payload(:docker_change, Message.docker_change("node", "live"))
+
+    for invalid <- [
+          Message.docker_change("node", "change"),
+          %{Message.docker_change("node", "live") | "status" => "other"},
+          Message.docker_change("node", "change", %{changes | "removed_images" => [1]})
+        ] do
+      assert {:error, :invalid_docker_change} = Protocol.validate_payload(:docker_change, invalid)
+    end
+
+    broken = Message.docker_change("node", "change", %{changes | "containers" => [%{}]})
+    assert {:error, :invalid_container_snapshot} = Protocol.validate_payload(:docker_change, broken)
+  end
+
+  test "round trips container statistics and rejects malformed ones" do
+    sample = %{"id" => "container-id", "name" => "web", "sample" => %{"read" => "now"}}
+
+    assert {:ok, %WireMessage{type: :container_stats, node: "node", data: stats}} =
+             Protocol.validate_payload(:container_stats, Message.container_stats("node", [sample]))
+
+    assert stats.samples == [%{id: "container-id", name: "web", sample: %{"read" => "now"}}]
+
+    for invalid <- [%{sample | "name" => ""}, %{sample | "id" => 1}, %{sample | "sample" => nil}, %{}] do
+      payload = Message.container_stats("node", [invalid])
+      assert {:error, :invalid_container_stats} = Protocol.validate_payload(:container_stats, payload)
+    end
+  end
+
   test "round trips protocol-owned node refresh snapshot maps" do
     container = %Exdock.Protocol.Snapshot.Container{
       name: "web",

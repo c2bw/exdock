@@ -1,6 +1,7 @@
 defmodule Exdock.Domain.Container.Resources do
   alias Exdock.Domain.Container.Resources.Record
   alias Exdock.Domain.Container.Resources.Rates
+  alias Exdock.Metrics
 
   defstruct rates: %Rates{}, records: []
 
@@ -10,7 +11,7 @@ defmodule Exdock.Domain.Container.Resources do
         }
 
   @record_len 10
-  @record_seconds_cutoff 20
+  @least_seconds_cutoff 20
 
   @spec new() :: t()
   def new(), do: %__MODULE__{}
@@ -41,9 +42,12 @@ defmodule Exdock.Domain.Container.Resources do
   defp refresh_retained_samples(%__MODULE__{records: records} = resources, %DateTime{} = now) do
     # Keep only recent unique samples before recalculating rates; stale Docker
     # counters would distort throughput averages.
-    retained_records = Record.filter(records, now, @record_seconds_cutoff, @record_len)
+    retained_records = Record.filter(records, now, seconds_cutoff(), @record_len)
     %{resources | records: retained_records, rates: Rates.calculate(retained_records)}
   end
+
+  # Disk and network rates need two samples.
+  defp seconds_cutoff, do: max(@least_seconds_cutoff, 2 * Metrics.interval_seconds())
 
   @doc """
   Returns the latest record.

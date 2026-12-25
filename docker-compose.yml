@@ -18,6 +18,8 @@ services:
       TZ: "Etc/UTC" # Optional Timezone
       #LOKI_URL: "http://loki:3100" # Optional: URL of the Loki server.
       #GIT_CHECK_INTERVAL_SECONDS: "180" # Optional: how often Git is checked for new commits.
+      METRICS_INTERVAL_SECONDS: "${METRICS_INTERVAL_SECONDS:-10}" # How often containers are measured, from 5 to 3600 seconds.
+      METRICS_RETENTION_DAYS: "${METRICS_RETENTION_DAYS:-30}" # How many days the metrics history is kept, at least 1.
       #SOPS_AGE_KEY: "${SOPS_AGE_KEY}" # Optional: age key that decrypts secrets in Git.
       #GITHUB_API_TOKEN: "apitoken" # Optional: Github API token for higher limits.
     ports:
@@ -26,6 +28,8 @@ services:
     #network_mode: "host" # if you want to use the host network instead of port mapping
     volumes:
       - exdock_data:/data/db
+      - exdock_metrics:/metrics # History of container metrics
 
 volumes:
   exdock_data:
+  exdock_metrics:

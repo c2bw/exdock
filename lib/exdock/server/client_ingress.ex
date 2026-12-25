@@ -44,5 +44,7 @@ defmodule Exdock.Server.ClientIngress do
   defp message_node(%Messages.JobResult{result: %Jobs.Result{node: node}}), do: node
   defp message_node(%Messages.Update{node: node}), do: node
   defp message_node(%Messages.AsyncResult{node: node}), do: node
+  defp message_node(%Messages.DockerChange{node: node}), do: node
+  defp message_node(%Messages.ContainerStats{node: node}), do: node
   defp message_node(_message), do: nil
 end

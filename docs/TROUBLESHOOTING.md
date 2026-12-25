@@ -32,6 +32,9 @@ docker compose logs --tail=100 server client
 | `authentication_failed` although the key is right | The agent may have an incompatible release or an [invalid name](INSTALL.md#2-start-the-agent-on-the-new-host). Use [the same release](UPGRADING.md) for the server and all agents. |
 | `duplicate_identity` | Another agent with this `NODE_NAME` is connected. Give each host its own name. |
 | The agent stopped trying | It does not retry after a rejected login or an incompatible version. Correct the cause and restart the agent. |
+| A host shows "No live updates" | Its agent is too old. [Upgrade it](UPGRADING.md). Until then, use the refresh button. |
+| The Metrics tab stays empty | Turn on **Metrics** in the settings and wait for two measurements, 20 seconds by default. If the tab says that the agent is too old, [upgrade it](UPGRADING.md). If the server log says "Container metrics cannot be stored", the server cannot write to `/metrics`, or it is a network file system. |
+| A host shows "Live updates interrupted" | The agent lost the event stream of Docker and opens it again by itself. If this stays, read the agent's log and check that Docker runs. |
 | The agent cannot use Docker | Mount `/var/run/docker.sock`. The agent grants its user access to the socket by itself. |
 
 ## Containers and data

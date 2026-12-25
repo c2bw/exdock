@@ -21,6 +21,10 @@ defmodule Exdock.Server.State.Effects do
           | {:job_result, Jobs.Result.t()}
           | {:server_command, term(), keyword()}
           | {:container_status, Exdock.Server.State.ContainerStatus.transition()}
+          | {:watch_docker, String.t(), boolean()}
+          | {:collect_stats, String.t(), boolean(), pos_integer()}
+          | {:store_metrics, [Exdock.Metrics.Sample.point()]}
+          | {:node_changed, String.t()}
           | {:log, Logger.level(), String.t()}
           | {:log_entry, AppendEntry.t()}
           | {:notify_image_tag, TagInfo.t()}

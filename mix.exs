@@ -102,6 +102,9 @@ defmodule Exdock.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:regc, "~> 0.0.2"},
+      # A build tool of native dependencies: snappyrex asks for 0.36, vortex for 0.38.
+      {:rustler, "~> 0.38.0", override: true, runtime: false},
+      {:tempo_db, "~> 0.1.0"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
   end

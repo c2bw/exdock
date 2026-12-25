@@ -82,7 +82,7 @@ docker run -d --name exdock-agent --restart unless-stopped \
   --env-file .env.agent \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/exdock/stacks:/opt/exdock/stacks \
-  ghcr.io/c2bw/exdock_client:v0.3.0
+  ghcr.io/c2bw/exdock_client:v0.3.1
 ```
 
 The host appears in the dashboard after a few seconds. If it does not, look at
@@ -121,3 +121,7 @@ docker build -f lib/exdock_client/Dockerfile -t exdock-agent:local .
   protect them as well.
 - The database is in the volume `exdock_exdock_data`. If you use a folder instead,
   the unprivileged user of the server must be able to write to it.
+- The metrics history is in the volume `exdock_exdock_metrics`, about 10 MB for each
+  container that ran for 30 days with the default settings. It stays empty until you turn on **Metrics**
+  in the settings. It must be on a local disk. [Two settings](CONFIGURATION.md#common-server-settings)
+  control how often containers are measured and how long the history is kept.

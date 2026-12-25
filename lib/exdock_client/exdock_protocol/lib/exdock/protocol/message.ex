@@ -68,4 +68,50 @@ defmodule Exdock.Protocol.Message do
     do: is_binary(node) and node != "" and is_binary(id) and id != ""
 
   def valid_resource_sample?(_payload), do: false
+
+  @change_statuses ~w(live down resync change)
+
+  @doc "Turns the live Docker updates of an agent on or off."
+  @spec docker_events(boolean(), boolean()) :: map()
+  def docker_events(enabled, retrieve_resources) when is_boolean(enabled) and is_boolean(retrieve_resources),
+    do: %{"enabled" => enabled, "retrieve_resources" => retrieve_resources}
+
+  @spec valid_docker_events?(term()) :: boolean()
+  def valid_docker_events?(%{"enabled" => enabled, "retrieve_resources" => resources}),
+    do: is_boolean(enabled) and is_boolean(resources)
+
+  def valid_docker_events?(_payload), do: false
+
+  @doc """
+  Reports the state of the live Docker updates of an agent.
+
+  - `live`: the event stream is open, the server needs one full refresh
+  - `down`: the event stream is closed
+  - `resync`: too much changed at once, the server needs a full refresh
+  - `change`: the containers and images that changed
+  """
+  @spec docker_change(String.t(), String.t(), map() | nil) :: map()
+  def docker_change(node, status, changes \\ nil) when is_binary(node) and status in @change_statuses,
+    do: %{"node" => node, "status" => status, "changes" => changes}
+
+  @spec valid_docker_change?(term()) :: boolean()
+  def valid_docker_change?(%{"node" => node, "status" => "change", "changes" => changes}),
+    do: is_binary(node) and node != "" and valid_changes?(changes)
+
+  def valid_docker_change?(%{"node" => node, "status" => status, "changes" => nil}),
+    do: is_binary(node) and node != "" and status in ["live", "down", "resync"]
+
+  def valid_docker_change?(_payload), do: false
+
+  defp valid_changes?(%{
+         "containers" => containers,
+         "images" => images,
+         "removed_containers" => removed_containers,
+         "removed_images" => removed_images
+       }),
+       do: is_list(containers) and is_list(images) and ids?(removed_containers) and ids?(removed_images)
+
+  defp valid_changes?(_changes), do: false
+
+  defp ids?(ids), do: is_list(ids) and Enum.all?(ids, &(is_binary(&1) and &1 != ""))
 end

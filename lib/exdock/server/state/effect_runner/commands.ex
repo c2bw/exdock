@@ -9,4 +9,7 @@ defmodule Exdock.Server.State.EffectRunner.Commands do
 
   def run(%State{}, {:server_command, command, opts}) when is_list(opts),
     do: Coordinator.command(nil, command, opts)
+
+  def run(%State{}, {:watch_docker, node, enabled?, retrieve_resources?}),
+    do: Exdock.Server.Connection.TCPServer.watch_docker(node, enabled?, retrieve_resources?)
 end

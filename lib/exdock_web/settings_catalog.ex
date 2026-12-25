@@ -10,6 +10,8 @@ defmodule ExdockWeb.SettingsCatalog do
   alias Exdock.Settings.UserFieldCatalog
 
   @dashboard_toggles [
+    {:live_updates, "Live Docker updates", "change_user_settings",
+     "Show changes as soon as Docker reports them. Needs an up-to-date agent on each node."},
     {:pageload_node_refresh, "Refresh nodes on page load", "change_user_settings",
      "Ask every node for its containers when you open a page."},
     {:container_resources, "Container statistics", "change_user_settings", "Show the CPU and memory use of each container."},

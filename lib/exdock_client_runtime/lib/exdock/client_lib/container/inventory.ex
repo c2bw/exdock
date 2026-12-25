@@ -64,7 +64,10 @@ defmodule Exdock.ClientLib.Container.Inventory do
   defp collect_result({:ok, {:error, error, container}}, acc),
     do: %{acc | errored: [{error, container} | acc.errored]}
 
-  defp fetch_container(conn, %{:Id => id} = summary, retrieve_resources) do
+  @doc "Inspects one listed container."
+  @spec fetch_container(Exdock.Docker.Engine.connection(), map(), boolean()) ::
+          {:ok, snapshot()} | {:error, Error.t(), snapshot()}
+  def fetch_container(conn, %{:Id => id} = summary, retrieve_resources) do
     case Docker.Local.Container.inspect(conn, id) do
       {:ok, inspect} ->
         snapshot = SnapshotMapper.from_inspect(summary, inspect)

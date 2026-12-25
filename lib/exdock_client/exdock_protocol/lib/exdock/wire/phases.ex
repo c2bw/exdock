@@ -5,7 +5,11 @@ defmodule Exdock.Wire.Phases do
       ready: :ready,
       states: %{
         initializing: %{incoming: [:ready], outgoing: [:runtime_bundle], next: [:ready]},
-        ready: %{incoming: [:progress, :result, :resource_sample], outgoing: [:command], next: []}
+        ready: %{
+          incoming: [:progress, :result, :resource_sample, :docker_change],
+          outgoing: [:command, :docker_events],
+          next: []
+        }
       }
     ]
 
@@ -15,7 +19,11 @@ defmodule Exdock.Wire.Phases do
       ready: :ready,
       states: %{
         initializing: %{incoming: [:runtime_bundle], outgoing: [:ready], next: [:ready]},
-        ready: %{incoming: [:command], outgoing: [:progress, :result, :resource_sample], next: []}
+        ready: %{
+          incoming: [:command, :docker_events],
+          outgoing: [:progress, :result, :resource_sample, :docker_change],
+          next: []
+        }
       }
     ]
 end

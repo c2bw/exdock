@@ -12,7 +12,7 @@ defmodule Exdock.Events do
   alias Exdock.Runtime.EventCatalog
 
   @topic_prefix "exdock:"
-  @type topic :: :operations | :stacks | EventCatalog.topic() | {:node, String.t()}
+  @type topic :: :operations | :stacks | :node_changes | EventCatalog.topic() | {:node, String.t()}
   @type event :: {:exdock_event, topic(), non_neg_integer(), term()}
 
   @spec subscribe() :: :ok | {:error, term()}

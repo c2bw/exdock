@@ -13,6 +13,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
   attr :node_settings, :any, required: true
   attr :node_metadata, :map, required: true
   attr :node_last_fetch, :any, required: true
+  attr :live_updates, :atom, default: nil
   attr :node_info, :map, required: true
   attr :containers_core, :map, required: true
   attr :containers_extended, :map, required: true
@@ -30,6 +31,7 @@ defmodule ExdockWeb.Commons.NodeHeader do
             node_metadata: assigns.node_metadata,
             node_settings: assigns.node_settings,
             containers_extended: assigns.containers_extended,
+            live_updates: assigns.live_updates,
             clock_now: assigns.clock_now,
             fetch_staleness: Datetime.elapsed_to_staleness(assigns.node_last_fetch, assigns.clock_now),
             since_last_fetch: Datetime.elapsed_since(assigns.node_last_fetch, assigns.clock_now)

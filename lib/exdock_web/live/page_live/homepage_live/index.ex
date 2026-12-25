@@ -56,7 +56,7 @@ defmodule ExdockWeb.HomepageLive.Index do
         fleet={@homepage_presentation.fleet}
         indicators={
           Map.new(@homepage_presentation.node_rows, fn {nodename, node_info} ->
-            {nodename, ViewModel.indicators(node_info, Datetime.get_node_last_fetch(@nodes, nodename), @page_clock_now)}
+            {nodename, ViewModel.indicators(node_info, Map.get(@nodes, nodename), @page_clock_now)}
           end)
         }
       />
@@ -68,6 +68,7 @@ defmodule ExdockWeb.HomepageLive.Index do
           nodename={nodename}
           node_settings={Configuration.node_settings(@server_configuration, nodename)}
           node_last_fetch={Datetime.get_node_last_fetch(@nodes, nodename)}
+          live_updates={get_in(@nodes, [nodename, Access.key(:live_updates)])}
           node_info={node_info}
           cells={Presentation.cells(@homepage_presentation, nodename)}
           resource_rows={Map.get(@homepage_presentation.resource_rows, nodename, [])}

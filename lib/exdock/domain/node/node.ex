@@ -7,6 +7,7 @@ defmodule Exdock.Domain.Node do
   - `fetched_at`: date when the node data was last fetched
   - `metadata`: live metadata reported by the connected agent
   - `settings`: node settings
+  - `live_updates`: state of the live Docker updates, only known while connected
   """
   alias Exdock.Domain.Node
 
@@ -14,15 +15,26 @@ defmodule Exdock.Domain.Node do
     :node,
     :fetched_at,
     :settings,
-    metadata: %{}
+    metadata: %{},
+    live_updates: :off
   ]
 
   @type t :: %__MODULE__{
           node: String.t(),
           fetched_at: DateTime.t() | nil,
           metadata: map(),
-          settings: Node.Settings.t()
+          settings: Node.Settings.t(),
+          live_updates: live_updates()
         }
+
+  @typedoc """
+  - `:off`: turned off in the settings
+  - `:unsupported`: the agent is too old
+  - `:starting`: the agent was asked to follow Docker events
+  - `:live`: changes arrive as they happen
+  - `:down`: the agent lost the event stream and tries again
+  """
+  @type live_updates :: :off | :unsupported | :starting | :live | :down
 
   @spec new(String.t(), DateTime.t(), Node.Settings.t()) :: t()
   def new(node, %DateTime{} = fetched_at, %Node.Settings{} = settings) do

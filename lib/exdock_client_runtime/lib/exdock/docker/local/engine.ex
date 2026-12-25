@@ -5,7 +5,8 @@ defmodule Exdock.Docker.Engine.Local do
 
   @behaviour Exdock.Docker.Engine
 
-  alias Exdock.ClientLib.{Container, Image}
+  alias Exdock.ClientLib.{Container, Image, InventoryChanges}
+  alias Exdock.Docker.Local.Events
 
   @impl true
   def connect, do: DockerEngineAPI.Connection.new()
@@ -45,4 +46,11 @@ defmodule Exdock.Docker.Engine.Local do
 
   @impl true
   def delete_image(conn, id), do: Image.delete(conn, id)
+
+  @impl true
+  def stream_events(conn, consumer), do: Events.stream(conn, consumer)
+
+  @impl true
+  def inventory_changes(conn, container_ids, index, retrieve_resources),
+    do: InventoryChanges.fetch(conn, container_ids, index, retrieve_resources)
 end

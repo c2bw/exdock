@@ -46,7 +46,7 @@ defmodule Exdock.Server.Connection.Native.Handler do
     end
   end
 
-  def validate_message(name, payload, _, _) when name in [:progress, :result, :resource_sample],
+  def validate_message(name, payload, _, _) when name in [:progress, :result, :resource_sample, :docker_change],
     do: Protocol.validate_payload(name, payload)
 
   def handle_message({:ready, metadata}, conn, s) do
@@ -59,6 +59,9 @@ defmodule Exdock.Server.Connection.Native.Handler do
 
   def validate_outgoing(:command, p, _, _),
     do: if(Message.valid_command?(p), do: {:ok, p}, else: {:error, :invalid_command})
+
+  def validate_outgoing(:docker_events, p, _, _),
+    do: if(Message.valid_docker_events?(p), do: {:ok, p}, else: {:error, :invalid_docker_events})
 
   def validate_outgoing(:runtime_bundle, p, _, _), do: {:ok, p}
 

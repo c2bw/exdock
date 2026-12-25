@@ -59,6 +59,13 @@ defmodule Exdock.GitOps.EngineTest do
       refute_deploy()
     end
 
+    test "a change reported by a live agent is enough to act on", %{engine: engine} do
+      GitOpsRuntimeFake.put_containers("nas", [])
+      :ok = Exdock.Events.publish(:node_changes, %{node: "nas"})
+      settle(engine)
+      assert_deploy()
+    end
+
     test "a commit is deployed without a click", %{engine: engine, repo: repo} do
       deploy_first_version(engine)
       GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})

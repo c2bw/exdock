@@ -6,8 +6,13 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ## [Unreleased]
 
+### Added
+
+- Changes made outside Exdock, for example with the Docker command line or Portainer, now show up within a few seconds without a refresh. Stacks from Git notice them just as fast. This needs the new agent image; hosts with an older agent work as before and say so on the home page. Turn it off with "Live Docker updates" in the settings. The refresh buttons stay.
+
 ### Fixed
 
+- A container that is removed and created again keeps its priority and update settings, even if Exdock refreshed the host in between.
 - The preview of a stack no longer says that containers would start when you stopped all of its services in Exdock. This needs the new agent image.
 - The preview of a takeover no longer says that stopped containers would start. A takeover leaves them stopped, and the preview now shows that.
 

@@ -106,6 +106,7 @@ defmodule Exdock.GitOps.Engine do
     with :ok <- Jobs.subscribe(),
          :ok <- Events.subscribe(:operations),
          :ok <- Events.subscribe(:settings),
+         :ok <- Events.subscribe(:node_changes),
          :ok <- Phoenix.PubSub.subscribe(Exdock.PubSub, "nodechange") do
       {:ok, state, {:continue, :start}}
     else
@@ -206,6 +207,10 @@ defmodule Exdock.GitOps.Engine do
       when is_binary(node) do
     {:noreply, state |> observe(node) |> evaluate() |> publish()}
   end
+
+  # Its agent follows Docker events and reported a change by itself
+  def handle_info({:exdock_event, :node_changes, _revision, %{node: node}}, state),
+    do: {:noreply, state |> observe(node) |> evaluate() |> publish()}
 
   def handle_info(%Jobs.Event{type: :job_message, message: %{id: id, message: text}}, state) when is_binary(text) do
     case state.operations do

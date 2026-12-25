@@ -18,9 +18,15 @@ sequenceDiagram
   Note over A: validate and load modules
   A->>S: ready
   Note over S: check digest, mark host online
+  opt agent offers events.v1
+    S->>A: docker_events: on or off
+  end
   S->>A: command: node_refresh
   A->>S: result: containers and images
   A-->>S: resource_sample, if enabled
+  loop while live updates are on
+    A-->>S: docker_change
+  end
   loop every 10 seconds
     A-->>S: heartbeat
   end
@@ -37,7 +43,7 @@ allowed in `Exdock.Wire.Phases`.
 | --- | --- |
 | Protocol | `exdock.agent`, version `1` |
 | Payloads | Erlang external terms, decoded in safe mode and then validated |
-| Capabilities | `jobs.v1` (required), `metrics.v1` |
+| Capabilities | `jobs.v1` (required), `metrics.v1`, `events.v1` |
 | Largest message | 16 MiB |
 | Simultaneous handshakes | 128 |
 | Deadlines | TLS 5 seconds, authentication 10 seconds, `ready` 35 seconds |
@@ -60,6 +66,8 @@ belong to Exdock:
 | 4 | `progress` | Agent | Ready |
 | 5 | `result` | Agent | Ready |
 | 6 | `resource_sample` | Agent | Ready |
+| 7 | `docker_events` | Server, only to agents with `events.v1` | Ready |
+| 8 | `docker_change` | Agent, only after `docker_events` | Ready |
 
 A message that is not allowed in the current phase closes the connection.
 
@@ -164,6 +172,7 @@ Only after `ready` is accepted does the server:
 - publish node-up events;
 - restore any persisted node state;
 - attach the reported metadata to the connected node's in-memory state;
+- ask the agent to follow Docker events, if it offers `events.v1`;
 - enqueue a hidden live Docker refresh.
 
 Agent metadata is live-only. It is removed when the node disconnects and is not
@@ -247,6 +256,38 @@ samples roughly three seconds apart:
   "sample" => docker_container_stats
 }
 ```
+
+## Live Docker updates
+
+With **Live Docker updates** turned on, the server sends `docker_events` when an
+agent connects and whenever the setting changes:
+
+```elixir
+%{"enabled" => true, "retrieve_resources" => true_or_false}
+```
+
+The agent then follows the `/events` stream of its Docker Engine. It collects events
+for half a second, or two seconds at most, inspects what they name, and answers with
+`docker_change`:
+
+```elixir
+%{
+  "node" => "<node name>",
+  "status" => "live" | "change" | "resync" | "down",
+  "changes" => nil_or_changes
+}
+```
+
+| Status | Meaning | The server |
+| --- | --- | --- |
+| `live` | The stream is open | Refreshes the node once, for everything that happened before |
+| `change` | `changes` has `containers`, `images`, `removed_containers`, and `removed_images` | Replaces only these, saves, and publishes |
+| `resync` | More than 25 items changed, or one could not be inspected | Refreshes the whole node |
+| `down` | The stream ended; the agent opens it again after 1 to 30 seconds | Shows this until the next `live` |
+
+An inspection never overlaps a node refresh on the agent, so older data cannot
+replace newer data. While a node is `live`, the server skips the refresh after a
+container action. An agent without `events.v1` stays connected and works as before.
 
 ## Steady-state commands
 

@@ -4,14 +4,14 @@ defmodule Exdock.Server.Connection.ClientMessageAdapter do
   """
 
   alias Exdock.Protocol.Command
-  alias Exdock.Protocol.Messages.{AsyncResult, JobResult, Update}
+  alias Exdock.Protocol.Messages.{AsyncResult, DockerChange, JobResult, Update}
   alias Exdock.Server.Connection.WireMessage
   alias Exdock.Server.Jobs.{Job, Result}
 
   @type error :: :invalid_wire_message | {:unknown_command, String.t()}
 
   @spec to_internal(WireMessage.t()) ::
-          {:ok, AsyncResult.t() | Update.t()} | {:error, error()}
+          {:ok, AsyncResult.t() | DockerChange.t() | Update.t()} | {:error, error()}
 
   def to_internal(%WireMessage{type: :progress, id: id, kind: kind, node: node, data: data}) do
     with {:ok, name} <- internal_command(kind) do
@@ -22,6 +22,8 @@ defmodule Exdock.Server.Connection.ClientMessageAdapter do
   def to_internal(%WireMessage{type: :resource_sample, id: id, node: node, data: sample}) do
     {:ok, AsyncResult.new(node, :container_resources, id, sample)}
   end
+
+  def to_internal(%WireMessage{type: :docker_change, data: %DockerChange{} = change}), do: {:ok, change}
 
   def to_internal(%WireMessage{}), do: {:error, :invalid_wire_message}
 

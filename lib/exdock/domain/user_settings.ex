@@ -23,6 +23,7 @@ defmodule Exdock.Domain.UserSettings do
   @type t :: %__MODULE__{
           user: String.t(),
           pageload_node_refresh: boolean(),
+          live_updates: boolean(),
           rendering_statistics: boolean(),
           container_resources: boolean(),
           gitops_enabled: boolean(),

@@ -87,6 +87,19 @@ unit.
 Missing or corrupt records are handled at the adapter/reconciliation boundary;
 they must not produce a partially published snapshot.
 
+### Live Docker updates
+
+Agents that offer the capability `events.v1` follow the events of their Docker
+Engine while the cluster-wide setting is on. `Exdock.Server.State.LiveUpdates`
+decides which agents do. These rules must hold:
+
+- A change goes through the same reconciliation and transaction as a node refresh.
+- The agent never inspects a change while a node refresh runs.
+- Whenever events may have been missed, a full node refresh follows.
+- A container that disappears and returns keeps its saved settings.
+- Live updates never replace the refresh button, the refresh when an agent
+  connects, or the periodic refresh of nodes with stacks from Git.
+
 ## Stacks from Git
 
 `Exdock.GitOps` owns everything that belongs to stacks from Git; the user guide is
@@ -194,6 +207,8 @@ phase. Application messages are explicit maps for:
 - `progress`
 - `result`
 - `resource_sample`
+- `docker_events`
+- `docker_change`
 
 The command allowlist is node refresh, container recreate/start/stop/restart/
 logs/resource sampling, image pull/delete, and stack deploy/preview/remove. A message cannot choose an

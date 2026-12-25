@@ -25,7 +25,7 @@ defmodule Exdock.Server.State.ClientMessages.ContainerJobs do
         %DateTime{}
       )
       when action in @mutating_actions do
-    {state, complete_mutating_job(action, job_id, node, data, error)}
+    {state, complete_mutating_job(state, action, job_id, node, data, error)}
   end
 
   def reduce(
@@ -71,20 +71,20 @@ defmodule Exdock.Server.State.ClientMessages.ContainerJobs do
     {state, effects}
   end
 
-  defp complete_mutating_job(_action, job_id, node, data, nil) do
-    [schedule_post_mutation_refresh(node), job_result(job_id, node, data, nil)]
+  defp complete_mutating_job(state, _action, job_id, node, data, nil) do
+    post_mutation_refresh(state, node) ++ [job_result(job_id, node, data, nil)]
   end
 
-  defp complete_mutating_job(action, job_id, node, data, error) do
-    [
-      log_mutation_failure(action, node, data, error),
-      schedule_post_mutation_refresh(node),
-      job_result(job_id, node, data, error)
-    ]
+  defp complete_mutating_job(state, action, job_id, node, data, error) do
+    [log_mutation_failure(action, node, data, error)] ++
+      post_mutation_refresh(state, node) ++ [job_result(job_id, node, data, error)]
   end
 
-  defp schedule_post_mutation_refresh(node) when is_binary(node) do
-    {:server_command, Command.Cluster.refresh_node(node, :no), delay: @post_mutation_refresh_delay_ms}
+  # An agent that follows Docker events reports the outcome by itself.
+  defp post_mutation_refresh(%State{} = state, node) when is_binary(node) do
+    if State.LiveUpdates.status(state, node) == :live,
+      do: [],
+      else: [{:server_command, Command.Cluster.refresh_node(node, :no), delay: @post_mutation_refresh_delay_ms}]
   end
 
   defp job_result(job_id, node, data, error) do

@@ -1,6 +1,7 @@
 defmodule Exdock.Server.State.EffectRunner.Broadcast do
   @moduledoc false
 
+  alias Exdock.Events
   alias Exdock.Server.Broadcast
   alias Exdock.Server.State
   alias Exdock.Server.State.ConfigurationProjection
@@ -34,4 +35,7 @@ defmodule Exdock.Server.State.EffectRunner.Broadcast do
   end
 
   def run(%State{}, {:broadcast_projection, :server_configuration}), do: :ok
+
+  def run(%State{revision: revision}, {:node_changed, node}),
+    do: Events.publish(:node_changes, revision, %{node: node})
 end

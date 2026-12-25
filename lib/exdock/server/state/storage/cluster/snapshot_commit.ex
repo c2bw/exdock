@@ -7,6 +7,7 @@ defmodule Exdock.Server.State.Storage.Cluster.SnapshotCommit do
   untouched.
   """
 
+  alias Exdock.Protocol.Messages.DockerChange
   alias Exdock.Protocol.Snapshot, as: Client
   alias Exdock.Server.State.Storage
   alias Exdock.Server.State.Storage.Cluster.{Persistence, Reconciliation}
@@ -48,7 +49,7 @@ defmodule Exdock.Server.State.Storage.Cluster.SnapshotCommit do
     |> commit()
   end
 
-  @doc "Builds the reconciled projection and its durable delta without performing I/O."
+  @doc "Builds the reconciled projection and its durable delta without writing anything."
   @spec prepare(
           cluster_projection(),
           String.t(),
@@ -82,6 +83,18 @@ defmodule Exdock.Server.State.Storage.Cluster.SnapshotCommit do
       projection: projection,
       persistence_plan: Plan.build(previous, projection, node)
     }
+  end
+
+  @doc "Like `prepare/7`, for a message that names only what changed."
+  @spec prepare_change(cluster_projection(), DockerChange.t(), Storage.TagsInfo.t(), DateTime.t()) :: t()
+  def prepare_change(
+        %{storage: %NodeStorage{}} = previous,
+        %DockerChange{node: node} = change,
+        %Storage.TagsInfo{} = tags_info,
+        %DateTime{} = fetched_at
+      ) do
+    projection = Reconciliation.apply_change(previous, change, tags_info, fetched_at)
+    %__MODULE__{projection: projection, persistence_plan: Plan.build(previous, projection, node)}
   end
 
   @doc "Persists a prepared snapshot and releases its projection on success."

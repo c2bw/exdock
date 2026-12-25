@@ -11,6 +11,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
   attr :nodename, :string, required: true
   attr :node_settings, :any, required: true
   attr :node_last_fetch, :any, required: true
+  attr :live_updates, :atom, default: nil
   attr :node_info, :map, required: true
   attr :cells, :list, required: true
   attr :resource_rows, :list, required: true
@@ -25,6 +26,7 @@ defmodule ExdockWeb.HomepageLive.NodeCard do
         node_info: assigns.node_info,
         node_settings: assigns.node_settings,
         resource_rows: assigns.resource_rows,
+        live_updates: assigns.live_updates,
         clock_now: assigns.clock_now,
         fetch_staleness: Datetime.elapsed_to_staleness(assigns.node_last_fetch, assigns.clock_now),
         since_last_fetch: Datetime.elapsed_since(assigns.node_last_fetch, assigns.clock_now)

@@ -113,4 +113,10 @@ defmodule Exdock.TestSupport.DockerEngineFake do
   defp error_operation(:pull_image), do: :image_pull
   defp error_operation(:delete_image), do: :image_delete
   defp error_operation(operation), do: operation
+
+  @impl true
+  def stream_events(_conn, _consumer), do: {:error, :unsupported}
+
+  @impl true
+  def inventory_changes(_conn, _ids, _index, _retrieve_resources), do: {:ok, nil, %{}}
 end

@@ -33,6 +33,9 @@ defmodule Exdock.Client.Connection.Native.Handler do
     end
   end
 
+  def validate_message(:docker_events, payload, _, _),
+    do: if(Message.valid_docker_events?(payload), do: {:ok, payload}, else: {:error, :invalid_docker_events})
+
   def handle_message({:runtime_bundle, bundle}, conn, s) do
     case DynamicSupervisor.start_child(
            Exdock.Client.Connection.RuntimeBridges,
@@ -52,6 +55,11 @@ defmodule Exdock.Client.Connection.Native.Handler do
       )
     end)
 
+    {:noreply, s}
+  end
+
+  def handle_message({:docker_events, settings}, _, s) do
+    Map.get(s.config, :docker_events, Exdock.ClientLib).watch_docker(settings)
     {:noreply, s}
   end
 
@@ -79,6 +87,8 @@ defmodule Exdock.Client.Connection.Native.Handler do
 
   def validate_outgoing(:resource_sample, p, _, _),
     do: valid(Message.valid_resource_sample?(p), p)
+
+  def validate_outgoing(:docker_change, p, _, _), do: valid(Message.valid_docker_change?(p), p)
 
   def validate_outgoing(_, _, _, _), do: {:error, :invalid_outgoing}
   defp valid(true, p), do: {:ok, p}

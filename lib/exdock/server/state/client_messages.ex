@@ -14,6 +14,7 @@ defmodule Exdock.Server.State.ClientMessages do
   alias Exdock.Server.State
   alias Exdock.Server.State.ClientMessages.AsyncResources
   alias Exdock.Server.State.ClientMessages.ContainerJobs
+  alias Exdock.Server.State.ClientMessages.DockerChange
   alias Exdock.Server.State.ClientMessages.NodeRefresh
   alias Exdock.Server.State.ClientMessages.NodeRefresh.Prepared, as: PreparedNodeRefresh
   alias Exdock.Server.State.Effects
@@ -50,6 +51,9 @@ defmodule Exdock.Server.State.ClientMessages do
 
   def reduce(%State{} = state, %Messages.AsyncResult{} = message, %DateTime{}),
     do: AsyncResources.reduce(state, message)
+
+  def reduce(%State{} = state, %Messages.DockerChange{} = message, %DateTime{} = occurred_at),
+    do: DockerChange.reduce(state, message, occurred_at)
 
   def reduce(%State{} = state, message, %DateTime{}), do: unsupported(state, message)
 

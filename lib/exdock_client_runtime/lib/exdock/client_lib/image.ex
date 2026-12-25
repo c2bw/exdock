@@ -88,12 +88,41 @@ defmodule Exdock.ClientLib.Image do
     end
   end
 
+  @doc """
+  Describes an image that Docker no longer lists.
+
+  Docker's containerd image store stops listing an image once its tag moves to
+  a newer build, even while containers still run on it. Without its image such
+  a container would look deleted to the server.
+  """
+  @spec unlisted(String.t(), String.t() | nil) :: ImageSnapshot.t()
+  def unlisted(id, tag) do
+    %ImageSnapshot{
+      id: id,
+      name: unlisted_name(id, tag),
+      tags: [],
+      # That store identifies images by their digest.
+      digest: id,
+      repo_digests: [],
+      size: 0,
+      shared_size: 0,
+      build_date: DateTime.from_unix!(0)
+    }
+  end
+
+  defp unlisted_name(id, tag) when tag in [nil, ""], do: id
+
+  defp unlisted_name(id, tag) do
+    if ImageReference.image_id?(tag), do: id, else: ImageReference.repository(tag)
+  end
+
+  @doc "Inspects one listed image."
   @spec fetch(Exdock.Docker.Engine.connection(), Model.ImageSummary.t()) ::
           {:ok, ImageSnapshot.t()} | {:error, String.t(), String.t()}
-  defp fetch(
-         conn,
-         %Model.ImageSummary{SharedSize: shared_size, Id: id} = image_summary
-       ) do
+  def fetch(
+        conn,
+        %Model.ImageSummary{SharedSize: shared_size, Id: id} = image_summary
+      ) do
     source =
       case Docker.Local.Image.inspect(conn, id) do
         {:ok, image_inspect} ->

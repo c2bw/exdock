@@ -32,6 +32,8 @@ docker compose logs --tail=100 server client
 | `authentication_failed` although the key is right | The agent may have an incompatible release or an [invalid name](INSTALL.md#2-start-the-agent-on-the-new-host). Use [the same release](UPGRADING.md) for the server and all agents. |
 | `duplicate_identity` | Another agent with this `NODE_NAME` is connected. Give each host its own name. |
 | The agent stopped trying | It does not retry after a rejected login or an incompatible version. Correct the cause and restart the agent. |
+| A host shows "No live updates" | Its agent is too old. [Upgrade it](UPGRADING.md). Until then, use the refresh button. |
+| A host shows "Live updates interrupted" | The agent lost the event stream of Docker and opens it again by itself. If this stays, read the agent's log and check that Docker runs. |
 | The agent cannot use Docker | Mount `/var/run/docker.sock`. The agent grants its user access to the socket by itself. |
 
 ## Containers and data

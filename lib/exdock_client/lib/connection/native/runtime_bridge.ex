@@ -49,7 +49,7 @@ defmodule Exdock.Client.Connection.Native.RuntimeBridge do
       else: deliver({:resource_sample, payload}, s)
   end
 
-  def handle_cast({:client_message, {kind, _} = message}, s) when kind in [:progress, :result],
+  def handle_cast({:client_message, {kind, _} = message}, s) when kind in [:progress, :result, :docker_change],
     do: deliver(message, s)
 
   def handle_info({:timeout, timer, :retry_resources}, %{resource_retry_timer: timer} = s) do

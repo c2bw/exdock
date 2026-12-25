@@ -2,14 +2,19 @@ defmodule Exdock.Server.State.Storage.Cluster.Reconciliation do
   @moduledoc """
   Builds the latest in-memory cluster projection from a client snapshot.
 
-  Reconciliation deliberately does not write cluster rows or deletion markers.
+  Reconciliation deliberately does not write cluster rows or deletion markers. It
+  only reads the saved settings of containers that were not in memory.
   The persistence layer compares the previous and reconciled projections and
   owns all durable effects.
   """
 
+  alias Exdock.Domain.Container
+  alias Exdock.Protocol.Messages.DockerChange
   alias Exdock.Protocol.Snapshot, as: Client
   alias Exdock.Server.State.Storage
   alias Exdock.Server.State.Storage.Cluster.Utils.NodeStorage
+  alias Exdock.Server.State.Storage.Containers.ConfigurationReloader
+  alias Exdock.Server.State.Storage.Persistence.Container, as: ContainerPersistence
 
   @spec reconcile(
           map(),
@@ -61,9 +66,63 @@ defmodule Exdock.Server.State.Storage.Cluster.Reconciliation do
 
     merged_images = merge_retained(Storage.Images.list_node(refreshed, node), retained_images, & &1.id)
     refreshed = refreshed |> Storage.Images.set_node(node, merged_images) |> Storage.Containers.make(node, containers, tags_info)
-    merged_containers = merge_retained(Storage.Containers.list_node(refreshed, node), retained_containers, & &1.name)
+    refreshed_containers = refreshed |> Storage.Containers.list_node(node) |> restore_settings(previous_containers)
+    merged_containers = merge_retained(refreshed_containers, retained_containers, & &1.name)
 
     %{cluster | storage: Storage.Containers.set_node(refreshed, node, merged_containers)}
+  end
+
+  @doc """
+  Replaces only the containers and images that a change names.
+
+  The other containers are matched with their images again, because a pulled or
+  untagged image also changes the update status of containers that did not change.
+  """
+  @spec apply_change(map(), DockerChange.t(), Storage.TagsInfo.t(), DateTime.t()) :: map()
+  def apply_change(
+        %{storage: %NodeStorage{} = storage} = cluster,
+        %DockerChange{node: node, containers: containers, images: images} = change,
+        %Storage.TagsInfo{} = tags_info,
+        %DateTime{} = fetched_at
+      ) do
+    previous = Storage.Containers.list_node(storage, node)
+    changed_names = MapSet.new(containers, & &1.name)
+    # Also by ID: a renamed container must not stay under its old name.
+    changed_ids = MapSet.new(Enum.map(containers, & &1.id) ++ change.removed_containers)
+    retained = Enum.reject(previous, &(&1.name in changed_names or &1.id in changed_ids))
+
+    used_ids = container_image_ids(containers) ++ Enum.map(retained, &Container.image_id/1)
+    removed_images = MapSet.difference(MapSet.new(change.removed_images), MapSet.new(used_ids))
+
+    retained_images =
+      storage
+      |> Storage.Images.list_node(node)
+      |> Enum.reject(&(&1.id in removed_images))
+      |> Enum.map(&Exdock.Domain.Image.update(&1, used_ids))
+
+    changed =
+      storage
+      |> Storage.Nodes.make(node, fetched_at)
+      |> Storage.Images.make(node, images, used_ids)
+
+    merged_images = merge_retained(Storage.Images.list_node(changed, node), retained_images, & &1.id)
+    changed = changed |> Storage.Images.set_node(node, merged_images) |> Storage.Containers.make(node, containers, tags_info)
+
+    changed_containers = changed |> Storage.Containers.list_node(node) |> restore_settings(previous)
+
+    storage =
+      changed
+      |> Storage.Containers.set_node(node, changed_containers ++ retained)
+      |> ConfigurationReloader.reload_node(node, tags_info)
+
+    %{cluster | storage: storage}
+  end
+
+  # Compose and other tools remove a container before they create it again, and its
+  # removal may have been reported in between. The database still has its settings.
+  defp restore_settings(containers, previous) do
+    known_names = MapSet.new(previous, & &1.name)
+    Enum.map(containers, &if(&1.name in known_names, do: &1, else: ContainerPersistence.reload_settings(&1)))
   end
 
   defp merge_retained(current, retained, key) do

@@ -16,6 +16,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
             command_tasks: %{},
             pending_mutations: %{},
             activity_timer: nil,
+            refreshes: 0,
             accepting?: true
 
   @type t :: %__MODULE__{
@@ -27,6 +28,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
           command_tasks: CommandRunner.tasks(),
           pending_mutations: %{String.t() => :queue.queue(map())},
           activity_timer: reference() | nil,
+          refreshes: non_neg_integer(),
           accepting?: boolean()
         }
 
@@ -43,7 +45,21 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   @spec prepare_upgrade(GenServer.server()) :: :ok | {:error, :runtime_busy}
   def prepare_upgrade(server \\ __MODULE__), do: GenServer.call(server, :prepare_upgrade)
 
+  @doc """
+  Tells what running commands mean for live Docker updates.
+
+  `refreshes` counts the node refreshes started so far. `busy?` is true while a
+  refresh runs, or a recreation with its temporary containers.
+  """
+  @spec inventory_activity(GenServer.server()) :: %{refreshes: non_neg_integer(), busy?: boolean()}
+  def inventory_activity(server \\ __MODULE__), do: GenServer.call(server, :inventory_activity)
+
   @impl true
+  def handle_call(:inventory_activity, _from, state) do
+    busy? = Enum.any?(state.command_tasks, fn {_ref, task} -> task.kind in ["node_refresh", "container_recreate"] end)
+    {:reply, %{refreshes: state.refreshes, busy?: busy?}, state}
+  end
+
   def handle_call(:authorize_command, {pid, _tag}, state) do
     known? = Enum.any?(state.command_tasks, fn {_ref, task} -> task.pid == pid end)
     reply = if state.accepting? and known?, do: :ok, else: {:error, :runtime_upgrading}
@@ -131,7 +147,10 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   defp start_command(state, command) do
     publish_activity(state, command["id"], command["kind"], "running")
 
-    %{state | command_tasks: CommandRunner.start(state.command_tasks, command, state.executor, state.execution_context)}
+    refreshes = if command["kind"] == "node_refresh", do: state.refreshes + 1, else: state.refreshes
+    command_tasks = CommandRunner.start(state.command_tasks, command, state.executor, state.execution_context)
+
+    %{state | command_tasks: command_tasks, refreshes: refreshes}
     |> ensure_activity_timer()
   end
 

@@ -24,6 +24,8 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
         }
   @type icon_item :: %{icon: String.t(), color: String.t()}
 
+  @type live :: %{status: atom(), icon: String.t(), color: String.t(), label: String.t(), title: String.t()} | nil
+
   @type t :: %__MODULE__{
           summary_type: :containers | :images,
           nodename: String.t(),
@@ -36,6 +38,7 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
           },
           state_icons: %{restarting: icon_item() | nil, recently_started: icon_item() | nil},
           staleness: %{icon: String.t() | nil, color: String.t() | nil, text: String.t() | nil},
+          live: live(),
           actions: %{nodename: String.t(), web_ui: String.t(), registry_fetch?: boolean()}
         }
 
@@ -48,6 +51,7 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
     :status,
     :state_icons,
     :staleness,
+    :live,
     :actions
   ]
 
@@ -69,6 +73,7 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
       status: status(summary_type, info),
       state_icons: state_icons(summary_type, info, clock_now),
       staleness: staleness(Map.get(assigns, :fetch_staleness), Map.get(assigns, :since_last_fetch)),
+      live: live(Map.get(assigns, :live_updates)),
       actions: %{
         nodename: nodename,
         web_ui: Map.fetch!(assigns, :node_settings).web_ui,
@@ -78,11 +83,14 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
   end
 
   @doc "Builds only the freshness and lifecycle icons, for places that list nodes without a full summary."
-  @spec indicators(map(), DateTime.t() | nil, DateTime.t()) :: %{state_icons: map(), staleness: map()}
-  def indicators(node_info, last_fetch, %DateTime{} = clock_now) do
+  @spec indicators(map(), map() | nil, DateTime.t()) :: %{state_icons: map(), staleness: map(), live: live()}
+  def indicators(node_info, node, %DateTime{} = clock_now) do
+    last_fetch = node && node.fetched_at
+
     %{
       state_icons: state_icons(:containers, node_info, clock_now),
-      staleness: staleness(Datetime.elapsed_to_staleness(last_fetch, clock_now), Datetime.elapsed_since(last_fetch, clock_now))
+      staleness: staleness(Datetime.elapsed_to_staleness(last_fetch, clock_now), Datetime.elapsed_since(last_fetch, clock_now)),
+      live: live(node && node.live_updates)
     }
   end
 
@@ -179,6 +187,38 @@ defmodule ExdockWeb.Commons.NodeSummary.ViewModel do
       text: if(is_nil(since_last_fetch), do: nil, else: "#{since_last_fetch} ago")
     }
   end
+
+  defp live(:live) do
+    %{
+      status: :live,
+      icon: "hero-bolt",
+      color: "text-success",
+      label: "Live",
+      title: "Changes appear as soon as Docker reports them"
+    }
+  end
+
+  defp live(:down) do
+    %{
+      status: :down,
+      icon: "hero-bolt-slash",
+      color: "text-warning",
+      label: "Live updates interrupted",
+      title: "The agent lost Docker's event stream and tries again. Refresh the node to see its current state."
+    }
+  end
+
+  defp live(:unsupported) do
+    %{
+      status: :unsupported,
+      icon: "hero-bolt-slash",
+      color: "text-low-visibility",
+      label: "No live updates",
+      title: "This agent is too old for live Docker updates. Pull its newest image and recreate it."
+    }
+  end
+
+  defp live(_off_or_starting), do: nil
 
   defp staleness_icon(:fresh), do: {"hero-clock", "text-success"}
   defp staleness_icon(:stale), do: {"hero-clock", "text-warning"}

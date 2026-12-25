@@ -22,6 +22,12 @@ defmodule Exdock.Server.State.EffectRunner do
   defp dispatch(state, {:server_command, _command, _opts} = effect),
     do: Commands.run(state, effect)
 
+  defp dispatch(state, {:watch_docker, _node, _enabled?, _resources?} = effect),
+    do: Commands.run(state, effect)
+
+  defp dispatch(state, {:node_changed, _node} = effect),
+    do: Broadcast.run(state, effect)
+
   defp dispatch(state, {kind, _payload} = effect)
        when kind in [:job_info, :job_update, :job_result],
        do: Jobs.run(state, effect)

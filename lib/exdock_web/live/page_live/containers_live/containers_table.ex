@@ -99,6 +99,11 @@ defmodule ExdockWeb.ContainersLive.ContainersTable do
 
             <th class="min-w-24">Resources</th>
 
+            <%= if @is_running do %>
+              <.total_heading icon="hero-server" label="Disk read and written since the container started" />
+              <.total_heading icon="hero-wifi" label="Network traffic, down and up, since the container started" />
+            <% end %>
+
             <th class="w-20 text-center">{if @is_running, do: "Uptime", else: "Downtime"}</th>
 
             <th class="w-16">
@@ -121,6 +126,7 @@ defmodule ExdockWeb.ContainersLive.ContainersTable do
               extended={row.extended}
               is_outdated={@is_outdated}
               is_running={row.core.is_running}
+              totals?={@is_running}
               clock_now={@clock_now}
             />
           <% end %>
@@ -143,6 +149,19 @@ defmodule ExdockWeb.ContainersLive.ContainersTable do
         />
       </div>
     </div>
+    """
+  end
+
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+
+  defp total_heading(assigns) do
+    ~H"""
+    <th class="container-total-heading" title={@label}>
+      <.icon name={@icon} class="size-3.5" />
+      <span aria-hidden="true">Total</span>
+      <span class="sr-only">{@label}</span>
+    </th>
     """
   end
 

@@ -72,8 +72,8 @@ defmodule ExdockWeb.Commons.NodeSummary.ResourceSummary do
         net: optional_sum(totals.net, Container.resource_aggregate(resources, :net)),
         cpu_count: optional_max(totals.cpu_count, latest && latest.cpu_count),
         available_memory: optional_max(totals.available_memory, latest && latest.available_memory),
-        io_total: optional_sum(totals.io_total, record_total(latest, :io)),
-        net_total: optional_sum(totals.net_total, record_total(latest, :net))
+        io_total: optional_sum(totals.io_total, Container.resource_total(resources, :io)),
+        net_total: optional_sum(totals.net_total, Container.resource_total(resources, :net))
       }
     end)
   end
@@ -104,15 +104,6 @@ defmodule ExdockWeb.Commons.NodeSummary.ResourceSummary do
 
   defp cumulative_total(nil), do: "Total unavailable"
   defp cumulative_total(bytes), do: "#{Size.human_readable(bytes, decimals: 1)} total"
-
-  defp record_total(nil, _field), do: nil
-
-  defp record_total(record, field) do
-    record
-    |> Map.fetch!(field)
-    |> Map.values()
-    |> Enum.sum()
-  end
 
   defp optional_max(nil, nil), do: nil
   defp optional_max(nil, value), do: value

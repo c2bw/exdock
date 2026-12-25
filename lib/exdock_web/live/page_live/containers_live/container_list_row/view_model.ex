@@ -23,6 +23,8 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
     :pull_state,
     :build,
     :resources,
+    :io_total,
+    :net_total,
     :duration,
     :lifecycle,
     :network,
@@ -59,6 +61,8 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
       pull_state: pull_state(outdated?, core.image_present_on_node),
       build: build_date(outdated?, core.image_build_date, core.remote_image_date, clock_now),
       resources: resources(running?, extended.resources),
+      io_total: total(running?, extended.resources, :io),
+      net_total: total(running?, extended.resources, :net),
       duration: duration(core, running?, clock_now),
       lifecycle: lifecycle(core, running?, clock_now),
       network: network(core),
@@ -129,6 +133,18 @@ defmodule ExdockWeb.ContainersLive.ContainerListRow.ViewModel do
   end
 
   defp metric(label, value, icon), do: %{label: label, value: value, icon: icon}
+
+  defp total(false, _resources, _type), do: nil
+
+  defp total(true, resources, type) do
+    case Container.resource_total(resources, type) do
+      bytes when is_number(bytes) and bytes > 0 ->
+        Size.human_readable(bytes, decimals: 1, truncate_zero_decimals: true)
+
+      _none ->
+        nil
+    end
+  end
 
   defp duration(core, running?, clock_now) do
     change_at = if running?, do: core.state.started_at, else: core.state.finished_at

@@ -9,7 +9,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 ### Added
 
 - Changes made outside Exdock, for example with the Docker command line or Portainer, now show up within a few seconds without a refresh. Stacks from Git notice them just as fast. This needs the new agent image; hosts with an older agent work as before and say so on the home page. Turn it off with "Live Docker updates" in the settings. The refresh buttons stay.
-- Metrics: turn them on in the settings to measure every running container each 10 seconds. All pages then show the current use without a refresh, and the new Metrics tab of a container shows charts of CPU, memory, disk, network, and processes, from the last 30 minutes up to 30 days. Disk and network can also be shown as the total for that time. Set `METRICS_INTERVAL_SECONDS` and `METRICS_RETENTION_DAYS` on the server to change how often containers are measured (10 seconds) and how long the history is kept (30 days). Metrics are off by default and need the new agent image.
+- Metrics: turn them on in the settings to measure every running container each 10 seconds. All pages then show the current use without a refresh, the container list also shows the total disk and network use since each container started, and the new Metrics tab of a container shows charts of CPU, memory, disk, network, and processes, from the last 30 minutes up to 30 days. Disk and network can also be shown as the total for that time. Set `METRICS_INTERVAL_SECONDS` and `METRICS_RETENTION_DAYS` on the server to change how often containers are measured (10 seconds) and how long the history is kept (30 days). Metrics are off by default and need the new agent image.
 
 ### Fixed
 

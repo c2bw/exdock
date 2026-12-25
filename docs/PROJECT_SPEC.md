@@ -108,7 +108,8 @@ in a TempoDB database next to SQLite for `METRICS_RETENTION_DAYS`, 30 by default
 These rules must hold:
 
 - `Exdock.Metrics` lists the stored fields. A field never changes its name or type.
-- Counters are stored as Docker reports them. Rates are made when they are read.
+- Counters are stored as Docker reports them. Rates and totals are made when
+  they are read.
 - The state owner never waits for the metrics database.
 - Charts read downsampled points. TempoDB selects them for one series at a time, so
   every container ID has its own queries.

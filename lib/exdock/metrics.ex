@@ -69,6 +69,10 @@ defmodule Exdock.Metrics do
   @spec fields() :: [field()]
   def fields, do: @fields
 
+  @doc "Whether the sum over a time means something to people, as for bytes that were sent."
+  @spec summable?(field()) :: boolean()
+  def summable?(%{unit: unit}), do: unit == :bytes_per_second
+
   @spec measurement() :: String.t()
   def measurement, do: @measurement
 

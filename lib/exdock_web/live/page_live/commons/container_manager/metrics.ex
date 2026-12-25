@@ -14,6 +14,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
      assign(socket,
        active?: false,
        timeframe: @default_timeframe,
+       view: :rate,
        timeframes: ReadModel.metrics_timeframes(),
        history: nil,
        collection: nil,
@@ -36,6 +37,10 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
       do: {:noreply, socket |> assign(:timeframe, id) |> load()},
       else: {:noreply, socket}
   end
+
+  # Both are in the history that was read.
+  def handle_event("select_view", %{"view" => view}, socket) when view in ["rate", "total"],
+    do: {:noreply, assign(socket, :view, if(view == "total", do: :total, else: :rate))}
 
   def handle_event("reload_metrics", _params, socket), do: {:noreply, load(socket)}
 
@@ -88,7 +93,22 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
         >
           {timeframe.label}
         </button>
-        <button id={"#{@id}-reload"} type="button" class="quiet-button ml-auto" phx-click="reload_metrics" phx-target={@myself}>
+        <div class="ml-auto flex items-center gap-1.5" role="group" aria-label="Disk and network">
+          <span class="text-xs text-low-visibility" aria-hidden="true">Disk and network</span>
+          <button
+            :for={{view, label} <- [rate: "Rate", total: "Total"]}
+            id={"#{@id}-view-#{view}"}
+            type="button"
+            class="log-filter"
+            aria-pressed={to_string(@view == view)}
+            phx-click="select_view"
+            phx-value-view={view}
+            phx-target={@myself}
+          >
+            {label}
+          </button>
+        </div>
+        <button id={"#{@id}-reload"} type="button" class="quiet-button" phx-click="reload_metrics" phx-target={@myself}>
           <.icon name="hero-arrow-path" class={["size-3.5", @loading? && "motion-safe:animate-spin"]} /> Reload
         </button>
       </div>
@@ -103,6 +123,7 @@ defmodule ExdockWeb.Commons.ContainerManager.Metrics do
           id={"#{@id}-chart-#{field.name}"}
           field={field}
           series={@history.series[field.name]}
+          total?={@view == :total and Metrics.summable?(field)}
           from={@history.from}
           to={@history.to}
         />

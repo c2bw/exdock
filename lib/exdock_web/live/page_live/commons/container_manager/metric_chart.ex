@@ -18,19 +18,21 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
   attr :series, :map, required: true
   attr :from, DateTime, required: true
   attr :to, DateTime, required: true
+  attr :total?, :boolean, default: false, doc: "shows the sums of the series instead of its rates"
 
   def render(assigns) do
-    %{series: series, field: %{unit: unit}, from: from, to: to} = assigns
-    points = Enum.concat(series.stretches)
+    %{series: series, field: %{unit: unit}, from: from, to: to, total?: total?} = assigns
+    {stretches, unit} = if total?, do: {series.sums, :bytes}, else: {series.stretches, unit}
+    points = Enum.concat(stretches)
     top = points |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end) |> nice_top(unit)
     scale = scale(from, to, top)
     clock = if DateTime.diff(to, from) > 86_400, do: "%d %b", else: "%H:%M"
 
     assigns =
       assigns
-      |> assign(:lines, Enum.map(series.stretches, &line(&1, scale)))
+      |> assign(:lines, Enum.map(stretches, &line(&1, scale)))
       |> assign(:readout, readout(points, scale, unit, from, to))
-      |> assign(:summary, summary(series, unit))
+      |> assign(:summary, if(total?, do: total(points), else: summary(series, unit)))
       |> assign(:y_labels, Enum.map([top, top / 2, 0], &format(&1, unit)))
       |> assign(:x_labels, Enum.map([0, 1, 2], &label_time(DateTime.add(from, div(DateTime.diff(to, from) * &1, 2)), clock)))
       |> assign(width: @width, height: @height)
@@ -44,13 +46,13 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
         </div>
         <div :if={@summary} class="shrink-0 text-right">
           <p data-role="latest" class="font-mono text-sm font-semibold text-high-visibility">{@summary.latest}</p>
-          <p class="font-mono text-xs text-low-visibility">avg {@summary.average} · peak {@summary.peak}</p>
+          <p class="font-mono text-xs text-low-visibility">{@summary.note}</p>
         </div>
       </figcaption>
 
-      <p :if={@series.stretches == []} class="grid flex-1 place-items-center text-xs text-low-visibility">No data</p>
+      <p :if={@lines == []} class="grid flex-1 place-items-center text-xs text-low-visibility">No data</p>
 
-      <div :if={@series.stretches != []} class="metric-chart-body">
+      <div :if={@lines != []} class="metric-chart-body">
         <div class="metric-chart-y" aria-hidden="true"><span :for={label <- @y_labels}>{label}</span></div>
         <div
           id={@id <> "-plot"}
@@ -59,7 +61,7 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
           data-points={@readout}
           tabindex="0"
           role="img"
-          aria-label={"#{@field.label}: now #{@summary.latest}, average #{@summary.average}, peak #{@summary.peak}. Use the arrow keys to read values."}
+          aria-label={"#{@field.label}: #{@summary.latest}, #{@summary.note}. Use the arrow keys to read values."}
         >
           <svg viewBox={"0 0 #{@width} #{@height}"} preserveAspectRatio="none" aria-hidden="true">
             <line :for={y <- [0, 50, 100]} x1="0" x2={@width} y1={y} y2={y} class="metric-chart-grid" />
@@ -115,7 +117,15 @@ defmodule ExdockWeb.Commons.ContainerManager.MetricChart do
 
   defp summary(%{stretches: stretches, average: average, peak: peak}, unit) do
     {_time, latest} = stretches |> List.last() |> List.last()
-    %{latest: format(latest, unit), average: format(average, unit), peak: format(peak, unit)}
+    %{latest: format(latest, unit), note: "avg #{format(average, unit)} · peak #{format(peak, unit)}"}
+  end
+
+  # The first measurement can be later than the start of the chart.
+  defp total([]), do: nil
+
+  defp total([{first, _} | _] = points) do
+    {_time, sum} = List.last(points)
+    %{latest: format(sum, :bytes), note: "since #{first |> DateTime.from_unix!(:microsecond) |> label_time("%d %b %H:%M")}"}
   end
 
   # The next round number, of which the half is round as well.

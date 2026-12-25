@@ -25,6 +25,18 @@ defmodule ExdockWeb.ContainersLive.MetricsTest do
     assert view |> element("#{@metrics}-database-time") |> render() =~ ~r/Database: [\d.]+ ms/
   end
 
+  test "switches disk and network between rates and totals", %{conn: conn, store: store} do
+    write(store, for(ago <- [30, 20, 10], do: {ago, %{"pids" => 7, "network_rx_bytes" => 500_000 - ago * 1_000}}))
+    view = open(conn)
+    assert has_element?(view, "#{@metrics}-view-rate[aria-pressed=true]")
+    assert has_element?(view, "#{@metrics}-chart-network_rx_bytes [data-role=latest]", "1 KB/s")
+
+    view |> element("#{@metrics}-view-total") |> render_click()
+    assert has_element?(view, "#{@metrics}-view-total[aria-pressed=true]")
+    assert view |> element("#{@metrics}-chart-network_rx_bytes [data-role=latest]") |> render() =~ ">20 KB<"
+    assert has_element?(view, "#{@metrics}-chart-pids [data-role=latest]", "7")
+  end
+
   test "draws no line across a time without measurements", %{conn: conn, store: store} do
     write(store, for(ago <- [900, 890, 20, 10], do: {ago, %{"pids" => 3}}))
     view = open(conn)

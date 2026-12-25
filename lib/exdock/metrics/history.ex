@@ -41,8 +41,16 @@ defmodule Exdock.Metrics.History do
   @typedoc "Time in Unix microseconds and the value, or the rate since the point before."
   @type point :: {integer(), number()}
 
-  @typedoc "`stretches` have a time without measurements between them."
-  @type series :: %{stretches: [[point()]], average: number() | nil, peak: number() | nil}
+  @typedoc """
+  `stretches` have a time without measurements between them. `sums` are the same for
+  what a counter rose since the start, for fields where `Exdock.Metrics.summable?/1`.
+  """
+  @type series :: %{
+          required(:stretches) => [[point()]],
+          required(:average) => number() | nil,
+          required(:peak) => number() | nil,
+          optional(:sums) => [[point()]]
+        }
 
   @type t :: %{from: DateTime.t(), to: DateTime.t(), series: %{String.t() => series()}, database_us: non_neg_integer()}
 
@@ -161,8 +169,42 @@ defmodule Exdock.Metrics.History do
       |> Enum.reject(&(&1 == []))
       |> join(max_gap_us)
 
-    Map.put(summary(field, stretches, totals), :stretches, stretches)
+    series = Map.put(summary(field, stretches, totals), :stretches, stretches)
+    if Metrics.summable?(field), do: Map.put(series, :sums, sums(segments, field.name, max_gap_us)), else: series
   end
+
+  # Unlike a rate, a sum goes on where measurements were missing: Docker kept counting.
+  defp sums(segments, name, max_gap_us) do
+    {sums, _sum} =
+      segments
+      |> rises(name)
+      |> join(max_gap_us)
+      |> Enum.map_reduce(0, fn points, sum ->
+        Enum.map_reduce(points, sum, fn {time, rise}, sum -> {{time, sum + rise}, sum + rise} end)
+      end)
+
+    sums
+  end
+
+  # `last` has the last value of each container ID, as an old container can come back.
+  defp rises(segments, name) do
+    {rises, _last} =
+      Enum.map_reduce(segments, %{}, fn points, last ->
+        points = for point <- points, value = point.fields[name], do: {point, value}
+
+        Enum.map_reduce(points, last, fn {point, value}, last ->
+          id = point.tags["container_id"]
+          {{DateTime.to_unix(point.timestamp, :microsecond), since_last(last, id, value)}, Map.put(last, id, value)}
+        end)
+      end)
+
+    Enum.reject(rises, &(&1 == []))
+  end
+
+  # What the first container counted before the start is not part of the sum. Later
+  # ones were created since then, so all that they counted is.
+  defp since_last(last, _id, _value) when last == %{}, do: 0
+  defp since_last(last, id, value), do: rise(Map.get(last, id, 0), value)
 
   # A selection has points that are close to each other and points that are not. Every
   # rate covers at least a step, so that short ones do not look like peaks.
@@ -195,7 +237,13 @@ defmodule Exdock.Metrics.History do
     stretches
     |> Enum.reduce([first], fn [{start, _} | _] = stretch, [last | joined] ->
       {stop, _} = List.last(last)
-      if start - stop <= max_gap_us, do: [last ++ stretch | joined], else: [stretch, last | joined]
+
+      cond do
+        # An old container came back, and its points are on both sides of the other's.
+        start < stop -> [Enum.sort(last ++ stretch) | joined]
+        start - stop <= max_gap_us -> [last ++ stretch | joined]
+        true -> [stretch, last | joined]
+      end
     end)
     |> Enum.reverse()
   end

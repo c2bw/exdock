@@ -14,7 +14,11 @@ defmodule Exdock.Metrics.HistoryTest do
 
   test "is empty before anything was stored", %{db: db} do
     assert {:ok, history} = fetch(db, "1h")
-    assert Enum.all?(history.series, fn {_name, series} -> series == %{stretches: [], average: nil, peak: nil} end)
+
+    assert Enum.all?(history.series, fn {_name, series} ->
+             Map.delete(series, :sums) == %{stretches: [], average: nil, peak: nil}
+           end)
+
     assert history.database_us >= 0
   end
 
@@ -77,6 +81,26 @@ defmodule Exdock.Metrics.HistoryTest do
     write(db, for({ago, id} <- [{40, "a"}, {30, "a"}, {20, "b"}, {10, "b"}], do: {ago, id, %{pids: ago}}))
     assert %{stretches: [points], average: 25.0, peak: 40} = series(db, "30m", "pids")
     assert Enum.map(points, &elem(&1, 1)) == [40, 30, 20, 10]
+  end
+
+  test "sums start at zero and never fall", %{db: db} do
+    write(db, [
+      {900, "a", %{network_rx_bytes: 5_000}},
+      {890, "a", %{network_rx_bytes: 5_100}},
+      # Restarted
+      {880, "a", %{network_rx_bytes: 30}},
+      # Not measured for a while, but Docker went on counting
+      {60, "a", %{network_rx_bytes: 1_030}},
+      # Created again, and rolled back
+      {50, "b", %{network_rx_bytes: 7}},
+      {40, "a", %{network_rx_bytes: 1_033}}
+    ])
+
+    assert %{sums: [before, later]} = series(db, "30m", "network_rx_bytes")
+    assert Enum.map(before, &elem(&1, 1)) == [0, 100, 130]
+    assert Enum.map(later, &elem(&1, 1)) == [1_130, 1_137, 1_140]
+    assert later == Enum.sort(later)
+    refute Map.has_key?(series(db, "30m", "cpu_time_ns"), :sums)
   end
 
   # Docker reports no disk use before the first access, for example.

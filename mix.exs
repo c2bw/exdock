@@ -72,7 +72,7 @@ defmodule Exdock.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:node_wire, "~> 0.1.0"},
+      {:node_wire, "~> 0.1.1"},
       {:exdock_protocol, path: "lib/exdock_client/exdock_protocol"},
       {:exdock_client_runtime, path: "lib/exdock_client_runtime", only: :test, runtime: false},
       {:phoenix, "~> 1.8.8"},
@@ -97,14 +97,12 @@ defmodule Exdock.MixProject do
       {:tz, "~> 0.28"},
       {:req, "~> 0.6.0"},
       {:mdex, "~> 0.13.5"},
-      {:glasgow, "~> 0.1.4"},
+      {:glasgow, "~> 0.2.5"},
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:regc, "~> 0.0.2"},
-      # A build tool of native dependencies: snappyrex asks for 0.36, vortex for 0.38.
-      {:rustler, "~> 0.38.0", override: true, runtime: false},
-      {:tempo_db, "~> 0.1.0"},
+      {:tempo_db, "~> 0.1.1"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
   end

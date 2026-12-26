@@ -18,4 +18,10 @@ defmodule Exdock.Server.Notifier.HandlerTest do
     assert Handler.url_from_config([{:handler, :glasgow, Glasgow, %{config: %{url: nil}}}]) == nil
     assert Handler.url_from_config([{:handler, :glasgow, Glasgow, %{config: %{}}}]) == nil
   end
+
+  test "describes a Loki server that cannot be reached" do
+    assert {:warning, message} = Handler.readiness_log({:error, 500, {:transport, :econnrefused}})
+    assert message =~ "econnrefused"
+    assert {:info, _message} = Handler.readiness_log({:ok, 200})
+  end
 end

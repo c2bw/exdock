@@ -30,7 +30,7 @@ docker compose logs --tail=100 server client
 | A host does not appear | Read the agent's log. Check `AUTH_KEY`, that `NODE_NAME` is unique, and that the agent can reach `SERVER_HOST`. |
 | `SERVER_HOST=localhost` does not work | Inside a container, `localhost` is the container itself. Use the address of the server. |
 | `authentication_failed` although the key is right | The agent may have an incompatible release or an [invalid name](INSTALL.md#2-start-the-agent-on-the-new-host). Use [the same release](UPGRADING.md) for the server and all agents. |
-| `duplicate_identity` | Another agent with this `NODE_NAME` is connected. Give each host its own name. |
+| `duplicate_identity` | Another agent with this `NODE_NAME` is connected. Give each host its own name. The agent keeps trying, because this also happens for a short time after a lost connection. |
 | The agent stopped trying | It does not retry after a rejected login or an incompatible version. Correct the cause and restart the agent. |
 | A host shows "No live updates" | Its agent is too old. [Upgrade it](UPGRADING.md). Until then, use the refresh button. |
 | The Metrics tab stays empty | Turn on **Metrics** in the settings and wait for two measurements, 20 seconds by default. If the tab says that the agent is too old, [upgrade it](UPGRADING.md). If the server log says "Container metrics cannot be stored", the server cannot write to `/metrics`, or it is a network file system. |

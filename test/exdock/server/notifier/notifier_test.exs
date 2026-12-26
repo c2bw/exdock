@@ -24,6 +24,19 @@ defmodule Exdock.Server.NotifierTest do
     assert :disabled = Notifier.status(notifier)
   end
 
+  test "starts in disabled state when Loki refuses the configured URL" do
+    # The handler configuration of the test environment has no URL, so Glasgow rejects it.
+    logger_handlers = [{:handler, :glasgow, Glasgow, %{config: %{url: "loki:3100"}}}]
+
+    log =
+      capture_log(fn ->
+        notifier = start_supervised!({Notifier, name: nil, subscribe?: false, logger_handlers: logger_handlers})
+        assert :disabled = Notifier.status(notifier)
+      end)
+
+    assert log =~ "check LOKI_URL"
+  end
+
   test "notification helpers stay no-op when notifier is unavailable" do
     missing = :missing_test_notifier
 

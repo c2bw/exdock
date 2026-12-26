@@ -39,7 +39,6 @@ defmodule Exdock.Server.Notifier do
       {:ok, state, {:continue, :verify_notifier}}
     else
       {:error, error} -> {:stop, error}
-      {:stop, error} -> {:stop, error}
     end
   end
 
@@ -61,7 +60,8 @@ defmodule Exdock.Server.Notifier do
 
     case run_effects(effects, state) do
       :ok -> {:ok, state}
-      {:error, reason} -> {:stop, reason}
+      # Notifications are optional: a wrong address must not keep the server from starting.
+      {:error, _reason} -> {:ok, %{state | status: @disabled, url: nil}}
     end
   end
 

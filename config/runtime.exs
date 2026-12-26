@@ -103,7 +103,12 @@ trusted_proxy_ips =
 
 config :exdock, :trusted_proxy_ips, trusted_proxy_ips
 
-loki_url = System.get_env("LOKI_URL") || nil
+loki_url =
+  case System.get_env("LOKI_URL", "") do
+    "" -> nil
+    url -> url
+  end
+
 config :exdock, :loki_url, loki_url
 
 config :exdock, :logger, [
@@ -113,7 +118,9 @@ config :exdock, :logger, [
        level: :info,
        url: loki_url,
        labels: [{"service_name", "exdock"}],
-       metadata: [:exdock_type]
+       metadata: [:exdock_type],
+       # An unreachable Loki must not use up the time Docker gives the server to stop.
+       shutdown_timeout: 3_000
      },
      formatter: Logger.Formatter.new(format: "\n$time [$level] $metadata$message\n"),
      filters: [notifier: {&Exdock.Server.Notifier.logger_filter/2, []}]

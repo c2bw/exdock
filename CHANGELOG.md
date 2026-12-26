@@ -4,6 +4,19 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
+## [Unreleased]
+
+### Changed
+
+- Updated the libraries for agent connections (NodeWire 0.1.1), metrics (TempoDB 0.1.1), and Loki notifications (Glasgow 0.2.5).
+- Notifications are now sent to Loki in groups, at most a second later, and are tried again when Loki does not answer.
+- `LOKI_URL` must be a complete address such as `http://loki:3100`, without a user name or password. With any other value the server starts without notifications and says so in its log.
+
+### Fixed
+
+- An agent that loses its connection no longer stops for good when it comes back before the server noticed the loss.
+- Metrics charts no longer fail or count points twice when they are read at the moment new measurements are saved to disk.
+
 ## [0.3.1]
 
 Follows Docker changes live, and keeps a history of container metrics.

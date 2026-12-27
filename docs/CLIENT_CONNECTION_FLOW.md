@@ -373,12 +373,13 @@ When a connection ends:
 
 - the host is marked as down and its name becomes available again;
 - jobs that were running on it fail with `:nodedown`;
-- the agent normally connects again after 20 seconds.
+- the agent tries to connect again within a second, then waits longer after each
+  failed attempt, up to 20 seconds.
 
-The agent does **not** try again after a rejected login, a name that is in use, or an
-incompatible protocol, because repeating the attempt cannot help. An agent that is
-busy when a new runtime bundle arrives closes the connection and retries later, so
-running work can finish.
+The agent never gives up, not even after a rejected login, a name that is in use, or
+an incompatible protocol. Once the cause is corrected on the server, it connects by
+itself. An agent that is busy when a new runtime bundle arrives closes the connection
+and retries later, so running work can finish.
 
 ## Main files
 

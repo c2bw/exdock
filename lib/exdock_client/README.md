@@ -106,7 +106,7 @@ mix precommit
 ## Deployment and upgrades
 
 Server and client releases must be built from a compatible commit and upgraded
-together. Agents of an incompatible release are rejected and stop reconnecting, so
+together. Agents of an incompatible release are rejected until they are upgraded, so
 this is not a rolling upgrade. See the [upgrade guide](../../docs/UPGRADING.md) for
 the steps on a normal installation.
 

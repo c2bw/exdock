@@ -8,10 +8,11 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Changed
 
-- Updated the libraries for agent connections (NodeWire 0.1.3), metrics (TempoDB 0.1.1), and Loki notifications (Glasgow 0.2.5).
+- Updated the libraries for agent connections (NodeWire 0.1.3), metrics (TempoDB 0.2.0), and Loki notifications (Glasgow 0.2.5).
 - Agents connect again within about a second after a lost connection, instead of 20 seconds. If the server stays away, they wait longer between attempts, up to 20 seconds.
 - Agents keep trying after every failure, also after a wrong `AUTH_KEY` or an incompatible release. Once the cause is corrected on the server, they connect without a restart.
 - Agents notice within about 40 seconds that a server vanished without closing the connection, instead of 15 minutes or more.
+- Metrics charts load faster, above all for long timeframes.
 - Notifications are now sent to Loki in groups, at most a second later, and are tried again when Loki does not answer.
 - `LOKI_URL` must be a complete address such as `http://loki:3100`, without a user name or password. With any other value the server starts without notifications and says so in its log.
 

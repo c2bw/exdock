@@ -25,7 +25,7 @@ defmodule Exdock.Server.Notifier.Policy do
 
   @spec continued(status(), String.t() | nil) :: [effect()]
   def continued(:disabled, nil),
-    do: [{:system_log, :warning, "LOKI_URL not set, notification service disabled."}]
+    do: [{:system_log, :warning, "LOKI_URL is not set or not valid, notification service disabled."}]
 
   def continued(:enabled, url) when is_binary(url), do: [{:verify_connectivity, url}]
 

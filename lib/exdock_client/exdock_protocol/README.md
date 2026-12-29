@@ -72,7 +72,7 @@ The server accepts one protocol version, so the server and all agents are upgrad
 together:
 
 1. Build and publish both images from the same commit.
-2. Upgrade the server. Agents of the old release are now rejected and stop trying.
+2. Upgrade the server. Agents of the old release are now rejected.
 3. Upgrade every agent right away.
 4. Check that every host is back and completes a refresh.
 

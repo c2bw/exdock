@@ -4,6 +4,36 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
+## [0.3.2]
+
+Agents reconnect faster and never give up, and metrics charts are faster and more accurate.
+
+### Changed
+
+- Updated the libraries for agent connections (NodeWire 0.1.3), metrics (TempoDB 0.2.0), and Loki notifications (Glasgow 0.2.5).
+- Updated the libraries that show release notes (MDEx 0.16.1) and fetch data over HTTP (Mint 1.12.2). The Mint update fixes a security problem: a malicious server could make Exdock use a lot of CPU.
+- Updated the library that agents use to talk to Docker (Hackney 4.15.1). It fixes several known security problems.
+- Agents connect again within about a second after a lost connection, instead of 20 seconds. If the server stays away, they wait longer between attempts, up to 20 seconds.
+- Agents keep trying after every failure, also after a wrong `AUTH_KEY` or an incompatible release. Once the cause is corrected on the server, they connect without a restart.
+- Agents notice within about 40 seconds that a server vanished without closing the connection, instead of 15 minutes or more.
+- Metrics charts load faster, above all for long timeframes.
+- Notifications are now sent to Loki in groups, at most a second later, and are tried again when Loki does not answer.
+- `LOKI_URL` must be a complete address such as `http://loki:3100`, without a user name or password. With any other value the server starts without notifications and says so in its log.
+
+### Fixed
+
+- An agent that loses its connection no longer stops for good when it comes back before the server noticed the loss.
+- Metrics charts no longer fail or count points twice when they are read at the moment new measurements are saved to disk.
+- The average of CPU, disk, and network in metrics charts is now correct when measurements were missing for a while, the container was created again, or measurements were unevenly spaced. It could be far too low or too high.
+
+### Compatibility and migration
+
+- Server and agent package versions: `0.3.2` from the same source revision.
+- Shared runtime/protocol package versions: `0.3.0`.
+- Agent compatibility version: `1.2.0`; server accepts `~> 1.2.0`. Agents of `v0.3.1` stay connected, but only the new agent image reconnects faster and keeps trying after every failure.
+- There are no new database migrations.
+- **A `LOKI_URL` with a user name or password now turns notifications to Loki off.** Remove them from the address before you upgrade.
+
 ## [0.3.1]
 
 Follows Docker changes live, and keeps a history of container metrics.

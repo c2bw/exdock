@@ -32,20 +32,21 @@ defmodule Exdock.Server.Notifier.Handler do
         :ok
 
       {:error, error} ->
-        Logger.error("Notifier handler configuration error: #{inspect(error)}")
+        Logger.error("Notifications to Loki cannot start, check LOKI_URL: #{inspect(error)}")
         {:error, error}
     end
   end
 
   @spec verify_connectivity(String.t()) :: :ok
   def verify_connectivity(url) when is_binary(url) do
-    case Glasgow.Loki.Client.ready(url) do
-      {:ok, status} -> Logger.info("Loki readiness status: #{status}")
-      {:error, status, error} -> Logger.warning("Loki not reachable: #{status} - #{error}")
-    end
-
-    :ok
+    {level, message} = url |> Glasgow.Loki.Client.ready() |> readiness_log()
+    Logger.log(level, message)
   end
+
+  @doc false
+  @spec readiness_log({:ok, integer()} | {:error, integer(), term()}) :: {Logger.level(), String.t()}
+  def readiness_log({:ok, status}), do: {:info, "Loki readiness status: #{status}"}
+  def readiness_log({:error, _status, error}), do: {:warning, "Loki not reachable: #{inspect(error)}"}
 
   @spec remove() :: :ok
   def remove do

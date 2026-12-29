@@ -41,7 +41,7 @@ The included Compose files pass these to the server.
 | `TRUSTED_PROXY_IPS` | IP addresses of your reverse proxies, separated by commas. Login limits then use the visitor's address |
 | `GITHUB_API_TOKEN` | Raises GitHub's limit for release lookups |
 | `METRICS_PATH` | Folder of the metrics history, `/metrics` by default. Not on a network file system |
-| `LOKI_URL` | Sends notifications to a Loki server |
+| `LOKI_URL` | Sends notifications to a Loki server, for example `http://loki:3100`. User names and passwords in the address are not supported |
 | `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Own certificate and key for the agent port, as paths inside the container |
 
 Compose only passes on variables that are listed in the Compose file. To use one of

@@ -241,8 +241,8 @@ the connection initialized. It also reports bounded, validated metadata for the
 agent platform, agent version, Elixir version, and OTP release. This metadata is
 kept only for the lifetime of the connected node and is not persisted.
 
-An incompatible protocol, agent release, or authentication token stops the reconnect
-loop, because a server and its agents are upgraded together rather than one by one.
+An incompatible protocol, agent release, or authentication token is rejected on every
+attempt. The agent keeps trying, at most 20 seconds apart, until the cause is corrected.
 
 The runtime bundle contains exactly `Exdock.AgentRuntime`,
 `Exdock.AgentRuntime.Executor`, `Exdock.AgentRuntime.Size`, and

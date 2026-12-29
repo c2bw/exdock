@@ -12,6 +12,7 @@ Agents reconnect faster and never give up, and metrics charts are faster and mor
 
 - Updated the libraries for agent connections (NodeWire 0.1.3), metrics (TempoDB 0.2.0), and Loki notifications (Glasgow 0.2.5).
 - Updated the libraries that show release notes (MDEx 0.16.1) and fetch data over HTTP (Mint 1.12.2). The Mint update fixes a security problem: a malicious server could make Exdock use a lot of CPU.
+- Updated the library that agents use to talk to Docker (Hackney 4.15.1). It fixes several known security problems.
 - Agents connect again within about a second after a lost connection, instead of 20 seconds. If the server stays away, they wait longer between attempts, up to 20 seconds.
 - Agents keep trying after every failure, also after a wrong `AUTH_KEY` or an incompatible release. Once the cause is corrected on the server, they connect without a restart.
 - Agents notice within about 40 seconds that a server vanished without closing the connection, instead of 15 minutes or more.

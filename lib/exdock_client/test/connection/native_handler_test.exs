@@ -229,7 +229,7 @@ defmodule Exdock.NativeHandlerTest do
   defp reserve(_conn, 0), do: flunk("Admission remained busy during setup")
 
   defp reserve(conn, attempts) do
-    case NodeWire.Admission.checkout(conn.admission, 1) do
+    case NodeWire.Admission.checkout(conn.admission, :notify, 1) do
       {:ok, token, _} ->
         token
 

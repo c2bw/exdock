@@ -4,6 +4,12 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
+## [Unreleased]
+
+### Changed
+
+- Updated the library for agent connections (NodeWire 0.2.2). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
+
 ## [0.3.2]
 
 Agents reconnect faster and never give up, and metrics charts are faster and more accurate.

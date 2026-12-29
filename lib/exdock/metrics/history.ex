@@ -158,18 +158,25 @@ defmodule Exdock.Metrics.History do
   defp groups, do: Metrics.fields() |> Enum.group_by(& &1.group) |> Map.values()
 
   defp series(field, segments, totals, step_us, max_gap_us) do
-    stretches =
-      segments
-      |> Enum.map(fn points ->
-        points =
-          for point <- points, value = point.fields[field.name], do: {DateTime.to_unix(point.timestamp, :microsecond), value}
+    measured =
+      for points <- segments do
+        for point <- points, value = point.fields[field.name], do: {DateTime.to_unix(point.timestamp, :microsecond), value}
+      end
 
-        if field.kind == :counter, do: rates(points, step_us), else: points
-      end)
-      |> Enum.reject(&(&1 == []))
-      |> join(max_gap_us)
+    {summary, points} =
+      case field.kind do
+        :gauge ->
+          {gauge_summary(field.name, totals), measured}
 
-    series = Map.put(summary(field, stretches, totals), :stretches, stretches)
+        :counter ->
+          rates = Enum.map(measured, &rates(&1, step_us))
+
+          {counter_summary(Enum.concat(rates)),
+           for(points <- rates, do: for({time, rate, _duration} <- points, do: {time, rate}))}
+      end
+
+    stretches = points |> Enum.reject(&(&1 == [])) |> join(max_gap_us)
+    series = Map.put(summary, :stretches, stretches)
     if Metrics.summable?(field), do: Map.put(series, :sums, sums(segments, field.name, max_gap_us)), else: series
   end
 
@@ -207,7 +214,8 @@ defmodule Exdock.Metrics.History do
   defp since_last(last, id, value), do: rise(Map.get(last, id, 0), value)
 
   # A selection has points that are close to each other and points that are not. Every
-  # rate covers at least a step, so that short ones do not look like peaks.
+  # rate covers at least a step, so that short ones do not look like peaks. It comes
+  # with the microseconds that it covers, as its neighbors do not tell after a gap.
   defp rates([], _step_us), do: []
 
   defp rates([{time, value} | points], step_us) do
@@ -216,12 +224,12 @@ defmodule Exdock.Metrics.History do
         rise = rise + rise(before, value)
 
         if time - since >= step_us,
-          do: {[{time, per_second(rise, time - since)} | rates], time, time, value, 0},
+          do: {[{time, per_second(rise, time - since), time - since} | rates], time, time, value, 0},
           else: {rates, since, time, value, rise}
       end)
 
     # Shorter than a step as a whole
-    if rates == [] and last > since, do: [{last, per_second(rise, last - since)}], else: Enum.reverse(rates)
+    if rates == [] and last > since, do: [{last, per_second(rise, last - since), last - since}], else: Enum.reverse(rates)
   end
 
   # Below the previous value: the container was restarted and counts from zero.
@@ -248,29 +256,20 @@ defmodule Exdock.Metrics.History do
     |> Enum.reverse()
   end
 
-  defp summary(%{kind: :gauge, name: name}, _stretches, totals) do
+  defp gauge_summary(name, totals) do
     case for(%{values: %{^name => %{count: count} = value}} <- totals, count > 0, do: value) do
       [] -> %{average: nil, peak: nil}
       values -> %{average: weighted(Enum.map(values, &{&1.mean, &1.count})), peak: values |> Enum.map(& &1.max) |> Enum.max()}
     end
   end
 
-  defp summary(%{kind: :counter}, stretches, _totals) do
-    case List.flatten(stretches) do
-      [] ->
-        %{average: nil, peak: nil}
+  defp counter_summary([]), do: %{average: nil, peak: nil}
 
-      points ->
-        %{average: weighted(Enum.flat_map(stretches, &with_seconds/1)), peak: points |> Enum.map(&elem(&1, 1)) |> Enum.max()}
-    end
-  end
-
-  # The time before the first rate is not known here; it counts as much as the next one.
-  defp with_seconds([{_time, rate}]), do: [{rate, 1}]
-
-  defp with_seconds([{first, rate}, {second, _} | _] = points) do
-    later = Enum.zip_with(points, tl(points), fn {before, _}, {time, rate} -> {rate, time - before} end)
-    [{rate, second - first} | later]
+  defp counter_summary(rates) do
+    %{
+      average: weighted(for {_time, rate, duration} <- rates, do: {rate, duration}),
+      peak: rates |> Enum.map(&elem(&1, 1)) |> Enum.max()
+    }
   end
 
   defp weighted(values) do

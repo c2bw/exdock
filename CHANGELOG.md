@@ -20,6 +20,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 - An agent that loses its connection no longer stops for good when it comes back before the server noticed the loss.
 - Metrics charts no longer fail or count points twice when they are read at the moment new measurements are saved to disk.
+- The average of CPU, disk, and network in metrics charts is now correct when measurements were missing for a while, the container was created again, or measurements were unevenly spaced. It could be far too low or too high.
 
 ## [0.3.1]
 

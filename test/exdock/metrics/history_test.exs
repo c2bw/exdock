@@ -77,6 +77,18 @@ defmodule Exdock.Metrics.HistoryTest do
     assert [[{_, 10.0}], [{_, 30.0}]] = series(db, "30m", "disk_read_bytes").stretches
   end
 
+  # Each has 100 B/s for 10 seconds and nothing for 20 seconds.
+  for {name, points} <- [
+        {"one stretch", [{40, "a", 0}, {30, "a", 1_000}, {10, "a", 1_000}]},
+        {"a time without measurements", [{920, "a", 0}, {910, "a", 1_000}, {30, "a", 9_000}, {20, "a", 9_000}, {10, "a", 9_000}]},
+        {"a container that was created again", [{60, "a", 0}, {50, "a", 1_000}, {30, "b", 0}, {10, "b", 0}]}
+      ] do
+    test "the average of a counter weighs every rate by its measured time: #{name}", %{db: db} do
+      write(db, for({ago, id, bytes} <- unquote(Macro.escape(points)), do: {ago, id, %{disk_read_bytes: bytes}}))
+      assert_in_delta series(db, "30m", "disk_read_bytes").average, 33.33, 0.01
+    end
+  end
+
   test "a container that was created again continues the line", %{db: db} do
     write(db, for({ago, id} <- [{40, "a"}, {30, "a"}, {20, "b"}, {10, "b"}], do: {ago, id, %{pids: ago}}))
     assert %{stretches: [points], average: 25.0, peak: 40} = series(db, "30m", "pids")

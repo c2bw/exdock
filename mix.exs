@@ -91,7 +91,7 @@ defmodule Exdock.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:gettext, "~> 0.26"},
       {:pbkdf2_elixir, "~> 2.0"},
-      {:ex_docker_api, "~> 1.55"},
+      {:ex_docker_api, "~> 1.55", only: :test},
       {:cloak_ecto, "~> 1.3.0"},
       {:crontab, "~> 1.1"},
       {:tz, "~> 0.28"},

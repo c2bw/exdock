@@ -210,8 +210,6 @@ defmodule Exdock.DockerTest.Driver do
       "UI_PASSWORD=integration-test-password",
       "-e",
       "PHX_HOST=localhost",
-      "-e",
-      "ERL_FLAGS=+S 2:2",
       "suite-server:local"
     ])
 

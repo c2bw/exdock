@@ -13,6 +13,8 @@ defmodule Exdock.Application do
 
   @impl true
   def start(_type, _args) do
+    :ok = Exdock.ModulePreloader.preload!()
+
     package_version = Application.spec(:exdock, :vsn) |> to_string()
     protocol_version = Exdock.Wire.V1.version()
 

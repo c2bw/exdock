@@ -76,7 +76,7 @@ defmodule Exdock.ClientLib.CommandSerializationTest do
     assert_result("active", nil)
     assert :ok = CommandDispatcher.prepare_upgrade(dispatcher)
     execute(dispatcher, "rejected", "container_stop", "app")
-    assert_result("rejected", :runtime_upgrading)
+    assert_result("rejected", "runtime_upgrading")
     assert :sys.get_state(dispatcher).command_tasks == %{}
   end
 

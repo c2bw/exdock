@@ -41,6 +41,7 @@ The included Compose files pass these to the server.
 | `TRUSTED_PROXY_IPS` | IP addresses of your reverse proxies, separated by commas. Login limits then use the visitor's address |
 | `GITHUB_API_TOKEN` | Raises GitHub's limit for release lookups |
 | `METRICS_PATH` | Folder of the metrics history, `/metrics` by default. Not on a network file system |
+| `ERL_FLAGS` | Options for the Erlang VM. The server uses four threads of each kind to save memory; `+S 8:8 +SDcpu 8:8 +SDio 8` gives it eight |
 | `LOKI_URL` | Sends notifications to a Loki server, for example `http://loki:3100`. User names and passwords in the address are not supported |
 | `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Own certificate and key for the agent port, as paths inside the container |
 

@@ -265,9 +265,10 @@ job indexed for that node. A replacement connection cannot silently take over a
 live name.
 
 Connection-tree startup clears the authoritative online-node projection through
-the normal disconnect lifecycle before accepting new clients. This also fails
-pending remote jobs when a registry crash has destroyed the old handler monitors.
-Agents may then reconnect and establish fresh ownership.
+the normal disconnect lifecycle before accepting new clients. If only a part of
+the NodeWire server fails, NodeWire reports every connection lost with it, and each
+node takes the same path. Both fail the pending remote jobs of these nodes. Agents
+may then reconnect and establish fresh ownership.
 
 Registry refresh completion commits partial metadata before publishing its
 terminal result. Any failed request or worker exit marks the job failed and

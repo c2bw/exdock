@@ -12,7 +12,7 @@ defmodule Exdock.Server.Connection.Native.HandlerTest do
   @metadata %{"platform" => "linux/amd64", "agent_version" => "1.2.0", "elixir_version" => "1.20.2", "otp_release" => "29"}
 
   setup do
-    {:ok, state} = Handler.init(%{observer: self(), token: "token"})
+    {:ok, state} = Handler.init(%{token: "token"})
     %{state: state}
   end
 
@@ -35,6 +35,11 @@ defmodule Exdock.Server.Connection.Native.HandlerTest do
     for change <- [%{"digest" => "other"}, %{"bundle_version" => "2"}, %{"metadata" => %{}}] do
       assert {:error, :invalid_ready} = Handler.validate_message(:ready, Map.merge(ready, change), nil, state)
     end
+  end
+
+  test "keeps what the agent reported before it becomes ready", %{state: state} do
+    assert {:noreply, ^state, [{:put_metadata, @metadata}, {:phase, :ready}]} =
+             Handler.handle_message({:ready, @metadata}, nil, state)
   end
 
   test "sends only commands from the fixed list", %{state: state} do

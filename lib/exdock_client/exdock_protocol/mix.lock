@@ -1,4 +1,4 @@
 %{
-  "node_wire": {:hex, :node_wire, "0.2.2", "19730dc0409c978239650acb0e27db288ff3b2484986003d9b65490e0092a0a1", [:mix], [{:quicx, "~> 0.1.3", [hex: :quicx, repo: "hexpm", optional: true]}, {:telemetry, "~> 1.3", [hex: :telemetry, repo: "hexpm", optional: false]}], "hexpm", "94b29cf19c7381a17d98b001d53f518943140a73e1be5af35abfd7ffe00729cf"},
+  "node_wire": {:hex, :node_wire, "0.2.3", "fb443db84b79755da26e3607282622e74358a3f3b8af4bdc86b08b0f298953b4", [:mix], [{:quicx, "~> 0.1.3", [hex: :quicx, repo: "hexpm", optional: true]}, {:telemetry, "~> 1.3", [hex: :telemetry, repo: "hexpm", optional: false]}], "hexpm", "283e25ccd3160bffb56e72904ba47cce2ae63d2b51e55b14c0a5c0587a4ad29b"},
   "telemetry": {:hex, :telemetry, "1.4.3", "d0333fa869361e6833d6ff8e806ff4d8553fe1332fcce0af86c7381951a1dc2f", [:rebar3], [], "hexpm", "17a63581cf2e832a238287f5fe6811e8ca1f333249f1376ad653164a3c4770d4"},
 }

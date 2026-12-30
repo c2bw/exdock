@@ -76,7 +76,7 @@ defmodule Exdock.NativeLoopbackTest do
         {NodeWire.Server,
          protocols: [Exdock.Wire.V1],
          handler: Handler,
-         handler_args: %{token: token, observer: self()},
+         handler_args: %{token: token},
          phases: Exdock.Wire.Phases.server(),
          lifecycle_observer: self(),
          transport:

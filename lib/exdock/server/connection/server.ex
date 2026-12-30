@@ -15,7 +15,7 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   @command_dispatch_timeout 7_000
 
-  defstruct server: nil, native_metadata: %{}, native_ready: %{}, registry_monitor: nil
+  defstruct server: nil
 
   @type t :: %__MODULE__{server: GenServer.server()}
 
@@ -34,7 +34,6 @@ defmodule Exdock.Server.Connection.TCPServer do
     # This child starts after all old connections have been shut down during a
     # connection-tree restart, and before new agents can become ready.
     if Keyword.get(opts, :reset_connections, false), do: ClientLifecycle.reset()
-    send(self(), :watch_native_registry)
     {:ok, %__MODULE__{server: Keyword.fetch!(opts, :server)}}
   end
 
@@ -107,56 +106,26 @@ defmodule Exdock.Server.Connection.TCPServer do
   end
 
   @impl true
-  def handle_info(:watch_native_registry, %{server: server} = s) do
-    registry =
-      try do
-        NodeWire.Server.child(server, NodeWire.Server.Registry)
-      catch
-        :exit, _ -> nil
-      end
+  # The connection handler stores what the agent reported in `conn.metadata`.
+  def handle_info({:nodewire, :ready, conn, _}, s) do
+    metadata =
+      Map.merge(conn.metadata, %{
+        "docker_events" => "events.v1" in conn.capabilities,
+        "container_stats" => "stats.v1" in conn.capabilities
+      })
 
-    if is_pid(registry) do
-      {:noreply, %{s | registry_monitor: Process.monitor(registry)}}
-    else
-      Process.send_after(self(), :watch_native_registry, 20)
-      {:noreply, s}
-    end
+    ClientLifecycle.ready(conn.identity, metadata)
+    {:noreply, s}
   end
 
-  def handle_info({:DOWN, ref, :process, _, _}, %{registry_monitor: ref} = s) do
-    ClientLifecycle.reset()
-    send(self(), :watch_native_registry)
-    {:noreply, %{s | registry_monitor: nil, native_metadata: %{}, native_ready: %{}}}
-  end
-
-  def handle_info({:native_metadata, id, metadata}, s),
-    do: {:noreply, native_ready(%{s | native_metadata: Map.put(s.native_metadata, id, metadata)}, id)}
-
-  def handle_info({:nodewire, :ready, conn, _}, s),
-    do: {:noreply, native_ready(%{s | native_ready: Map.put(s.native_ready, conn.id, conn)}, conn.id)}
-
+  # Also sent for every connection that is lost when a part of the NodeWire server fails.
   def handle_info({:nodewire, :disconnected, conn, reason}, s) do
     Logger.info("Agent [#{conn.identity}] disconnected: #{inspect(reason)}")
     ClientLifecycle.disconnected(conn.identity)
-    {:noreply, %{s | native_metadata: Map.delete(s.native_metadata, conn.id), native_ready: Map.delete(s.native_ready, conn.id)}}
+    {:noreply, s}
   end
 
   def handle_info({:nodewire, _, _, _}, s), do: {:noreply, s}
-
-  defp native_ready(s, id) do
-    with {:ok, conn} <- Map.fetch(s.native_ready, id), {:ok, metadata} <- Map.fetch(s.native_metadata, id) do
-      metadata =
-        Map.merge(metadata, %{
-          "docker_events" => "events.v1" in conn.capabilities,
-          "container_stats" => "stats.v1" in conn.capabilities
-        })
-
-      ClientLifecycle.ready(conn.identity, metadata)
-      %{s | native_metadata: Map.delete(s.native_metadata, id), native_ready: Map.delete(s.native_ready, id)}
-    else
-      _ -> s
-    end
-  end
 
   defp dispatch_command(%{server: server}, node, %Job{} = job) do
     with {:ok, command} <- build_command(job),

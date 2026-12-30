@@ -17,7 +17,7 @@ defmodule Exdock.Server.Connection.Supervisor do
       name: Exdock.AgentServer,
       protocols: [Exdock.Wire.V1],
       handler: Exdock.Server.Connection.Native.Handler,
-      handler_args: %{token: :crypto.hash(:sha256, key) |> Base.encode16(), observer: TCPServer},
+      handler_args: %{token: :crypto.hash(:sha256, key) |> Base.encode16()},
       transport: {:tls, [port: port, options: tls]},
       phases: Exdock.Wire.Phases.server(),
       handshake: [required_capabilities: ["jobs.v1"]],

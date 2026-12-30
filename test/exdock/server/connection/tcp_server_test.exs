@@ -22,7 +22,7 @@ defmodule Exdock.Server.Connection.TCPServerTest do
           {NodeWire.Server,
            protocols: [Exdock.Wire.V1],
            handler: Exdock.Server.Connection.Native.Handler,
-           handler_args: %{token: :crypto.hash(:sha256, "recovery-auth") |> Base.encode16(), observer: TCPServer},
+           handler_args: %{token: :crypto.hash(:sha256, "recovery-auth") |> Base.encode16()},
            phases: Exdock.Wire.Phases.server(),
            lifecycle_observer: TCPServer,
            transport: {:tls, [port: 0, options: [cert: certificate, key: key]]}}
@@ -39,7 +39,7 @@ defmodule Exdock.Server.Connection.TCPServerTest do
       assert {:error, :node_not_connected} = TCPServer.send_command("node-a", @job)
 
       start_agent(agents)
-      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", %{"platform" => "linux/amd64", "otp_release" => "29"}}}, 3_000
 
       assert %{"node-a" => handler} = TCPServer.connected_clients()
       assert ClientRegistry.fetch("node-a") == {:ok, handler}
@@ -65,6 +65,19 @@ defmodule Exdock.Server.Connection.TCPServerTest do
 
       :ok = TCPServer.collect_stats("node-a", true, 10)
       assert_receive {:collect_stats, %{"enabled" => true, "interval_seconds" => 10}}, 1_000
+    end
+
+    test "reports agents as down when NodeWire loses its registrations", %{agents: agents} do
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
+
+      Process.exit(NodeWire.Server.child(agents, NodeWire.Server.Registry), :kill)
+      assert_receive {:"$gen_cast", {:node_is_down, "node-a"}}, 1_000
+
+      # The port is random, so the agent can't follow the listener to its new one.
+      stop_supervised!(NodeWire.Client)
+      start_agent(agents)
+      assert_receive {:"$gen_cast", {:node_is_up, "node-a", _metadata}}, 3_000
     end
 
     test "an invalid command fails alone and keeps every agent connected", %{agents: agents} do

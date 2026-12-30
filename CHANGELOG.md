@@ -8,7 +8,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Changed
 
-- Updated the library for agent connections (NodeWire 0.2.2). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
+- Updated the library for agent connections (NodeWire 0.2.3). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
 
 ## [0.3.2]
 

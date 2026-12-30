@@ -57,6 +57,49 @@ defmodule Exdock.ClientLib.Stack.FilesTest do
     refute File.exists?(stack)
   end
 
+  test "rollback restores modes and links", %{root: root, stack: stack} do
+    deploy(root, [{"run.sh", "a", executable: true}, {"old", "a"}])
+    File.rm!(Path.join(stack, "old"))
+    File.ln_s!("run.sh", Path.join(stack, "old"))
+
+    {:ok, sync} = Files.sync(root, "web", files([{"run.sh", "b"}]))
+    assert mode(Path.join(stack, "run.sh")) == 0o644
+    :ok = Files.rollback(root, "web", sync)
+
+    assert File.read!(Path.join(stack, "run.sh")) == "a"
+    assert mode(Path.join(stack, "run.sh")) == 0o755
+    assert File.read_link!(Path.join(stack, "old")) == "run.sh"
+  end
+
+  test "a sync that fails halfway restores the files it already changed", %{root: root, stack: stack} do
+    deploy(root, [{"compose.yaml", "a"}, {"conf/app.yml", "one"}])
+    File.mkdir_p!(Path.join(stack, "data"))
+    File.write!(Path.join(stack, "data/keep"), "x")
+
+    assert {:error, _message} = Files.sync(root, "web", files([{"compose.yaml", "b"}, {"data", "file"}]))
+
+    assert File.read!(Path.join(stack, "compose.yaml")) == "a"
+    assert File.read!(Path.join(stack, "conf/app.yml")) == "one"
+    assert File.ls!(Path.join(root, ".exdock")) == ["web.json"]
+  end
+
+  test "previous files are kept outside the stack only until the deployment is decided", %{root: root, stack: stack} do
+    deploy(root, [{"compose.yaml", "a"}])
+    # Left behind by an agent that stopped in the middle of a deployment.
+    undo = Path.join(root, ".exdock/web.undo")
+    File.mkdir_p!(undo)
+    File.write!(Path.join(undo, "1"), "stale")
+
+    {:ok, sync} = Files.sync(root, "web", files([{"compose.yaml", "b"}]))
+    assert [backup] = File.ls!(undo)
+    assert File.read!(Path.join(undo, backup)) == "a"
+    assert File.ls!(stack) == ["compose.yaml"]
+
+    :ok = Files.commit(root, "web", sync)
+    assert File.ls!(Path.join(root, ".exdock")) == ["web.json"]
+    assert File.read!(Path.join(stack, "compose.yaml")) == "b"
+  end
+
   test "rolling back a first sync leaves nothing behind", %{root: root, stack: stack} do
     {:ok, sync} = Files.sync(root, "web", files([{"compose.yaml", "a"}]))
     :ok = Files.rollback(root, "web", sync)

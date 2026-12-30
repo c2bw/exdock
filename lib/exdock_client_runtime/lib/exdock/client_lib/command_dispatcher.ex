@@ -61,9 +61,12 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   end
 
   def handle_call(:authorize_command, {pid, _tag}, state) do
-    known? = Enum.any?(state.command_tasks, fn {_ref, task} -> task.pid == pid end)
-    reply = if state.accepting? and known?, do: :ok, else: {:error, :runtime_upgrading}
-    {:reply, reply, state}
+    with true <- state.accepting?,
+         {:ok, command, tasks} <- CommandRunner.take_command(state.command_tasks, pid) do
+      {:reply, {:ok, command}, %{state | command_tasks: tasks}}
+    else
+      _refused -> {:reply, {:error, :runtime_upgrading}, state}
+    end
   end
 
   def handle_call(:prepare_upgrade, _from, state) do

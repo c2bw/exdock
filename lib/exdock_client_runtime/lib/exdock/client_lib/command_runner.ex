@@ -18,26 +18,44 @@ defmodule Exdock.ClientLib.CommandRunner do
           required(:id) => String.t(),
           required(:kind) => String.t(),
           required(:pid) => pid(),
+          optional(:command) => map(),
           optional(:mutation_target) => String.t() | nil
         }
   @type tasks :: %{optional(reference()) => task_info()}
   @type outcome :: %{id: String.t(), kind: String.t(), data: term(), error: term(), mutation_target: String.t() | nil}
 
+  @doc """
+  Starts a worker for a command.
+
+  The worker receives the command with its permission to run, see `take_command/2`.
+  A task keeps everything it was started with until it ends, which would hold the
+  files of a stack in memory for as long as Docker Compose runs.
+  """
   @spec start(tasks(), map(), module(), term()) :: tasks()
   def start(tasks, %{"id" => id, "kind" => kind} = command, executor, execution_context)
       when is_map(tasks) and is_atom(executor) do
     owner = self()
+    target = mutation_target(command)
 
     task =
       Task.Supervisor.async_nolink(
         @task_supervisor,
-        fn -> execute_owned(owner, command, executor, execution_context) end
+        fn -> execute_owned(owner, target, executor, execution_context) end
       )
 
-    Map.put(tasks, task.ref, %{id: id, kind: kind, pid: task.pid, mutation_target: mutation_target(command)})
+    Map.put(tasks, task.ref, %{id: id, kind: kind, pid: task.pid, mutation_target: target, command: command})
   end
 
-  defp execute_owned(owner, command, executor, execution_context) do
+  @doc "Hands the command of a worker over, so that only the worker still holds it."
+  @spec take_command(tasks(), pid()) :: {:ok, map(), tasks()} | :error
+  def take_command(tasks, worker) when is_map(tasks) and is_pid(worker) do
+    case Enum.find(tasks, fn {_ref, task} -> task.pid == worker end) do
+      {ref, %{command: command} = task} -> {:ok, command, Map.put(tasks, ref, Map.delete(task, :command))}
+      _unknown_or_taken -> :error
+    end
+  end
+
+  defp execute_owned(owner, target, executor, execution_context) do
     key = {:command_worker, self()}
     {:ok, _} = Registry.register(Exdock.AgentRegistry, key, nil)
 
@@ -45,7 +63,7 @@ defmodule Exdock.ClientLib.CommandRunner do
       # Registration precedes admission. If the dispatcher died before tracking
       # this worker, it cannot enter replaceable runtime code or touch Docker.
       case GenServer.call(owner, :authorize_command, :infinity) do
-        :ok -> CommandLock.run(mutation_target(command), fn -> execute_safely(command, executor, execution_context) end)
+        {:ok, command} -> CommandLock.run(target, fn -> execute_safely(command, executor, execution_context) end)
         {:error, reason} -> {nil, reason}
       end
     catch

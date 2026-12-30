@@ -7,6 +7,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
 
   alias Exdock.ClientLib, as: Client
   alias Exdock.ClientLib.Jobs.Context
+  alias Exdock.ClientLib.Memory
   alias Exdock.ClientLib.Stack.{Containers, Files, Project}
   alias Exdock.Protocol.StackSpec
 
@@ -20,6 +21,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
   @spec stack_deploy(String.t(), StackSpec.t(), Context.t()) :: result()
   def stack_deploy(job_id, %{"project" => project, "files" => files} = spec, %Context{} = context) do
     Logger.info("Deploying stack [#{project}]")
+    spec = without_contents(spec)
     %{docker_cli: cli, stacks_dir: root} = context
 
     outcome =
@@ -27,6 +29,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
            {:ok, before} <- unprotected_containers(cli, project),
            :ok <- check_ownership(spec, before, root),
            {:ok, sync} <- Files.sync(root, project, files),
+           :ok <- Memory.release(),
            {:ok, config} <- load_or_rollback(context, spec, sync) do
         Files.commit(root, project, sync)
         up(job_id, spec, config, before, context)
@@ -43,6 +46,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
   """
   @spec stack_preview(String.t(), StackSpec.t(), Context.t()) :: result()
   def stack_preview(_job_id, %{"project" => project, "files" => files} = spec, %Context{} = context) do
+    spec = without_contents(spec)
     %{docker_cli: cli, stacks_dir: root} = context
 
     outcome =
@@ -50,6 +54,7 @@ defmodule Exdock.ClientLib.Jobs.Stack do
            {:ok, containers} <- unprotected_containers(cli, project),
            {:ok, sync} <- Files.sync(root, project, files) do
         try do
+          Memory.release()
           with {:ok, config} <- load(context, spec, sync), do: preview(spec, config, containers, context)
         after
           Files.rollback(root, project, sync)
@@ -78,6 +83,10 @@ defmodule Exdock.ClientLib.Jobs.Stack do
 
     finish(outcome, "Remove", %{"project" => project, "redact" => []})
   end
+
+  # Everything after writing the files needs only their paths. Compose can run for
+  # many minutes, so the contents must not stay in memory until it is done.
+  defp without_contents(%{"files" => files} = spec), do: %{spec | "files" => Enum.map(files, &Map.delete(&1, "content"))}
 
   defp up(job_id, %{"project" => project, "held" => held} = spec, config, before, context) do
     services = Project.services(config) -- held
@@ -256,6 +265,8 @@ defmodule Exdock.ClientLib.Jobs.Stack do
 
   defp finish({:error, reason, data}, action, %{"project" => project, "redact" => secrets}) do
     Logger.error("#{action} stack [#{project}] failed")
+    # It can have failed before the files were written.
+    Memory.release()
     {:error, redact(reason, secrets), redact_output(data, secrets)}
   end
 

@@ -61,6 +61,11 @@ Messages from the server are decoded in safe mode, which refuses unknown atoms.
 agent connects. An atom in a message from the server must appear in one of these
 modules; `test/module_preloader_test.exs` checks every message in a fresh VM.
 
+A stack from Git arrives as one message, so the agent briefly needs about three times
+the size of the stack while it receives one. `Exdock.ClientLib.Memory` gives that memory
+back once the files are written, before Docker Compose runs. The previous files wait
+in `.exdock/<project>.undo` inside the stacks folder, in case the deployment is undone.
+
 ## Stacks from Git
 
 The agent image contains Docker Compose. To deploy stacks from Git, mount the

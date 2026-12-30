@@ -168,6 +168,13 @@ any destructive operation. Adapter exceptions and exits enter the same
 compensation path as returned errors, restoring the original container when a
 replacement step fails.
 
+Docker copies the defaults of an image into each container. Recreation compares the
+container with the image it was created from and only requests what differs, so the
+replacement gets the defaults of its own image. If the old image is gone, all
+settings are kept and the agent logs a warning. A container that Docker is
+restarting counts as running. For a container in the network of another one, the
+host name and exposed ports are left out, because Docker refuses them.
+
 Refresh failures use protocol-valid empty result sets so terminal errors cannot
 crash command dispatch. Partial snapshots retain known containers and images
 whose inspections failed, while confirmed absences still synchronize deletion

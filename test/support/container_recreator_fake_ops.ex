@@ -18,6 +18,11 @@ defmodule Exdock.ContainerRecreatorFakeOps do
     end)
   end
 
+  # The image of the original container, which its tag may no longer point to.
+  def inspect_image(agent, "old-image") do
+    operation(agent, {:inspect_image, "old-image"}, &{&1.original_image_response, &1})
+  end
+
   def inspect_image(agent, reference) do
     operation(agent, {:inspect_image, reference}, fn state ->
       references = state.image_tags ++ Map.get(state, :image_digests, []) ++ List.wrap(Map.get(state, :image_id))

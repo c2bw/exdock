@@ -13,6 +13,14 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 - A stack from Git can now hold up to 64 MB of files instead of 12 MB. Update the agents too: an older agent still accepts only 12 MB, and Exdock tells you when a stack needs a newer one.
 - Updated the library for agent connections (NodeWire 0.2.3). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
 
+### Fixed
+
+- Updating a container now uses the command, variables, labels, and other defaults of the new image. Before, it kept those of the old image, so an update could run new software with old settings. Your own settings are kept, except for one that has exactly the value of the old image's default: it follows the new image. Containers that Exdock updated before still carry old defaults, because Docker does not tell them apart from your settings. Create such a container once more with your Compose file or `docker run` command to get rid of them. Stacks from Git were not affected.
+- Updating or recreating a container in a crash loop now starts the new container. Before, it stayed stopped, and Exdock reported success.
+- Containers that use the network of another container, for example of a VPN, can now be updated and recreated.
+
+These fixes need an update of the agents.
+
 ## [0.3.2]
 
 Agents reconnect faster and never give up, and metrics charts are faster and more accurate.

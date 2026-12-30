@@ -218,9 +218,13 @@ defmodule Exdock.DockerTest.Harness do
       setup_command!(context, ["build", "--build-arg", "VERSION=#{version}", "-t", "fixture:#{version}", directory], 300)
     end
 
-    # This image deliberately lacks the original command (httpd), so Docker
-    # accepts create but rejects start. Rollback must restore the real original.
-    File.write!(Path.join(directory, "Dockerfile.broken"), "FROM #{System.get_env("EXDOCK_TEST_BASE_IMAGE", "alpine:3.24")}\n")
+    # The program of this image does not exist, so Docker accepts create but
+    # rejects start. Rollback must restore the real original.
+    File.write!(Path.join(directory, "Dockerfile.broken"), """
+    FROM #{System.get_env("EXDOCK_TEST_BASE_IMAGE", "alpine:3.24")}
+    CMD ["httpd-is-missing"]
+    """)
+
     setup_command!(context, ["build", "-f", Path.join(directory, "Dockerfile.broken"), "-t", "fixture:broken", directory], 300)
 
     File.write!(Path.join(directory, "Dockerfile.unhealthy"), "FROM fixture:b\nRUN rm /www/index.html\n")
@@ -237,6 +241,17 @@ defmodule Exdock.DockerTest.Harness do
     """)
 
     setup_command!(context, ["build", "-f", Path.join(directory, "Dockerfile.exits"), "-t", "fixture:exits", directory], 300)
+
+    # A release that changes its own defaults, and only works with its new command.
+    File.write!(Path.join(directory, "Dockerfile.c"), """
+    FROM fixture:b
+    RUN mkdir /www-c && printf c > /www-c/index.html && rm -r /www
+    ENV FIXTURE_SETTING=changed
+    LABEL exdock.test.fixture=changed
+    CMD ["httpd", "-f", "-p", "8080", "-h", "/www-c"]
+    """)
+
+    setup_command!(context, ["build", "-f", Path.join(directory, "Dockerfile.c"), "-t", "fixture:c", directory], 300)
 
     publish!(context, "a")
     context
@@ -264,17 +279,19 @@ defmodule Exdock.DockerTest.Harness do
       case Keyword.get(opts, :network, :bridge) do
         :bridge -> ["--network", "suite-net", "--network-alias", name, "-p", "127.0.0.1::8080"]
         :host -> ["--network", "host"]
+        {:container, other} -> ["--network", "container:#{other}"]
       end
 
     image = Keyword.get(opts, :image, tag())
     health = if Keyword.get(opts, :healthcheck, true), do: [], else: ["--no-healthcheck"]
     removal = if Keyword.get(opts, :auto_remove, false), do: ["--rm"], else: []
+    environment = Enum.flat_map(Keyword.get(opts, :env, []), &["-e", &1])
     stop = ["--stop-timeout", to_string(Keyword.get(opts, :stop_timeout, 1))]
 
     docker!(
       context,
       ["run", "-d", "--name", name, "--label", "#{@label}=#{context.id}"] ++
-        networking ++ mounts ++ health ++ removal ++ stop ++ [image]
+        networking ++ mounts ++ health ++ removal ++ environment ++ stop ++ [image]
     )
 
     ready!(context, name, "a")

@@ -326,6 +326,143 @@ defmodule Exdock.ClientLib.Container.RecreatorTest do
            ] = errors
   end
 
+  describe "defaults of the image" do
+    test "are left to the new image, while the container's own settings are kept" do
+      image = %Model.ImageConfig{
+        User: "app",
+        ExposedPorts: %{"80/tcp" => %{}},
+        Env: ["PATH=/bin", "VERSION=1", "LEVEL=info"],
+        Cmd: ["old"],
+        Entrypoint: ["/entry"],
+        Labels: %{"version" => "1", "tier" => "image"},
+        Volumes: %{"/data" => %{}},
+        WorkingDir: "/old",
+        StopSignal: "SIGTERM"
+      }
+
+      container = %Model.ContainerConfig{
+        Image: "app:latest",
+        User: "app",
+        ExposedPorts: %{"80/tcp" => %{}, "90/tcp" => %{}},
+        Env: ["MINE=yes", "LEVEL=debug", "PATH=/bin", "VERSION=1"],
+        Cmd: ["old"],
+        Entrypoint: ["/entry"],
+        Labels: %{"version" => "1", "tier" => "mine", "own" => "yes"},
+        Volumes: %{"/data" => %{}, "/own" => %{}},
+        WorkingDir: "/mine",
+        StopSignal: "SIGTERM"
+      }
+
+      request = request(container, image)
+
+      assert request."Env" == ["MINE=yes", "LEVEL=debug"]
+      assert request."Labels" == %{"tier" => "mine", "own" => "yes"}
+      assert request."ExposedPorts" == %{"90/tcp" => %{}}
+      assert request."Volumes" == %{"/own" => %{}}
+      assert request."WorkingDir" == "/mine"
+      assert {request."Cmd", request."Entrypoint", request."User", request."StopSignal"} == {nil, nil, nil, nil}
+    end
+
+    # {entrypoint and command of the container, what is requested}; the image has ["/entry"] and ["old"]
+    for {name, container, requested} <- [
+          {"an own command", {["/entry"], ["mine"]}, {nil, ["mine"]}},
+          {"an own entrypoint without a command", {["/mine"], nil}, {["/mine"], nil}},
+          {"an own entrypoint with the command of the image", {["/mine"], ["old"]}, {["/mine"], ["old"]}},
+          {"the entrypoint of the image without its command", {["/entry"], nil}, {["/entry"], nil}},
+          {"a cleared entrypoint", {nil, ["mine"]}, {[""], ["mine"]}}
+        ] do
+      @container container
+      @requested requested
+      test "keep #{name}" do
+        {entrypoint, command} = @container
+        image = %Model.ImageConfig{Entrypoint: ["/entry"], Cmd: ["old"]}
+        request = request(%Model.ContainerConfig{Image: "app", Entrypoint: entrypoint, Cmd: command}, image)
+        assert {request."Entrypoint", request."Cmd"} == @requested
+      end
+    end
+
+    test "keep only the changed parts of a health check" do
+      image = %Model.HealthConfig{Test: ["CMD", "old"], Interval: 10, Retries: 3}
+
+      healthcheck = fn own ->
+        request(%Model.ContainerConfig{Image: "app", Healthcheck: own}, %Model.ImageConfig{Healthcheck: image})."Healthcheck"
+      end
+
+      assert healthcheck.(image) == nil
+      assert healthcheck.(%{image | Interval: 99}) == %Model.HealthConfig{Interval: 99}
+      disabled = %Model.HealthConfig{Test: ["NONE"]}
+      assert healthcheck.(disabled) == disabled
+    end
+
+    test "are read from the image that the original container runs" do
+      agent = start_fake_ops(nil)
+      use_original_image(agent, {:ok, %{Id: "old-image", Config: %Model.ImageConfig{Env: ["VERSION=1"]}}})
+
+      assert {:ok, "new-id"} = Recreator.recreate(agent, "original-id", :container_recreate, nil, FakeOps)
+      assert Agent.get(agent, & &1.create_request."Env") == ["MINE=yes"]
+    end
+
+    test "are kept with a warning when the old image no longer exists" do
+      agent = start_fake_ops(nil)
+      use_original_image(agent, {:error, %Tesla.Env{status: 404}})
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:ok, "new-id"} = Recreator.recreate(agent, "original-id", :container_recreate, nil, FakeOps)
+        end)
+
+      assert log =~ "old-image"
+      assert Agent.get(agent, & &1.create_request."Env") == ["MINE=yes", "VERSION=1"]
+    end
+
+    test "that cannot be read stop the update before the original is touched" do
+      agent = start_fake_ops(nil)
+      use_original_image(agent, {:error, :timeout})
+
+      assert {:error, %Error{operation: :inspect_original_image, cause: :timeout}} =
+               Recreator.recreate(agent, "original-id", :container_recreate, nil, FakeOps)
+
+      assert Agent.get(agent, & &1.original.running)
+      refute Enum.member?(Agent.get(agent, & &1.calls), {:stop, "original-id"})
+    end
+  end
+
+  test "starts the replacement of a container that is in a crash loop" do
+    agent = start_fake_ops(nil)
+    Agent.update(agent, &put_in(&1.original_inspect."State"."Status", "restarting"))
+
+    assert {:ok, "new-id"} = Recreator.recreate(agent, "original-id", :container_recreate, nil, FakeOps)
+    assert Agent.get(agent, & &1.replacement.running)
+  end
+
+  test "leaves out what Docker refuses for a container in the network of another" do
+    config = %Model.ContainerConfig{Image: "app", Hostname: "vpn", Domainname: "lan", ExposedPorts: %{"80/tcp" => %{}}}
+    inspect = %{original_inspect("app") | Config: config, HostConfig: %Model.HostConfig{NetworkMode: "container:vpn-id"}}
+
+    assert {:ok, plan} = Plan.build(inspect)
+    request = plan.create_request
+    assert {request."Hostname", request."Domainname", request."ExposedPorts"} == {nil, nil, nil}
+    assert request."HostConfig"."NetworkMode" == "container:vpn-id"
+
+    assert {:ok, plan} = Plan.build(%{inspect | HostConfig: %Model.HostConfig{NetworkMode: "bridge"}})
+    assert plan.create_request."Hostname" == "vpn"
+  end
+
+  defp request(container, image) do
+    assert {:ok, plan} = Plan.build(%{original_inspect("app") | Config: container})
+    Plan.inherit(plan, image).create_request
+  end
+
+  defp use_original_image(agent, response) do
+    Agent.update(agent, fn state ->
+      config = %Model.ContainerConfig{Image: "app:latest", Env: ["MINE=yes", "VERSION=1"]}
+
+      state
+      |> Map.put(:original_inspect, %{state.original_inspect | Image: "old-image", Config: config})
+      |> Map.put(:original_image_response, response)
+    end)
+  end
+
   defp start_fake_ops(fail_at, opts \\ []) do
     image_reference = Keyword.get(opts, :image_reference, "app:latest")
     image_tags = Keyword.get(opts, :image_tags, ["app:latest"])

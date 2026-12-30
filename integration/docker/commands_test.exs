@@ -122,6 +122,58 @@ defmodule Exdock.DockerTest.CommandsTest do
       end
 
       @tag mode: mode
+      test "update uses the changed defaults of the new image and keeps own settings", %{context: context} do
+        name = fixture!(context, env: ["OWN_SETTING=mine"])
+        H.publish!(context, "c")
+        H.docker!(context, ["tag", "fixture:a", H.tag()])
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "c")
+        config = H.inspect!(context, name)["Config"]
+        assert "FIXTURE_SETTING=changed" in config["Env"]
+        assert "OWN_SETTING=mine" in config["Env"]
+        assert config["Labels"]["exdock.test.fixture"] == "changed"
+        assert_data!(context, name)
+      end
+
+      @tag mode: mode
+      test "update repairs a container that is in a crash loop", %{context: context} do
+        name = "fixture-loop-" <> Base.encode16(:crypto.strong_rand_bytes(5), case: :lower)
+        on_exit(fn -> H.remove!(context, name) end)
+        H.publish!(context, "exits")
+        H.docker!(context, ["run", "-d", "--name", name, "--restart", "always", H.tag()])
+
+        # Docker waits longer after every restart, so the state no longer changes during the update.
+        H.eventually!(
+          fn ->
+            container = H.inspect!(context, name)
+            container["RestartCount"] >= 5 and container["State"]["Status"] == "restarting" and {:ok, true}
+          end,
+          "#{name} restarting"
+        )
+
+        H.publish!(context, "a")
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "a")
+        assert H.inspect!(context, name)["HostConfig"]["RestartPolicy"]["Name"] == "always"
+      end
+
+      @tag mode: mode
+      test "update keeps a container in the network of another container", %{context: context} do
+        other = "fixture-network-" <> Base.encode16(:crypto.strong_rand_bytes(5), case: :lower)
+        on_exit(fn -> H.remove!(context, other) end)
+        H.docker!(context, ["run", "-d", "--name", other, "--stop-timeout", "1", "fixture:a", "sleep", "3600"])
+        name = fixture!(context, network: {:container, other})
+        before = H.inspect!(context, name)
+        publish_new_image!(context)
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "b")
+        updated = H.inspect!(context, name)
+        assert updated["Id"] != before["Id"]
+        assert updated["HostConfig"]["NetworkMode"] == before["HostConfig"]["NetworkMode"]
+        assert_data!(context, name)
+      end
+
+      @tag mode: mode
       test "similar bind paths preserve anonymous volume identity and data", %{context: context} do
         name = fixture!(context, volume: :prefix)
         before = H.inspect!(context, name)

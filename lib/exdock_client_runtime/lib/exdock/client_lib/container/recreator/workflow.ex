@@ -6,6 +6,9 @@ defmodule Exdock.ClientLib.Container.Recreator.Workflow do
   Docker operations, state transitions, and rollback ordering.
   """
 
+  require Logger
+
+  alias DockerEngineAPI.Model
   alias Exdock.ClientLib.Container.Recreator.{Compensation, NetworkSteps, Operation, Plan, Readiness}
   alias Exdock.Docker.Error
 
@@ -48,7 +51,8 @@ defmodule Exdock.ClientLib.Container.Recreator.Workflow do
 
     with {:ok, inspect} <- wrap(Operation.execute(ops, conn, {:inspect, identifier}), :inspect_original),
          {:ok, plan} <- build_plan(inspect),
-         :ok <- require_image(ops, conn, plan) do
+         :ok <- require_image(ops, conn, plan),
+         {:ok, plan} <- inherit_image_defaults(ops, conn, plan) do
       {:ok,
        %__MODULE__{
          conn: conn,
@@ -82,6 +86,30 @@ defmodule Exdock.ClientLib.Container.Recreator.Workflow do
           else: {:error, :inspect_image, reason}
     end
   end
+
+  # The tag may already point to a new image, so the old one is read by its ID.
+  defp inherit_image_defaults(ops, conn, %Plan{original_inspect: %{Image: id}} = plan) when is_binary(id) do
+    case Operation.execute(ops, conn, {:inspect_image, id}) do
+      {:ok, %{Config: %Model.ImageConfig{} = image}} ->
+        {:ok, Plan.inherit(plan, image)}
+
+      {:ok, %{Id: _id}} ->
+        {:ok, plan}
+
+      {:ok, _} ->
+        {:error, :inspect_original_image, :malformed_response}
+
+      {:error, reason} ->
+        if Error.new(:inspect_original_image, reason).status == 404 do
+          Logger.warning("Container [#{plan.original_name}] keeps all settings, also those of its image [#{id}], which is gone")
+          {:ok, plan}
+        else
+          {:error, :inspect_original_image, reason}
+        end
+    end
+  end
+
+  defp inherit_image_defaults(_ops, _conn, plan), do: {:ok, plan}
 
   defp replace(state) do
     with {:ok, state} <- stop_original(state),

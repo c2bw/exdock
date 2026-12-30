@@ -20,8 +20,9 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 - Updating or recreating a container in a crash loop now starts the new container. Before, it stayed stopped, and Exdock reported success.
 - Containers that use the network of another container, for example of a VPN, can now be updated and recreated.
 - An agent no longer loses its connection when a command fails with an error that the server does not know.
+- An agent no longer writes the decrypted files of a stack from Git to its log, or sends parts of them to the server, when it fails unexpectedly while it handles the stack.
 
-The first three fixes need an update of the agents.
+The fixes for container updates and for the agent's log need an update of the agents.
 
 ## [0.3.2]
 

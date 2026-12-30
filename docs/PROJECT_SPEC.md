@@ -175,6 +175,10 @@ settings are kept and the agent logs a warning. A container that Docker is
 restarting counts as running. For a container in the network of another one, the
 host name and exposed ports are left out, because Docker refuses them.
 
+The agent seals each command before it keeps it: an inspected message, state, or stack
+trace only shows its ID and kind. When a stack command crashes, the log and the result
+name the kind of exception but not its message, which could quote a file.
+
 Agents send errors as text. The server decodes messages in safe mode and closes the
 connection when a message has an atom that it does not know.
 

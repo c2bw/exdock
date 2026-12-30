@@ -91,7 +91,7 @@ defmodule Exdock.DockerTest.Harness do
       {containers, _} = docker(context, ["ps", "-a", "--no-trunc"], 10)
       File.write!(Path.join(context.artifacts, "containers.txt"), containers)
 
-      for name <- ["suite-server", "suite-agent", "suite-registry"] do
+      for name <- ["suite-server", "suite-agent", "suite-registry", "suite-git"] do
         {logs, _} = docker(context, ["logs", name], 10)
         File.write!(Path.join(context.artifacts, "#{name}.log"), logs)
       end

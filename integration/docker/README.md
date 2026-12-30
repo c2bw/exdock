@@ -77,6 +77,21 @@ verify outcomes, instead of trusting the API adapter's success response:
 - Disconnect during a live recreation, defer runtime replacement while work is
   active, reconnect, and verify the resulting container and data.
 
+The release group also follows stacks from a commit to running containers
+(`stacks_test.exs`). A private Git host inside the nested daemon serves the
+repositories over HTTP and only accepts a token, and files are encrypted with the
+real SOPS. These tests check that:
+
+- a stack is deployed with its decrypted secrets, follows commits, needs an approval
+  before the last stack of a node is removed, and keeps its volume;
+- secrets appear neither in the logs of server and agent nor in what the pages read;
+- a failed deployment leaves the running containers and their files as they were,
+  and the next commit repairs it;
+- containers of someone else are only replaced after a takeover;
+- outside changes are repaired, but a container stopped in Exdock stays stopped;
+- a stack above the 12 MB limit of older agents arrives complete, and the agent
+  releases its memory.
+
 The release group builds the repository's actual Dockerfiles, boots both
 production releases, waits for authenticated agent readiness, and submits typed
 commands using the existing coordinator API over release RPC. It waits for the

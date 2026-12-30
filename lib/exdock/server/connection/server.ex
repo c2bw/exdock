@@ -10,10 +10,16 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   require Logger
 
+  alias Exdock.Protocol.StackSpec
   alias Exdock.Server.Connection.TCPServer.ClientLifecycle
   alias Exdock.Server.Jobs.Job
 
   @command_dispatch_timeout 7_000
+  @command_send_timeout 5_000
+  # The files of a stack can take a while on a slow network.
+  @stack_jobs [:stack_deploy, :stack_preview]
+  @stack_send_timeout Exdock.Wire.Limits.send_timeout_ms() + 5_000
+  @stack_dispatch_timeout @stack_send_timeout + 2_000
 
   defstruct server: nil
 
@@ -22,6 +28,7 @@ defmodule Exdock.Server.Connection.TCPServer do
   @type command_error ::
           :server_unavailable
           | :node_not_connected
+          | :agent_outdated
           | {:command_send_failed, term()}
 
   def start_link(opts) when is_list(opts) do
@@ -39,11 +46,20 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   @doc """
   Send one validated job command to a connected agent.
+
+  Returns once the command was sent, which can take a minute for a job that
+  `carries_stack?/1`. Returns `:agent_outdated` if the agent cannot receive a
+  stack of this size.
   """
   @spec send_command(String.t(), Job.t(), GenServer.server()) :: :ok | {:error, command_error()}
   def send_command(node, %Job{} = job, server \\ __MODULE__) do
-    call_tcp_server(server, {:send_command, node, job})
+    timeout = if carries_stack?(job), do: @stack_dispatch_timeout, else: @command_dispatch_timeout
+    call_tcp_server(server, {:send_command, node, job}, timeout)
   end
+
+  @doc "Returns whether a job sends the files of a stack."
+  @spec carries_stack?(Job.t()) :: boolean()
+  def carries_stack?(%Job{name: name}), do: name in @stack_jobs
 
   @doc """
   Turns the live Docker updates of an agent on or off.
@@ -65,19 +81,14 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   @spec connected_clients() :: %{String.t() => pid()}
   def connected_clients do
-    call_tcp_server(__MODULE__, :connected_clients)
+    call_tcp_server(__MODULE__, :connected_clients, @command_dispatch_timeout)
   end
 
   @impl true
-  def handle_call({:send_command, node, %Job{} = job}, _from, state) do
-    case dispatch_command(state, node, job) do
-      :ok ->
-        {:reply, :ok, state}
-
-      {:error, reason} = error ->
-        Logger.error("Failed to send a command to [#{node}]: #{inspect(reason)}")
-        {:reply, error, state}
-    end
+  # A node that is slow to receive must not hold up the commands of other nodes.
+  def handle_call({:send_command, node, %Job{} = job}, from, state) do
+    {:ok, _pid} = Task.start(fn -> GenServer.reply(from, dispatch_command(state, node, job)) end)
+    {:noreply, state}
   end
 
   def handle_call(:connected_clients, _, %{server: server} = state) do
@@ -129,13 +140,42 @@ defmodule Exdock.Server.Connection.TCPServer do
 
   defp dispatch_command(%{server: server}, node, %Job{} = job) do
     with {:ok, command} <- build_command(job),
-         :ok <- NodeWire.Server.send(server, node, {:command, command}, on_sent: {:track_job, job}) do
+         :ok <- check_agent(server, node, command),
+         :ok <-
+           NodeWire.Server.send(server, node, {:command, command},
+             on_sent: {:track_job, tracked(job)},
+             timeout_ms: send_timeout(job)
+           ) do
       :ok
     else
-      {:error, :not_connected} -> {:error, :node_not_connected}
-      {:error, reason} -> {:error, {:command_send_failed, reason}}
+      {:error, reason} ->
+        Logger.error("Failed to send a command to [#{node}]: #{inspect(reason)}")
+        {:error, command_error(reason)}
     end
   end
+
+  defp command_error(:not_connected), do: :node_not_connected
+  defp command_error(:agent_outdated), do: :agent_outdated
+  defp command_error(reason), do: {:command_send_failed, reason}
+
+  # NodeWire counts the tag against the same limit as the message, so the files must
+  # not be in both. The connection only needs to recognize the result.
+  defp tracked(job), do: if(carries_stack?(job), do: %{job | parameters: []}, else: job)
+
+  defp send_timeout(job), do: if(carries_stack?(job), do: @stack_send_timeout, else: @command_send_timeout)
+
+  # An older agent would close the connection instead of answering.
+  defp check_agent(server, node, %{"args" => [%{"files" => _files} = spec]}) do
+    with true <- StackSpec.large?(spec),
+         {:ok, conn} <- NodeWire.Server.connection(server, node) do
+      if "stacks.large.v1" in conn.capabilities, do: :ok, else: {:error, :agent_outdated}
+    else
+      false -> :ok
+      :error -> {:error, :not_connected}
+    end
+  end
+
+  defp check_agent(_server, _node, _command), do: :ok
 
   # A crash here would restart the connection tree and disconnect every agent, so
   # an invalid command only fails its own job. The arguments may hold secrets.
@@ -145,8 +185,8 @@ defmodule Exdock.Server.Connection.TCPServer do
     ArgumentError -> {:error, :invalid_command}
   end
 
-  defp call_tcp_server(server, message) do
-    GenServer.call(server, message, @command_dispatch_timeout)
+  defp call_tcp_server(server, message, timeout) do
+    GenServer.call(server, message, timeout)
   catch
     :exit, _reason -> {:error, :server_unavailable}
   end

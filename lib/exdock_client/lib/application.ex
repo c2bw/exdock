@@ -56,6 +56,7 @@ defmodule ExdockClient.Application do
        phases: Exdock.Wire.Phases.client(),
        reconnect_policy: %{runtime_busy: :transient},
        handshake: [required_capabilities: ["jobs.v1"]],
+       limits: Exdock.Wire.Limits.limits(),
        readiness_timeout_ms: 35_000}
     ]
 

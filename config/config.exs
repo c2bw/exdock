@@ -12,7 +12,6 @@ config :exdock,
   generators: [timestamp_type: :utc_datetime, binary_id: false],
   docker_engine_adapter: Exdock.Docker.Engine.Local,
   state_effect_runner: Exdock.Server.State.EffectRunner,
-  tcp_max_frame_size: 16 * 1024 * 1024,
   login_rate_limit: [max_attempts: 100, window_ms: 5 * 60_000],
   trusted_proxy_ips: []
 

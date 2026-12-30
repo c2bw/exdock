@@ -4,7 +4,7 @@ defmodule Exdock.Wire.V1 do
     id: "exdock.agent",
     version: 1,
     codec: :erlang_term,
-    capabilities: ["events.v1", "jobs.v1", "metrics.v1", "stats.v1"]
+    capabilities: ["events.v1", "jobs.v1", "metrics.v1", "stacks.large.v1", "stats.v1"]
 
   message(:runtime_bundle, id: 1)
   message(:ready, id: 2)

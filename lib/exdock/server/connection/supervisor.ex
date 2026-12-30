@@ -22,6 +22,8 @@ defmodule Exdock.Server.Connection.Supervisor do
       phases: Exdock.Wire.Phases.server(),
       handshake: [required_capabilities: ["jobs.v1"]],
       readiness_timeout_ms: 35_000,
+      limits: Exdock.Wire.Limits.limits(),
+      send_timeout_ms: Exdock.Wire.Limits.send_timeout_ms(),
       lifecycle_observer: TCPServer
     ]
 

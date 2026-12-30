@@ -83,6 +83,16 @@ defmodule Exdock.Server.Jobs.RemoteDispatchTest do
     assert Jobs.State.get_job_info(domain, job_id) == nil
   end
 
+  test "explains that an agent is too old for a large stack" do
+    tcp_server = start_supervised!({CommandSink, {self(), {:error, :agent_outdated}}})
+    register_tcp_server(tcp_server)
+    :stack_deploy |> remote_detail("node-a") |> Jobs.add(jobs_server())
+
+    assert_receive {:command_sink, "node-a", %Jobs.Job{id: job_id}}, 1_000
+    assert_receive %Event{type: :job_finished, result: %Result{id: ^job_id, error: error}}, 1_000
+    assert error =~ "Update the agent"
+  end
+
   test "settles dispatcher feedback effects before the callback returns" do
     assert Process.whereis(Exdock.Server.Connection.TCPServer) == nil
 

@@ -64,13 +64,13 @@ defmodule Exdock.Server.Jobs.EffectRunner do
   end
 
   defp execute_effect({:start_remote, node, %Jobs.Job{} = job}, %Jobs.State{} = state, runtime) do
-    case Connection.TCPServer.send_command(node, job, runtime.connection) do
-      :ok ->
-        state
-
-      {:error, reason} ->
-        Logger.warning("Remote job #{job.id} could not be dispatched to #{node}: #{inspect(reason)}")
-        process_result(state, Jobs.Result.new(job.id, node, nil, :nodedown), runtime)
+    if Connection.TCPServer.carries_stack?(job) do
+      start_transfer(node, job, state, runtime)
+    else
+      case send_command(node, job, runtime) do
+        :ok -> state
+        {:error, result} -> process_result(state, result, runtime)
+      end
     end
   end
 
@@ -94,6 +94,36 @@ defmodule Exdock.Server.Jobs.EffectRunner do
     Logger.warning("Stopping workflow after failed step: #{inspect(error)}")
     state
   end
+
+  # The files of a stack can take a while, and other jobs must not wait for them.
+  defp start_transfer(node, job, state, runtime) do
+    owner = self()
+
+    transfer = fn ->
+      with {:error, result} <- send_command(node, job, runtime), do: Jobs.job_result(result, owner)
+    end
+
+    case Task.Supervisor.start_child(runtime.task_supervisor, transfer) do
+      {:ok, _pid} ->
+        state
+
+      {:error, reason} ->
+        Logger.error("Unable to send job #{job.id} to #{node}: #{inspect(reason)}")
+        process_result(state, Jobs.Result.new(job.id, node, nil, :nodedown), runtime)
+    end
+  end
+
+  defp send_command(node, job, runtime) do
+    with {:error, reason} <- Connection.TCPServer.send_command(node, job, runtime.connection) do
+      Logger.warning("Remote job #{job.id} could not be dispatched to #{node}: #{inspect(reason)}")
+      {:error, Jobs.Result.new(job.id, node, nil, dispatch_error(reason))}
+    end
+  end
+
+  defp dispatch_error(:agent_outdated),
+    do: "The agent on this node is too old for a stack of this size. Update the agent and try again"
+
+  defp dispatch_error(_reason), do: :nodedown
 
   defp execute_local_job(function, id, runtime, owner) do
     try do

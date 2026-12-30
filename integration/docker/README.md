@@ -100,9 +100,10 @@ recreate job packages. It adds no test HTTP endpoint to the application. This
 covers the runtime command path, not browser clicks or every possible Docker
 configuration.
 
-The disposable agent explicitly enables named Erlang distribution for its
-release RPC recovery checks. The production agent default remains
-`RELEASE_DISTRIBUTION=none`; its release template honors an explicit override.
+The disposable server and agent explicitly enable named Erlang distribution for
+release RPC. The production default of both is `RELEASE_DISTRIBUTION=none`; the
+release templates honor an explicit override. One test starts the server image with
+its defaults and checks that it opens no port except 4000 and 5000.
 
 Container start, stop, restart and recreation commands are queued in arrival
 order per container name on each agent. Other containers and read operations can

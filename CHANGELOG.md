@@ -6,6 +6,10 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ## [Unreleased]
 
+### Security
+
+- The server no longer accepts remote Erlang connections. Before, everyone who could reach the server container's own network address, such as another container on the same Docker network or a local user of the host, could take control of the server and with it of all connected hosts. The normal Compose files did not publish the ports to other machines, but `network_mode: "host"` did. Until you update, set `RELEASE_DISTRIBUTION=none` in the environment of the server container and create it again. If someone else may have had such access, also replace `AUTH_KEY` and the other secrets of the server. `bin/exdock rpc` and `bin/exdock remote` no longer work unless you [turn this on](docs/CONFIGURATION.md#remote-erlang-console).
+
 ### Changed
 
 - The server uses much less memory. It now loads only the code it needs and starts four threads of each kind instead of one for every CPU; `ERL_FLAGS` changes the number of threads.

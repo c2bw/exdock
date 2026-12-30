@@ -213,6 +213,9 @@ defmodule Exdock.DockerTest.Driver do
       "PHX_HOST=localhost",
       "-e",
       "SOPS_AGE_KEY=#{context.age_key}",
+      # Only for `rpc/3`. The images leave this off.
+      "-e",
+      "RELEASE_DISTRIBUTION=sname",
       "suite-server:local"
     ])
 

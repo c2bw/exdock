@@ -398,6 +398,41 @@ defmodule Exdock.DockerTest.CommandsTest do
     assert {:ok, "interactive"} = Driver.rpc(context, "to_string(:code.get_mode())", 10)
   end
 
+  # The cookie of a release is part of the image, so distribution would let everyone
+  # who can reach the container run code in it.
+  @tag mode: :release
+  test "the server image opens no port except the web interface and the agent port", %{context: context} do
+    name = "suite-default-server"
+    secret = fn bytes -> Base.encode64(:crypto.strong_rand_bytes(bytes)) end
+
+    settings = [
+      "AUTH_KEY=#{secret.(32)}",
+      "SECRET_KEY_BASE=#{secret.(64)}",
+      "DB_VAULT_KEY=#{secret.(32)}",
+      "UI_EMAIL=integration@example.com",
+      "UI_PASSWORD=integration-test-password",
+      "PHX_HOST=localhost"
+    ]
+
+    on_exit(fn -> H.docker(context, ["rm", "-fv", name]) end)
+    # Docker's own name server listens inside containers of other networks.
+    arguments = ["run", "-d", "--name", name, "--network", "bridge"] ++ Enum.flat_map(settings, &["-e", &1])
+    H.docker!(context, arguments ++ ["suite-server:local"])
+
+    # The web interface starts last.
+    ports =
+      H.eventually!(
+        fn ->
+          ports = listening_ports(context, name)
+          4000 in ports and {:ok, ports}
+        end,
+        "the web interface of #{name}",
+        60_000
+      )
+
+    assert ports == [4000, 5000]
+  end
+
   @tag mode: :release
   test "the server follows outside changes without a refresh", %{context: context} do
     refreshes = Driver.refresh_count(context)
@@ -447,6 +482,15 @@ defmodule Exdock.DockerTest.CommandsTest do
 
     Driver.collect_metrics!(context, false)
     assert Driver.await_metrics!(context, name)["pids"] >= series["pids"]
+  end
+
+  defp listening_ports(context, name) do
+    sockets = H.docker!(context, ["exec", name, "cat", "/proc/net/tcp", "/proc/net/tcp6"])
+
+    # The state 0A means listening.
+    for([_all, port] <- Regex.scan(~r/^\s*\d+: [0-9A-F]+:([0-9A-F]{4}) \S+ 0A /m, sockets), do: String.to_integer(port, 16))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp await_change!(find) do

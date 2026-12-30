@@ -19,6 +19,9 @@ defmodule ExdockClient.Application do
 
     Logger.info("Starting Exdock client package_version=#{package_version} protocol_version=#{protocol_version}")
 
+    # Must happen before the connection starts, see ModulePreloader.
+    :ok = ExdockClient.ModulePreloader.preload!()
+
     # Get ENV variables
     fetch_env = fn var ->
       case Application.fetch_env(:exdock_client, var) do

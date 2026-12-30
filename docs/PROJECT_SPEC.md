@@ -216,7 +216,9 @@ negotiation, authentication deadlines, heartbeats, limits, and reconnection.
 [CLIENT_CONNECTION_FLOW.md](CLIENT_CONNECTION_FLOW.md) describes the sequence.
 
 Terms are decoded with Erlang safe decoding and then validated by the receiving
-endpoint. `Exdock.Wire.Phases` defines which message each side may send in which
+endpoint. The agent loads libraries on first use to save memory, so
+`ExdockClient.ModulePreloader` loads its own modules, and with them the atoms of
+the protocol, before it connects. `Exdock.Wire.Phases` defines which message each side may send in which
 phase. Application messages are explicit maps for:
 
 - `runtime_bundle`

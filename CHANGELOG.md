@@ -8,6 +8,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Changed
 
+- Agents use much less memory, roughly half as much on a host with many CPU cores. They now load only the code they need and start two threads instead of one for every CPU. Update the agents to benefit from this; `ERL_FLAGS` changes the number of threads.
 - A stack from Git can now hold up to 64 MB of files instead of 12 MB. Update the agents too: an older agent still accepts only 12 MB, and Exdock tells you when a stack needs a newer one.
 - Updated the library for agent connections (NodeWire 0.2.3). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
 

@@ -330,6 +330,14 @@ defmodule Exdock.DockerTest.CommandsTest do
   end
 
   @tag mode: :release
+  test "the agent runs few threads and leaves unused libraries unloaded", %{context: context} do
+    threads = "Enum.map([:schedulers, :dirty_cpu_schedulers, :dirty_io_schedulers], &:erlang.system_info/1)"
+    assert {:ok, [2, 2, 2]} = Driver.agent_rpc(context, threads, 10)
+    # The agent never manages a Docker Swarm.
+    assert {:ok, false} = Driver.agent_rpc(context, ":code.is_loaded(DockerEngineAPI.Api.Swarm)", 10)
+  end
+
+  @tag mode: :release
   test "the server follows outside changes without a refresh", %{context: context} do
     refreshes = Driver.refresh_count(context)
     name = fixture!(context)

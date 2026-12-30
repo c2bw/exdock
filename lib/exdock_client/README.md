@@ -21,6 +21,7 @@ Runtime configuration is read from environment variables:
 | `AUTH_KEY` | Required in production | Shared secret used to authenticate the client. |
 | `STACKS_DIR` | `/opt/exdock/stacks` | Folder for the files of stacks deployed from Git. |
 | `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready. `0` turns the check off. |
+| `ERL_FLAGS` | None | Options for the Erlang VM. They override the defaults in `rel/vm.args.eex`, for example `+S 4:4 +SDcpu 4:4 +SDio 4` for four threads instead of two. |
 
 Both the server and client hash `AUTH_KEY` with SHA-256 before comparing it.
 Production releases refuse to start when `AUTH_KEY` is missing or empty. Use a
@@ -48,6 +49,17 @@ _node
 node@host
 host:5000
 ```
+
+## Memory
+
+The release loads modules on first use (`RELEASE_MODE=interactive`) and starts two
+threads of each kind, whatever the number of CPUs. The generated Docker API client
+alone has more than 500 modules, and an agent uses few of them.
+
+Messages from the server are decoded in safe mode, which refuses unknown atoms.
+`ExdockClient.ModulePreloader` therefore loads the agent's own modules before the
+agent connects. An atom in a message from the server must appear in one of these
+modules; `test/module_preloader_test.exs` checks every message in a fresh VM.
 
 ## Stacks from Git
 

@@ -254,8 +254,6 @@ defmodule Exdock.DockerTest.Driver do
       "RELEASE_DISTRIBUTION=sname",
       "-e",
       "RELEASE_NODE=exdock_client_test",
-      "-e",
-      "ERL_FLAGS=+S 2:2",
       "suite-agent:local"
     ])
 

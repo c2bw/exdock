@@ -99,12 +99,6 @@ defmodule Exdock.Database.ContainerSettings do
     |> SchemaHelpers.map_ok(&to_runtime_format/1)
   end
 
-  @doc """
-    Removes all settings.
-  """
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge, do: NodeScopedSettings.purge(Database.ContainerSettings)
-
   defp persisted_row(%__MODULE__{} = settings) do
     settings
     |> to_stored_format()

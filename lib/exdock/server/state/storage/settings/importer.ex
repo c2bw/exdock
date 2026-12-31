@@ -4,7 +4,7 @@ defmodule Exdock.Server.State.Storage.Settings.Importer do
 
   Malformed sections remain independently skippable for compatibility. Valid
   sections are planned completely before the transactional executor performs
-  any purge or write.
+  any write. Stored settings that the text does not mention are kept.
   """
 
   require Logger

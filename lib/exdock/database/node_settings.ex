@@ -60,9 +60,6 @@ defmodule Exdock.Database.NodeSettings do
     |> Map.take(@persisted_fields)
   end
 
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge, do: NodeScopedSettings.purge(Database.NodeSettings)
-
   defp node_settings_changeset(struct, params) do
     struct
     # A blank web UI is the valid default meaning "no direct UI URL known".

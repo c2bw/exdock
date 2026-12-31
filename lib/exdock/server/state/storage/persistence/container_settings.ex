@@ -41,9 +41,6 @@ defmodule Exdock.Server.State.Storage.Persistence.ContainerSettings do
     SettingsAdapter.import(unsafe, &Settings.from_import/1, &insert(&1, node, name))
   end
 
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge, do: Database.ContainerSettings.purge()
-
   defp attributes(%Settings{} = settings, node, name) do
     SettingsAdapter.attributes(settings, %{node: node, name: name})
   end

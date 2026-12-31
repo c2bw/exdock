@@ -84,12 +84,6 @@ defmodule Exdock.Database.ImageSettings do
     |> Map.take(@persisted_fields)
   end
 
-  @doc """
-    Removes all settings.
-  """
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge, do: NodeScopedSettings.purge(Database.ImageSettings)
-
   defp to_database_format(%__MODULE__{} = settings), do: NodeScopedSettings.to_stored_node(settings)
 
   @spec from_database_record(struct()) :: t()

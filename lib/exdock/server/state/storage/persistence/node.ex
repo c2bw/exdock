@@ -69,12 +69,6 @@ defmodule Exdock.Server.State.Storage.Persistence.Node do
     |> insert_settings(node)
   end
 
-  @spec purge_settings() :: {non_neg_integer(), nil | [term()]}
-  def purge_settings, do: Database.NodeSettings.purge()
-
-  @doc false
-  def purge, do: purge_settings()
-
   defp persist_snapshot(%RuntimeNode{fetched_at: nil}), do: :ok
 
   defp persist_snapshot(%RuntimeNode{node: node, fetched_at: %DateTime{} = fetched_at}) do

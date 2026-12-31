@@ -41,7 +41,7 @@ docker compose logs --tail=100 server client
 
 | Symptom | What to check |
 | --- | --- |
-| Recreating a container fails its readiness check | The original was restored. Look at the log and health check of the container. If it only starts slowly, raise [`RECREATE_READINESS_TIMEOUT_MS`](CONFIGURATION.md#agent). |
+| Recreating a container fails its readiness check | The original was restored. Look at the log and health check of the container. If it only starts slowly, give the health check a longer start period, or raise [`RECREATE_READINESS_TIMEOUT_MS`](CONFIGURATION.md#agent). |
 | An updated container still has old variables, labels, or an old command | Exdock up to 0.3.2 kept the defaults of the old image. Update the agent, then create the container once more with your Compose file or `docker run` command. |
 | Settings cannot be read after a restore | The `DB_VAULT_KEY` does not belong to this database. Use the one from the same backup. |
 | A stack from Git is not deployed | See [problems with stacks](GITOPS.md#problems). |

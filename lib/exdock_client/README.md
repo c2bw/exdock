@@ -20,7 +20,7 @@ Runtime configuration is read from environment variables:
 | `SERVER_PORT` | `5000` | Exdock server TCP port. |
 | `AUTH_KEY` | Required in production | Shared secret used to authenticate the client. |
 | `STACKS_DIR` | `/opt/exdock/stacks` | Folder for the files of stacks deployed from Git. |
-| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready. `0` turns the check off. |
+| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready. A slower health check gets the time it needs. `0` turns the check off. |
 | `ERL_FLAGS` | None | Options for the Erlang VM. They override the defaults in `rel/vm.args.eex`, for example `+S 4:4 +SDcpu 4:4 +SDio 4` for four threads instead of two. |
 
 Both the server and client hash `AUTH_KEY` with SHA-256 before comparing it.

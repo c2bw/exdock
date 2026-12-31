@@ -71,7 +71,7 @@ GITHUB_API_TOKEN=your-token
 | `SERVER_PORT` | `5000` | Agent port of the server |
 | `AUTH_KEY` | | The same value as on the server |
 | `STACKS_DIR` | `/opt/exdock/stacks` | Folder for [stacks from Git](GITOPS.md), mounted at the same path |
-| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready before the original is restored. `0` turns the check off |
+| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready before the original is restored. A container whose health check needs longer to decide gets that time: start period plus retries × (interval + timeout). `0` turns the check off |
 | `ERL_FLAGS` | | Options for the Erlang VM. The agent uses two threads of each kind to save memory; `+S 4:4 +SDcpu 4:4 +SDio 4` gives it four |
 
 ## Remote Erlang console

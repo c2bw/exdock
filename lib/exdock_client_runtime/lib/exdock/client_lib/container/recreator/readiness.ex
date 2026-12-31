@@ -5,22 +5,57 @@ defmodule Exdock.ClientLib.Container.Recreator.Readiness do
   Healthchecked replacements must become healthy. Other replacements must stay
   running for a short grace period. Each inspect is bounded by the remaining
   deadline, independently of the Docker client's longer request timeout.
+
+  While a health check is still starting, the deadline is at least the time Docker
+  itself needs to decide. With Docker's defaults, the first attempt alone comes only
+  after 30 seconds.
   """
+
+  # What Docker uses for values that the health check does not set
+  @default_interval_ms 30_000
+  @default_timeout_ms 30_000
+  @default_retries 3
+  @healthcheck_margin_ms 5_000
 
   @spec await((-> {:ok, term()} | {:error, term()}), keyword()) :: :ok | {:error, term()}
   def await(inspect_container, options \\ []) do
     if Keyword.get(options, :readiness, true) do
       timeout = Keyword.get(options, :readiness_timeout, 30_000)
-      deadline = now() + timeout
-      poll(inspect_container, options, deadline, nil)
+      started = now()
+      poll(inspect_container, Keyword.put(options, :readiness_started, started), started + timeout, nil)
     else
       :ok
     end
   end
 
+  @doc "Milliseconds until Docker has decided about the health check of a container."
+  @spec healthcheck_budget(map()) :: non_neg_integer()
+  def healthcheck_budget(%{Config: %{Healthcheck: %{} = healthcheck}}) do
+    interval = milliseconds(healthcheck, :Interval, @default_interval_ms)
+    timeout = milliseconds(healthcheck, :Timeout, @default_timeout_ms)
+    start_period = milliseconds(healthcheck, :StartPeriod, 0)
+    retries = positive(healthcheck, :Retries, @default_retries)
+
+    start_period + retries * (interval + timeout) + @healthcheck_margin_ms
+  end
+
+  def healthcheck_budget(_container), do: 0
+
+  # Docker reports durations in nanoseconds.
+  defp milliseconds(healthcheck, field, default),
+    do: positive(healthcheck, field, default * 1_000_000) |> div(1_000_000)
+
+  defp positive(healthcheck, field, default) do
+    case Map.get(healthcheck, field) do
+      value when is_integer(value) and value > 0 -> value
+      _unset -> default
+    end
+  end
+
   defp poll(inspect_container, options, deadline, stable) do
     case inspect_before(inspect_container, deadline) do
-      {:ok, %{State: %{Status: "running"} = state}} ->
+      {:ok, %{State: %{Status: "running"} = state} = container} ->
+        deadline = extend(deadline, state, container, options)
         verify_running(state, inspect_container, options, deadline, stable)
 
       {:ok, %{State: %{Status: status}}} when is_binary(status) ->
@@ -33,6 +68,11 @@ defmodule Exdock.ClientLib.Container.Recreator.Readiness do
         error
     end
   end
+
+  defp extend(deadline, %{Health: %{Status: "starting"}}, container, options),
+    do: max(deadline, Keyword.fetch!(options, :readiness_started) + healthcheck_budget(container))
+
+  defp extend(deadline, _state, _container, _options), do: deadline
 
   defp verify_running(state, inspect_container, options, deadline, stable) do
     case Map.get(state, :Health) do

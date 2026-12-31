@@ -141,8 +141,10 @@ be healthy when it has a Docker healthcheck. Without a healthcheck it verifies
 that the replacement stays running for one second. Exited/unhealthy replacements,
 inspection failures and readiness timeouts trigger rollback. Stopped originals
 remain stopped and do not undergo readiness checks. The agent environment variable
-`RECREATE_READINESS_TIMEOUT_MS` sets the deadline (default `30000`); use a larger
-value for slow startup healthchecks, or `0` to disable readiness verification.
+`RECREATE_READINESS_TIMEOUT_MS` sets the deadline (default `30000`), and `0` turns
+readiness verification off. While a healthcheck is starting, the deadline is at
+least the time Docker needs to decide: the start period plus the retries times
+interval and timeout.
 This is a startup check; it cannot guarantee continued application health or
 undo changes an application makes to shared volume data during startup.
 

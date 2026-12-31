@@ -228,6 +228,23 @@ defmodule Exdock.DockerTest.CommandsTest do
         if @mode == :release, do: Driver.await_container_snapshot!(context, name, H.inspect!(context, name)["Id"])
       end
 
+      # Takes over 30 seconds, and does not depend on how the command arrives.
+      if mode == :adapter do
+        @tag mode: mode
+        test "a replacement with Docker's default health check interval is kept", %{context: context} do
+          name = fixture!(context)
+          before = H.inspect!(context, name)
+          H.publish!(context, "slow-health")
+          H.docker!(context, ["tag", "fixture:a", H.tag()])
+          assert :ok = Driver.command(context, @mode, :update, name)
+          H.ready!(context, name, "b")
+          updated = H.inspect!(context, name)
+          refute updated["Id"] == before["Id"]
+          assert updated["State"]["Health"]["Status"] == "healthy"
+          assert_data!(context, name)
+        end
+      end
+
       for failure <- [:unhealthy, :exits] do
         @failure failure
         @tag mode: mode

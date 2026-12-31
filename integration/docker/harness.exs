@@ -235,6 +235,18 @@ defmodule Exdock.DockerTest.Harness do
       300
     )
 
+    # A health check that sets nothing: Docker makes the first attempt after 30 seconds.
+    File.write!(Path.join(directory, "Dockerfile.slow-health"), """
+    FROM fixture:b
+    HEALTHCHECK CMD wget -q -O - http://127.0.0.1:8080/ || exit 1
+    """)
+
+    setup_command!(
+      context,
+      ["build", "-f", Path.join(directory, "Dockerfile.slow-health"), "-t", "fixture:slow-health", directory],
+      300
+    )
+
     File.write!(Path.join(directory, "Dockerfile.exits"), """
     FROM fixture:b
     RUN printf '#!/bin/sh\\nexit 42\\n' > /usr/local/bin/httpd && chmod +x /usr/local/bin/httpd

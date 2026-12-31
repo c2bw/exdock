@@ -58,10 +58,13 @@ defmodule Exdock.GitOps.Decision do
 
   def evaluate(%Stack{deployed_tree: nil, adopted: false}, _held, [_ | _], _now), do: result(:takeover)
 
-  def evaluate(%Stack{tree: tree, deployed_tree: deployed} = stack, _held, _observed, now) when tree != deployed,
-    do: attempt(stack, :pending, :deploy, [], now)
-
   def evaluate(%Stack{} = stack, held, observed, now) do
+    if Stack.current?(stack),
+      do: evaluate_drift(stack, held, observed, now),
+      else: attempt(stack, :pending, :deploy, [], now)
+  end
+
+  defp evaluate_drift(stack, held, observed, now) do
     case drift(stack, held, observed) do
       [] -> result(:synced)
       drift -> attempt(stack, :drifted, :repair, drift, now)

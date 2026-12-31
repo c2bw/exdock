@@ -84,6 +84,19 @@ defmodule Exdock.DockerTest.StacksTest do
     H.ready!(context, container, "1")
     assert H.inspect!(context, container)["Id"] == before
 
+    # Reverting the commit puts the files of the running version back.
+    broken = [{path(project, "compose.yaml"), compose(image: "127.0.0.1:5001/missing:never")}, page]
+    GitServer.commit!(context, project, broken)
+    check!(context, project)
+    await_stack!(context, project, "retrying", &(&1["error"] =~ "missing"))
+    H.eventually!(fn -> node_page(context, project) == "2" and {:ok, true} end, "the files of the failed deployment")
+
+    GitServer.commit!(context, project, stack(project, "1"))
+    check!(context, project)
+    assert await_stack!(context, project, "synced")["error"] == nil
+    assert node_page(context, project) == "1"
+    H.ready!(context, container, "1")
+
     GitServer.commit!(context, project, stack(project, "3"))
     check!(context, project)
     assert await_stack!(context, project, "synced")["error"] == nil
@@ -162,6 +175,9 @@ defmodule Exdock.DockerTest.StacksTest do
       "the agent to release the files"
     )
   end
+
+  defp node_page(context, project),
+    do: H.docker!(context, ["exec", "suite-agent", "cat", "/opt/exdock/stacks/#{project}/www/index.html"])
 
   defp stack(project, page, opts \\ []),
     do: [{path(project, "compose.yaml"), compose(opts)}, {path(project, "www/index.html"), page}]

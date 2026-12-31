@@ -33,8 +33,9 @@ a stack with that name already exist, Exdock waits for you to
 [take the stack over](#move-from-portainer).
 
 Stack folder names may contain lowercase letters, digits, dashes, and
-underscores. Symbolic links and submodules inside a stack are not supported. A
-stack can hold up to 64 MB of files. Nodes with an agent of version 0.3.2 or older
+underscores. Symbolic links and submodules are not supported, neither inside a
+stack nor in place of its folder. If you replace the folder of a stack with one,
+the stack keeps running unchanged and Exdock shows the problem. A stack can hold up to 64 MB of files. Nodes with an agent of version 0.3.2 or older
 accept 12 MB until you update the agent.
 
 ## What happens when
@@ -44,7 +45,7 @@ accept 12 MB until you update the agent.
 | A commit changes a stack | It is deployed at the next check. Other stacks are left alone. |
 | You stop a container in Exdock | It stays stopped, through new commits too, until you press **Start**. It then starts on the newest version. |
 | A container is stopped, changed, or deleted outside Exdock | Exdock restores it, usually within a minute or two. |
-| A deployment fails | The error is shown and Exdock tries three times. To go back, revert the commit. |
+| A deployment fails | The error is shown and Exdock tries three times. To go back, revert the commit: Exdock then deploys the earlier version again, which also removes what the failed deployment left behind. |
 | A node is offline | It catches up when it reconnects. |
 | Git cannot be reached | Nothing changes on the nodes. |
 | A stack is deleted from Git | Its containers are removed. **Its volumes are kept.** |

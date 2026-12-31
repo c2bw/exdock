@@ -466,7 +466,7 @@ defmodule Exdock.GitOps.Engine do
     }
 
     with {:ok, command} <- command(stack, reason, request),
-         :ok <- adopt(stack, reason),
+         :ok <- record_start(stack, reason),
          :ok <- state.runtime.dispatch(id, command) do
       {id, put_in(state.operations[id], operation)}
     else
@@ -476,8 +476,12 @@ defmodule Exdock.GitOps.Engine do
 
   # From here on, containers can exist that belong to Exdock's own attempt. An
   # attempt that never reaches the node must not count as one.
-  defp adopt(stack, reason) do
-    if reason not in [:preview, :remove] and not stack.adopted, do: Store.update_stack(stack, adopted: true)
+  defp record_start(_stack, reason) when reason in [:preview, :remove], do: :ok
+
+  defp record_start(stack, _reason) do
+    # A failed attempt to go back leaves the stack as unsettled as it was.
+    unsettled = stack.unsettled or stack.tree != stack.deployed_tree
+    Store.update_stack(stack, adopted: true, unsettled: unsettled)
     :ok
   end
 
@@ -561,6 +565,7 @@ defmodule Exdock.GitOps.Engine do
         deployed_tree: operation.tree,
         deployed_commit: operation.commit,
         deployed_at: DateTime.truncate(now, :second),
+        unsettled: false,
         services: services,
         containers: containers,
         last_error: nil,

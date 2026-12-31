@@ -103,6 +103,48 @@ defmodule Exdock.GitOps.EngineTest do
       assert_deploy()
     end
 
+    test "going back to the running version undoes what a failed deployment left behind",
+         %{engine: engine, repo: repo, clock: clock} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {id, _command} = assert_deploy()
+      left_behind = [container("app"), container("worker")]
+      GitOpsRuntimeFake.put_containers("nas", left_behind)
+      fail(engine, id, "nas", "manifest unknown")
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+      check(engine)
+      {id, command} = assert_deploy()
+      assert [%{"content" => "v1"}] = spec(command)["files"]
+
+      # Until that worked, the stack is not in sync.
+      fail(engine, id, "nas", "registry is down")
+      assert %{status: :retrying, current?: false} = stack(engine)
+      advance(clock, 3600)
+      report(engine, "nas", left_behind)
+      {id, _command} = assert_deploy()
+      succeed(engine, id, "nas", result(["app"]))
+      report(engine, "nas", [container("app")])
+      assert %{status: :synced, current?: true} = stack(engine)
+      refute_deploy()
+    end
+
+    test "going back after losing the node during a deployment deploys again", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {id, _command} = assert_deploy()
+      send(engine, {:nodechange, :down, "nas"})
+      fail(engine, id, "nas", :nodedown)
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+      check(engine)
+      report(engine, "nas", [container("app")])
+      {_id, command} = assert_deploy()
+      assert [%{"content" => "v1"}] = spec(command)["files"]
+    end
+
     test "a user can retry a failed stack at once", %{engine: engine} do
       report(engine, "nas", [])
       {id, _command} = assert_deploy()

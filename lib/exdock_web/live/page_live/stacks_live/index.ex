@@ -94,7 +94,7 @@ defmodule ExdockWeb.StacksLive.Index do
     with_id(socket, id, fn id ->
       case Operations.update_repository_credentials(id, attrs) do
         {:ok, _source} ->
-          socket |> clear_token_fields() |> put_flash(:info, "Access token saved.")
+          socket |> clear_token_fields() |> put_flash(:info, "Access saved.")
 
         {:error, %Ecto.Changeset{}} ->
           LiveOperation.invalid(socket, "The token or username contains characters that are not allowed.")

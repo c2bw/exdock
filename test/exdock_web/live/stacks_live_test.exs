@@ -220,6 +220,36 @@ defmodule ExdockWeb.StacksLiveTest do
     refute render(view) =~ "glpat-secret"
   end
 
+  test "saving without a token keeps the stored one", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, source} = Store.save_source(source, %{"token" => "stored", "username" => "deploy"})
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    form = "#repository-#{source.id}-token-form"
+    assert has_element?(view, "#{form} input[name='source[username]'][value=deploy]")
+
+    # Only the token is typed, so the username must survive as well.
+    view |> form(form, source: %{token: "newer"}) |> render_submit()
+    assert %{token: "newer", username: "deploy"} = Store.source(source.id)
+
+    view |> form(form, source: %{token: "", username: "other"}) |> render_submit()
+    assert %{token: "newer", username: "other"} = Store.source(source.id)
+  end
+
+  test "a stored token is only removed when asked", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    form = "#repository-#{source.id}-token-form"
+    refute has_element?(view, "#{form} input[type=checkbox]")
+
+    view |> form(form, source: %{token: "stored"}) |> render_submit()
+    wait_for_check()
+    assert has_element?(view, "#{form} input[type=checkbox]")
+    view |> form(form, source: %{token: "", remove_token: "true"}) |> render_submit()
+    assert Store.source(source.id).token == nil
+  end
+
   test "a token never reaches the log when the database cannot be written", %{conn: conn, repo: repo} do
     connect!(conn, repo)
     [source] = Store.sources()

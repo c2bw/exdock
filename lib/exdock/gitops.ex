@@ -68,15 +68,26 @@ defmodule Exdock.GitOps do
     end
   end
 
-  @doc "Replaces the credentials. The address is fixed because it identifies the stacks."
+  @doc """
+  Changes the credentials. The address is fixed because it identifies the stacks.
+
+  The stored token is never shown, so an empty one means that it stays. To remove
+  it, pass `"remove_token" => "true"`.
+  """
   @spec update_credentials(id(), map()) ::
           {:ok, Source.t()} | {:error, Ecto.Changeset.t() | :not_found | Failure.reason()}
   def update_credentials(source_id, attrs) do
     with %Source{} = source <- Store.source(source_id) || {:error, :not_found},
-         {:ok, source} <- save_source(source, Map.take(attrs, ["username", "token"])) do
+         {:ok, source} <- save_source(source, credentials(attrs)) do
       check(source.id)
       {:ok, source}
     end
+  end
+
+  defp credentials(%{"remove_token" => "true"} = attrs), do: attrs |> Map.take(["username"]) |> Map.put("token", nil)
+
+  defp credentials(attrs) do
+    if String.trim(attrs["token"] || "") == "", do: Map.take(attrs, ["username"]), else: Map.take(attrs, ["username", "token"])
   end
 
   # Raising here would put the form with the token into the crash report.

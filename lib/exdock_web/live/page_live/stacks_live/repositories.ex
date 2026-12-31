@@ -145,8 +145,17 @@ defmodule ExdockWeb.StacksLive.Repositories do
         class="space-y-4"
       >
         <input type="hidden" name="source_id" value={@source.id} />
-        <.keep_draft id={"repository-#{@source.id}-token-fields"} saved={@saves} class="space-y-4">
-          <.credentials form={@form} prefix={"repository-#{@source.id}"} />
+        <.keep_draft
+          id={"repository-#{@source.id}-token-fields"}
+          saved={{@saves, @source.username, @source.private?}}
+          class="space-y-4"
+        >
+          <.credentials
+            form={@form}
+            prefix={"repository-#{@source.id}"}
+            username={@source.username}
+            stored?={@source.private?}
+          />
         </.keep_draft>
         <div class="flex justify-end">
           <button id={"repository-#{@source.id}-token-save"} type="submit" class="btn-primary px-4 py-2 text-xs">
@@ -160,6 +169,8 @@ defmodule ExdockWeb.StacksLive.Repositories do
 
   attr :form, :any, required: true
   attr :prefix, :string, required: true
+  attr :username, :string, default: nil
+  attr :stored?, :boolean, default: false
 
   defp credentials(assigns) do
     ~H"""
@@ -169,7 +180,7 @@ defmodule ExdockWeb.StacksLive.Repositories do
       type="password"
       value=""
       label="Access token"
-      placeholder="Not needed for a public repository"
+      placeholder={if(@stored?, do: "Leave empty to keep the saved token", else: "Not needed for a public repository")}
       autocomplete="new-password"
       bg_color="bg-primary"
       text_color="text-high-visibility"
@@ -181,6 +192,7 @@ defmodule ExdockWeb.StacksLive.Repositories do
     <.input
       field={@form[:username]}
       id={@prefix <> "-username-input"}
+      value={@username || @form[:username].value}
       type="text"
       label="Username, only if your Git host requires one"
       placeholder="oauth2"
@@ -189,6 +201,9 @@ defmodule ExdockWeb.StacksLive.Repositories do
       text_color="text-high-visibility"
       custom_classes="px-3 py-2 font-mono text-sm"
     />
+    <label :if={@stored?} class="flex items-center gap-2 text-sm text-mid-visibility">
+      <input id={@prefix <> "-remove-token-input"} type="checkbox" name="source[remove_token]" value="true" /> Remove the saved token
+    </label>
     """
   end
 end

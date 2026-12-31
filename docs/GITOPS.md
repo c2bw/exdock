@@ -28,6 +28,9 @@ read-only and runs the real Docker Compose on each node.
 4. In Exdock, open **Stacks**, choose **Connect repository**, and enter the
    `https://` address, the branch, and the token.
 
+To replace the token later, use the key button of the repository. If you leave the
+token empty there, the saved one stays. Tick **Remove the saved token** to delete it.
+
 Stacks that do not exist on a node yet are deployed right away. If containers of
 a stack with that name already exist, Exdock waits for you to
 [take the stack over](#move-from-portainer).

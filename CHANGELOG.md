@@ -20,6 +20,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Fixed
 
+- Disconnecting a repository, reading a repository, and other changes no longer fail now and then with "Database busy" when Exdock saves something else at the same moment.
 - Importing settings no longer deletes settings that are missing from the text. Before, it removed those of every host that was offline during the export, and of every section left out. Now an import changes only what the text contains.
 - An update is no longer undone because the health check of the new image is slow. Exdock gave up after 30 seconds, but with Docker's default settings the first health check only runs after 30 seconds, so such containers could never be updated. Exdock now waits as long as Docker needs to decide. Update the agents to get this fix.
 - One image that cannot be checked, for example one you built yourself, no longer stops the automatic updates of all other containers. Exdock still reports the image that failed.

@@ -93,8 +93,14 @@ defmodule ExdockWeb.StacksLive.Index do
   def handle_page_event("repository_token", %{"source_id" => id, "source" => attrs}, socket) do
     with_id(socket, id, fn id ->
       case Operations.update_repository_credentials(id, attrs) do
-        {:ok, _source} -> socket |> clear_token_fields() |> put_flash(:info, "Access token saved.")
-        {:error, _reason} -> LiveOperation.invalid(socket, "The token or username contains characters that are not allowed.")
+        {:ok, _source} ->
+          socket |> clear_token_fields() |> put_flash(:info, "Access token saved.")
+
+        {:error, %Ecto.Changeset{}} ->
+          LiveOperation.invalid(socket, "The token or username contains characters that are not allowed.")
+
+        {:error, _reason} ->
+          put_flash(socket, :error, "The access could not be saved, see the server log.")
       end
     end)
   end
@@ -151,6 +157,7 @@ defmodule ExdockWeb.StacksLive.Index do
   defp rejection(:busy), do: "Exdock is already working on this stack."
   defp rejection(:in_git), do: "Git contains this stack again."
   defp rejection(:not_found), do: "This stack no longer exists."
+  defp rejection(:unavailable), do: "Exdock did not answer in time. Look at the stack before you try again."
   defp rejection(_reason), do: "The operation could not be started."
 
   defp find_stack(socket, id), do: Enum.find(socket.assigns.overview.stacks, &(&1.id == id))

@@ -220,6 +220,30 @@ defmodule ExdockWeb.StacksLiveTest do
     refute render(view) =~ "glpat-secret"
   end
 
+  test "a token never reaches the log when the database cannot be written", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+
+    for action <- ["INSERT", "UPDATE"] do
+      Exdock.Repo.query!(
+        "CREATE TRIGGER blocked_#{action} BEFORE #{action} ON git_sources BEGIN SELECT RAISE(ABORT, 'disk is full'); END"
+      )
+    end
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        view |> form("#repository-#{source.id}-token-form", source: %{token: "secret-1"}) |> render_submit()
+
+        view
+        |> form("#repository-connect-form", source: %{url: "https://host.test/a/b", branch: "main", token: "secret-2"})
+        |> render_submit()
+      end)
+
+    refute log =~ "secret-"
+    assert has_element?(view, "#repository-connect-form", "could not be saved")
+  end
+
   test "an unknown stack leads back to the list", %{conn: conn} do
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/999")
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/x")

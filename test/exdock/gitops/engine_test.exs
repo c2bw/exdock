@@ -495,6 +495,14 @@ defmodule Exdock.GitOps.EngineTest do
     end
   end
 
+  test "a caller survives an engine that does not answer", %{engine: engine} do
+    :sys.suspend(engine)
+    task = Task.async(fn -> Engine.check(:all, engine) end)
+    wait_until(fn -> Process.info(engine, :message_queue_len) == {:message_queue_len, 1} end)
+    Process.exit(engine, :kill)
+    assert Task.await(task) == {:error, :unavailable}
+  end
+
   describe "while the database cannot be written" do
     test "nothing is sent, and the deployment follows later", %{engine: engine, repo: repo} do
       deploy_first_version(engine)

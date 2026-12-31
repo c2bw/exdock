@@ -91,7 +91,9 @@ defmodule Exdock.GitOps.Engine do
   defp call(server, message) do
     GenServer.call(server, message, 15_000)
   catch
-    :exit, {:noproc, _call} -> {:error, :unavailable}
+    # An exit would take a page down with it, and the crash report of a page
+    # contains its last message, which can be a form with an access token.
+    :exit, _reason -> {:error, :unavailable}
   end
 
   @impl true

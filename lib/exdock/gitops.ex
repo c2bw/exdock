@@ -6,7 +6,10 @@ defmodule Exdock.GitOps do
   retry it, or stop one of its containers, all of which the engine respects.
   """
 
+  alias Exdock.Database.Failure
   alias Exdock.GitOps.{Engine, Git, Managed, Overview, Runtime, Secrets, Source, Stack, Store}
+
+  require Logger
 
   @type id :: integer()
   @type reply :: Engine.reply()
@@ -51,19 +54,36 @@ defmodule Exdock.GitOps do
 
   @spec connect(map()) :: {:ok, Source.t()} | {:error, Ecto.Changeset.t()}
   def connect(attrs) do
-    with {:ok, source} <- Store.save_source(%Source{}, attrs) do
+    case save_source(%Source{}, attrs) do
+      {:ok, source} ->
+        check(source.id)
+        {:ok, source}
+
+      {:error, {:database_unavailable, _message}} ->
+        changeset = attrs |> change_source() |> Ecto.Changeset.add_error(:url, "could not be saved, see the server log")
+        {:error, %{changeset | action: :insert}}
+
+      {:error, changeset} ->
+        {:error, changeset}
+    end
+  end
+
+  @doc "Replaces the credentials. The address is fixed because it identifies the stacks."
+  @spec update_credentials(id(), map()) ::
+          {:ok, Source.t()} | {:error, Ecto.Changeset.t() | :not_found | Failure.reason()}
+  def update_credentials(source_id, attrs) do
+    with %Source{} = source <- Store.source(source_id) || {:error, :not_found},
+         {:ok, source} <- save_source(source, Map.take(attrs, ["username", "token"])) do
       check(source.id)
       {:ok, source}
     end
   end
 
-  @doc "Replaces the credentials. The address is fixed because it identifies the stacks."
-  @spec update_credentials(id(), map()) :: {:ok, Source.t()} | {:error, Ecto.Changeset.t() | :not_found}
-  def update_credentials(source_id, attrs) do
-    with %Source{} = source <- Store.source(source_id) || {:error, :not_found},
-         {:ok, source} <- Store.save_source(source, Map.take(attrs, ["username", "token"])) do
-      check(source.id)
-      {:ok, source}
+  # Raising here would put the form with the token into the crash report.
+  defp save_source(source, attrs) do
+    with {:error, {:database_unavailable, message}} = error <- Failure.guard(fn -> Store.save_source(source, attrs) end) do
+      Logger.error("Could not save a Git repository: #{message}")
+      error
     end
   end
 

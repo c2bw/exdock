@@ -20,6 +20,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Fixed
 
+- A Git access token can no longer end up in the server log when the **Stacks** page has to wait too long, or when the disk is full.
 - A full disk or a locked database no longer restarts the server's core and disconnects all agents. The change that could not be saved is reported as failed, and Exdock goes on once it can save again.
 - The Mass Container Manager now follows changes while it is open. Before, it kept showing containers that were already updated, and a second click updated them again.
 - `TRUSTED_PROXY_IPS` now works for proxies with an IPv4 address. Before, it was ignored for them, so all visitors shared one login limit, and anyone could lock you out of the login page.

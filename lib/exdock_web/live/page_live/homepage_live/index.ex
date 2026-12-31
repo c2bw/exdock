@@ -43,7 +43,7 @@ defmodule ExdockWeb.HomepageLive.Index do
           modals_to_render={@modals_to_render}
           active_modal_id={@active_modal_id}
           containers={@containers}
-          containers_revision={@runtime_revision}
+          containers_revision={Map.fetch!(@event_revisions, :containers)}
           containers_extended={@containers_extended}
           repositories={@repositories}
           clock_now={@page_clock_now}

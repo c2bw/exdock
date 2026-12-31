@@ -21,6 +21,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 ### Fixed
 
 - A full disk or a locked database no longer restarts the server's core and disconnects all agents. The change that could not be saved is reported as failed, and Exdock goes on once it can save again.
+- The Mass Container Manager now follows changes while it is open. Before, it kept showing containers that were already updated, and a second click updated them again.
 - Disconnecting a repository, reading a repository, and other changes no longer fail now and then with "Database busy" when Exdock saves something else at the same moment.
 - Reverting a commit whose deployment failed now deploys the earlier version of the stack again. Before, Exdock showed the stack as in sync, although files and containers of the failed version could still be on the host. If a stack is in this state from before the update, press **Deploy again** on its page once.
 - Replacing the folder of a stack in Git with a symbolic link or a submodule no longer removes the running stack. It keeps running, and the **Stacks** page shows the problem.

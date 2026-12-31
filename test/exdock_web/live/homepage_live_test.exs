@@ -177,6 +177,24 @@ defmodule ExdockWeb.HomepageLiveTest do
       assert has_element?(view, "#last-mass-manager-event", "container-recreate:mass_node,api:true")
     end
 
+    test "an open mass manager follows changes of the containers", %{conn: conn} do
+      start_supervised!({Exdock.Database.Vault, name: Exdock.Database.Vault})
+
+      %{outdated_container: container, node: node} = ExdockWeb.ContainersLiveFixtures.seed_node_with_containers(running?: true)
+      {:ok, view, _html} = live(conn, ~p"/")
+      render_hook(view, "show_lazy_modal", %{"modal_id" => "mass-container-manager"})
+      assert has_element?(view, "#mass-container-manager", container.name)
+
+      # The container was updated, and is no longer in the list.
+      send(
+        view.pid,
+        {:exdock_event, :containers, :erlang.unique_integer([:monotonic, :positive]) + 1_000_000,
+         %{source: :containers, data: %{node => []}}}
+      )
+
+      refute has_element?(view, "#mass-container-manager", container.name)
+    end
+
     test "mass manager accepts the homepage full-container snapshot", %{conn: conn} do
       {:ok, view, _html} = live_isolated(conn, AsideUserInputHarness)
 

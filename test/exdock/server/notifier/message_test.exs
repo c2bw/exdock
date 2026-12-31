@@ -44,6 +44,14 @@ defmodule Exdock.Server.Notifier.MessageTest do
                "ghcr.io/example/app:latest (linux/amd64): registry authentication failed [unauthorized, status 403]; " <>
                "example/api:latest (linux/arm64): timeout; " <>
                "worker exit: {:task_exit, :killed}\""
+
+    incomplete =
+      {:registry_fetch_incomplete,
+       %{request_failures: [%{tag: "example/local:1", platform: "linux/amd64", reason: :timeout}], worker_exits: []}}
+
+    assert Message.job_error(:registry_fetch, "job-1", true, nil, incomplete) ==
+             "job_name=registry_fetch job_id=job-1 automated=true node= error=\"registry fetch incomplete: " <>
+               "example/local:1 (linux/amd64): timeout\""
   end
 
   test "formats repository releases in the configured timezone" do

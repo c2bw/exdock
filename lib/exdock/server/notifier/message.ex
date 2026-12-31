@@ -38,12 +38,14 @@ defmodule Exdock.Server.Notifier.Message do
   end
 
   # Job errors may be any term, so only interpolate values known to be text.
-  defp format_error({:registry_fetch_failed, %{request_failures: failures, worker_exits: exits}}) do
+  defp format_error({outcome, %{request_failures: failures, worker_exits: exits}})
+       when outcome in [:registry_fetch_failed, :registry_fetch_incomplete] do
     details =
       Enum.map(failures, &format_request_failure/1) ++
         Enum.map(exits, &"worker exit: #{format_error(&1)}")
 
-    "registry fetch failed: #{Enum.join(details, "; ")}"
+    summary = if outcome == :registry_fetch_failed, do: "failed", else: "incomplete"
+    "registry fetch #{summary}: #{Enum.join(details, "; ")}"
   end
 
   defp format_error(%Regc.Oci.Error{message: message, code: code, status: status}) when is_binary(message) do

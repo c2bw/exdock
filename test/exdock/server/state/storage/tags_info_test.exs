@@ -71,6 +71,26 @@ defmodule Exdock.Server.State.Storage.TagsInfoTest do
              TagsInfo.get(tags, "example/app:latest", "linux/amd64")
   end
 
+  test "a failed check keeps the version that is already known" do
+    known = %{tag_info("example/app:latest", ~U[2026-06-01 00:00:00Z]) | check_date: ~U[2026-06-01 00:00:00Z]}
+    failed = %{tag_info("example/app:latest", ~U[1970-01-01 00:00:00Z], "") | check_date: ~U[2026-06-02 00:00:00Z]}
+    {:ok, tags} = TagsInfo.set(%TagsInfo{tags: %{}}, known)
+
+    assert {:ok, ^tags, []} = TagsInfo.apply_updates(tags, [failed])
+    assert {:ok, ^tags} = TagsInfo.set(tags, failed)
+    assert TagInfoPersistence.load(known.tag, known.platform).latest_digest == known.latest_digest
+  end
+
+  test "the first successful check after failed ones is not a new image" do
+    failed = %{tag_info("example/app:latest", ~U[1970-01-01 00:00:00Z], "") | check_date: ~U[2026-06-01 00:00:00Z]}
+    found = %{tag_info("example/app:latest", ~U[2026-05-01 00:00:00Z]) | check_date: ~U[2026-06-02 00:00:00Z]}
+
+    assert {:ok, tags, []} = TagsInfo.apply_updates(%TagsInfo{tags: %{}}, [failed])
+    assert TagsInfo.get(tags, failed.tag, failed.platform) == failed
+    assert {:ok, tags, []} = TagsInfo.apply_updates(tags, [found])
+    assert TagsInfo.get(tags, found.tag, found.platform) == found
+  end
+
   test "domain changes return tag notifications as explicit effects" do
     old = tag_info("example/app:latest", ~U[2026-06-01 00:00:00Z], "sha256:old")
     newer = tag_info("example/app:latest", ~U[2026-06-02 00:00:00Z], "sha256:new")

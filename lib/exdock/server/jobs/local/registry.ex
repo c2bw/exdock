@@ -76,8 +76,8 @@ defmodule Exdock.Server.Jobs.Local.Registry do
     error = FetchReport.error(report)
     result = Jobs.Result.new(job_id, nil, :done, error)
 
-    # Commit usable partial metadata before publishing the terminal failure.
-    # A failed fetch must stop workflow continuations even when persistence succeeds.
+    # Commit usable partial metadata before publishing the terminal result: an
+    # incomplete fetch lets workflow continuations go on, and they read it.
     case Completion.publish(
            Storage.TagsInfo.Change.tags(report.tags),
            result,

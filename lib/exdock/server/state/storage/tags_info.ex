@@ -61,7 +61,8 @@ defmodule Exdock.Server.State.Storage.TagsInfo do
   Return true when the stored tag metadata exists and is older than `tag_info`.
 
   Missing tags do not count as newer because there is no previous state to
-  notify about; the first observation is simply cached.
+  notify about; the first observation is simply cached. The same holds for tags
+  whose checks have only failed so far.
   """
   @spec newer?(t(), Domain.TagInfo.t()) :: boolean()
   def newer?(
@@ -74,6 +75,7 @@ defmodule Exdock.Server.State.Storage.TagsInfo do
       ) do
     case get(tags_info, tag, platform) do
       nil -> false
+      %Domain.TagInfo{latest_digest: ""} -> false
       %Domain.TagInfo{latest_date: old_date} -> newer_date?(check_date, old_date)
     end
   end
@@ -114,7 +116,17 @@ defmodule Exdock.Server.State.Storage.TagsInfo do
 
   # Freshness is the observation time, not the image's build date: a newer
   # observation may legitimately report a registry tag rolled back to an older image.
-  defp stale_observation?(tags, %Domain.TagInfo{tag: tag, platform: platform, check_date: observed_at}) do
+  # A failed check has no digest, and says nothing about a version that is known.
+  defp stale_observation?(tags, %Domain.TagInfo{latest_digest: "", tag: tag, platform: platform} = failed) do
+    case get(tags, tag, platform) do
+      %Domain.TagInfo{latest_digest: known} when known not in ["", nil] -> true
+      _unknown -> older_observation?(tags, failed)
+    end
+  end
+
+  defp stale_observation?(tags, tag_info), do: older_observation?(tags, tag_info)
+
+  defp older_observation?(tags, %Domain.TagInfo{tag: tag, platform: platform, check_date: observed_at}) do
     case get(tags, tag, platform) do
       %Domain.TagInfo{check_date: %DateTime{} = current} ->
         is_nil(observed_at) or DateTime.compare(observed_at, current) == :lt

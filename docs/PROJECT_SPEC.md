@@ -287,8 +287,13 @@ node takes the same path. Both fail the pending remote jobs of these nodes. Agen
 may then reconnect and establish fresh ownership.
 
 Registry refresh completion commits partial metadata before publishing its
-terminal result. Any failed request or worker exit marks the job failed and
-stops required workflow continuations; a complete refresh may continue normally.
+terminal result. Any failed request or worker exit marks the job failed. Workflow
+continuations go on if at least one image could be checked and no worker exited, so
+one image that cannot be checked does not stop the updates of all others. A failed
+check never replaces the digest and date of an earlier successful one.
+
+A settings import overwrites the entries in the text and keeps everything else,
+because an export only covers what the server had loaded, without offline hosts.
 
 ## UI contract
 

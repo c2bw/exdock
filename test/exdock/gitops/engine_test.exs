@@ -495,12 +495,61 @@ defmodule Exdock.GitOps.EngineTest do
     end
   end
 
+  describe "while the database cannot be written" do
+    test "nothing is sent, and the deployment follows later", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      Store.update_stack(Store.stack_for("nas", "web"), paused: true)
+      check(engine)
+      Store.update_stack(Store.stack_for("nas", "web"), paused: false)
+
+      block_writes("git_stacks")
+      report(engine, "nas", [container("app")])
+      refute_deploy()
+      assert Engine.request(stack(engine).id, :manual, [], engine) |> elem(0) == :ok
+      refute_deploy()
+
+      allow_writes()
+      report(engine, "nas", [container("app")])
+      {id, _command} = assert_deploy()
+
+      # The outcome is lost, so the next report starts the deployment again.
+      block_writes("git_stacks")
+      succeed(engine, id, "nas", result(["app"]))
+      allow_writes()
+      report(engine, "nas", [container("app")])
+      assert_deploy()
+    end
+
+    test "a repository that cannot be recorded does not stop the engine", %{engine: engine, source: source} do
+      block_writes("git_sources")
+      :ok = Engine.check(source.id, engine)
+      wait_until(fn -> :sys.get_state(engine).checking == %{} end)
+      allow_writes()
+      check(engine)
+      assert [%{last_error: nil}] = Engine.overview(engine).sources
+    end
+  end
+
   test "a repository disconnected during a deployment is forgotten quietly", %{engine: engine, source: source} do
     report(engine, "nas", [])
     {id, _command} = assert_deploy()
     Store.delete_source(source)
     succeed(engine, id, "nas", result(["app"]))
     assert %{stacks: [], sources: []} = Engine.overview(engine)
+  end
+
+  defp block_writes(table),
+    do: Repo.query!("CREATE TRIGGER blocked BEFORE UPDATE ON #{table} BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+
+  defp allow_writes, do: Repo.query!("DROP TRIGGER blocked")
+
+  defp wait_until(done?, attempts \\ 200) do
+    cond do
+      done?.() -> :ok
+      attempts == 0 -> flunk("the condition was not met")
+      true -> receive(do: (:never -> :ok), after: (10 -> wait_until(done?, attempts - 1)))
+    end
   end
 
   defp switch(engine, enabled?) do

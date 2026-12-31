@@ -8,6 +8,7 @@ defmodule Exdock.Server.State do
   broadcast helpers.
   """
 
+  alias Exdock.Database.Failure
   alias Exdock.Server.State
   alias Exdock.Server.State.Change.Outcome
   alias Exdock.Runtime.DomainCatalog
@@ -80,7 +81,7 @@ defmodule Exdock.Server.State do
   @spec nodeup(t(), String.t(), map()) :: State.Transition.result()
   def nodeup(%__MODULE__{cluster: cluster} = state, node, metadata)
       when is_binary(node) and is_map(metadata) do
-    case Storage.Cluster.load(cluster, node, metadata) do
+    case Failure.guard(fn -> Storage.Cluster.load(cluster, node, metadata) end) do
       {:ok, cluster} ->
         state = %{state | cluster: cluster} |> bump_revision()
         Outcome.new(state, cluster_broadcast_effects())
@@ -89,13 +90,17 @@ defmodule Exdock.Server.State do
         # Persistence is a warm-start cache. Keep the connected node addressable
         # so a live refresh can repair a damaged or unavailable saved snapshot.
         node_data =
-          (Storage.Nodes.get(cluster.storage, node) || NodePersistence.load(node) || Exdock.Domain.Node.default(node))
+          (Storage.Nodes.get(cluster.storage, node) || saved_node(node) || Exdock.Domain.Node.default(node))
           |> Exdock.Domain.Node.put_metadata(metadata)
 
         storage = Storage.Nodes.set(cluster.storage, node, node_data)
         state = %{state | cluster: %{cluster | storage: storage}} |> bump_revision()
         Outcome.new(state, [{:log, :error, "Unable to hydrate node: #{inspect(reason)}"} | cluster_broadcast_effects()])
     end
+  end
+
+  defp saved_node(node) do
+    with {:error, _reason} <- Failure.guard(fn -> NodePersistence.load(node) end), do: nil
   end
 
   @doc """

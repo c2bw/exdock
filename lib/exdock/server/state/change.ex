@@ -7,6 +7,7 @@ defmodule Exdock.Server.State.Change do
   state has been fully assembled.
   """
 
+  alias Exdock.Database.Failure
   alias Exdock.Runtime.Mutation
   alias Exdock.Server.State
   alias Exdock.Server.State.{ContainerStatus, Domain, Effects, LiveUpdates, MetricsCollection, Transition}
@@ -91,19 +92,24 @@ defmodule Exdock.Server.State.Change do
     Outcome.resolved(outcome, state, effects)
   end
 
+  # The database can fail while the change is saved or while derived data is read.
+  # The state then stays as it was.
+  defp execute(state, mutation) do
+    with {:error, reason} <- Failure.guard(fn -> state |> prepare(mutation) |> resolve(&Plan.execute/1) end),
+         do: {:error, reason, state}
+  end
+
   @spec commit(State.t(), Mutation.t()) :: commit_result()
   def commit(%State{} = state, %Mutation{} = mutation) do
     state
-    |> prepare(mutation)
-    |> resolve(&Plan.execute/1)
+    |> execute(mutation)
     |> Transition.commit(log_error: true, error_prefix: "State mutation rejected")
   end
 
   @spec commit_with_result(State.t(), Mutation.t()) :: commit_with_result()
   def commit_with_result(%State{} = state, %Mutation{} = mutation) do
     state
-    |> prepare(mutation)
-    |> resolve(&Plan.execute/1)
+    |> execute(mutation)
     |> Transition.commit_with_result(log_error: true, error_prefix: "State mutation rejected")
   end
 

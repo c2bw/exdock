@@ -33,7 +33,10 @@ ssh -L 4000:localhost:4000 you@your-server
 2. Let the proxy forward to `127.0.0.1:4000`, including WebSockets and the header
    `X-Forwarded-Proto: https`.
 3. To limit login attempts by the visitor's address rather than the proxy's, set
-   [`TRUSTED_PROXY_IPS`](CONFIGURATION.md#optional-server-settings).
+   [`TRUSTED_PROXY_IPS`](CONFIGURATION.md#optional-server-settings) and let the
+   proxy send the header `X-Forwarded-For`. Use the address that Exdock sees: for a
+   proxy on the host itself, that is usually the gateway of the Docker network, for
+   example `172.18.0.1`, not `127.0.0.1`.
 
 ## Add another Docker host
 

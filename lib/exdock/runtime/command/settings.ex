@@ -33,6 +33,9 @@ defmodule Exdock.Runtime.Command.Settings do
   @spec node_setting(term(), atom(), term()) :: Node.t()
   defdelegate node_setting(node, key, value), to: Node
 
+  @spec forget_node(term()) :: Node.t()
+  defdelegate forget_node(node), to: Node
+
   @spec import(Configuration.t()) :: User.t()
   defdelegate import(configuration), to: User
 end

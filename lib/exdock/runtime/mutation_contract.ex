@@ -12,7 +12,7 @@ defmodule Exdock.Runtime.MutationContract do
     settings: [:user_setting, :import],
     tags: [:tags_info],
     repositories: [:repository_releases],
-    nodes: [:setting],
+    nodes: [:setting, :forget],
     images: [:delete_lock, :repository_url],
     containers: [:auto_update, :set_resources, :set_logs, :priority]
   ]
@@ -27,6 +27,7 @@ defmodule Exdock.Runtime.MutationContract do
           | :tags_info
           | :repository_releases
           | :setting
+          | :forget
           | :delete_lock
           | :repository_url
           | :auto_update

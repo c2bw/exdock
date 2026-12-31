@@ -4,9 +4,10 @@ defmodule Exdock.Server.State.Domains.Nodes do
   @behaviour Exdock.Server.State.Change.Behaviour
 
   alias Exdock.Runtime.Mutation
-  alias Exdock.Runtime.Mutation.Payload.NodeSetting
+  alias Exdock.Runtime.Mutation.Payload.{ForgetNode, NodeSetting}
   alias Exdock.Server.State
   alias Exdock.Server.State.Change.{Outcome, Plan}
+  alias Exdock.Server.State.OfflineNodes
   alias Exdock.Server.State.Storage.Cluster
   alias Exdock.Server.State.Storage.Cluster.Utils.NodeStorage
   alias Exdock.Server.State.Storage.Nodes, as: NodeStorageFacade
@@ -34,7 +35,19 @@ defmodule Exdock.Server.State.Domains.Nodes do
     Plan.persisted(__MODULE__, state, mutation)
   end
 
+  def plan(%State{} = state, %Mutation{action: :forget, data: %ForgetNode{}} = mutation),
+    do: Plan.persisted(__MODULE__, state, mutation)
+
   @impl true
+  def execute_persisted(%State{} = state, %Mutation{action: :forget, data: %ForgetNode{node: node}}) do
+    if NodeStorageFacade.get(state.cluster.storage, node) do
+      {:error, :node_connected}
+    else
+      :ok = NodePersistence.forget(node)
+      Outcome.planned(OfflineNodes.connected(state, node), [delayed: false, force: true], [])
+    end
+  end
+
   def execute_persisted(
         %State{cluster: %Cluster{storage: %NodeStorage{} = storage} = cluster} = state,
         %Mutation{action: :setting, data: %NodeSetting{node: node, key: key, value: value}}

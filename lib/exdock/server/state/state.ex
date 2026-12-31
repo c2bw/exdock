@@ -10,6 +10,7 @@ defmodule Exdock.Server.State do
 
   alias Exdock.Database.Failure
   alias Exdock.Server.State
+  alias Exdock.Server.State.OfflineNodes
   alias Exdock.Server.State.Change.Outcome
   alias Exdock.Runtime.DomainCatalog
   alias Exdock.Runtime.Mutation
@@ -26,7 +27,8 @@ defmodule Exdock.Server.State do
     :tags,
     :repositories,
     :periodic_job,
-    refresh_generations: %{}
+    refresh_generations: %{},
+    offline: %{}
   ]
 
   @type t :: %__MODULE__{
@@ -36,14 +38,15 @@ defmodule Exdock.Server.State do
           tags: Storage.TagsInfo.t(),
           repositories: Storage.Repositories.t(),
           periodic_job: State.PeriodicJob.t(),
-          refresh_generations: %{optional(String.t()) => pos_integer()}
+          refresh_generations: %{optional(String.t()) => pos_integer()},
+          offline: OfflineNodes.t()
         }
 
   @doc """
     Create the initial state expected by `Exdock.Server`.
 
     Persisted settings, tags, and repositories are loaded here; live cluster data
-    starts empty and is populated as nodes connect or refresh jobs complete.
+    starts empty, with every known node offline, and is populated as nodes connect or refresh jobs complete.
   """
   @spec create() :: t()
   def create() do
@@ -56,7 +59,8 @@ defmodule Exdock.Server.State do
       cluster: Storage.Cluster.new(),
       tags: Storage.TagsInfo.load(),
       repositories: Storage.Repositories.load(),
-      periodic_job: periodic_job
+      periodic_job: periodic_job,
+      offline: OfflineNodes.load(DateTime.utc_now())
     }
   end
 
@@ -83,7 +87,7 @@ defmodule Exdock.Server.State do
       when is_binary(node) and is_map(metadata) do
     case Failure.guard(fn -> Storage.Cluster.load(cluster, node, metadata) end) do
       {:ok, cluster} ->
-        state = %{state | cluster: cluster} |> bump_revision()
+        state = %{state | cluster: cluster} |> OfflineNodes.connected(node) |> bump_revision()
         Outcome.new(state, cluster_broadcast_effects())
 
       {:error, reason} ->
@@ -111,8 +115,9 @@ defmodule Exdock.Server.State do
   """
   @spec nodedown(t(), String.t()) :: {t(), [Exdock.Server.State.Effects.effect()]}
   def nodedown(%__MODULE__{cluster: cluster} = state, node) when is_binary(node) do
-    cluster = cluster |> Storage.Cluster.remove(node)
-    state = %{state | cluster: cluster} |> bump_revision()
+    known? = Storage.Nodes.get(cluster.storage, node) != nil
+    state = if known?, do: OfflineNodes.disconnected(state, node, DateTime.utc_now()), else: state
+    state = %{state | cluster: Storage.Cluster.remove(cluster, node)} |> bump_revision()
     {state, broadcast_effects(DomainCatalog.cluster_snapshot_domains())}
   end
 

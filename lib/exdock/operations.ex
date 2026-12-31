@@ -120,6 +120,10 @@ defmodule Exdock.Operations do
   def change_node_setting(node, key, value),
     do: submit(Command.Settings.node_setting(node, key, value))
 
+  @doc "Stops showing a node that is offline. It returns when its agent connects."
+  @spec forget_node(node_id()) :: result()
+  def forget_node(node), do: submit(Command.Settings.forget_node(node))
+
   @spec set_cron_string(String.t()) :: result()
   def set_cron_string(cron),
     do: submit(Command.Settings.user_setting(:cron_string, cron))

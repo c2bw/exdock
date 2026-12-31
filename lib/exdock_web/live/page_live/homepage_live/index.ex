@@ -18,8 +18,10 @@ defmodule ExdockWeb.HomepageLive.Index do
   alias Exdock.ReadModel.Projections
   alias Exdock.Configuration
   alias Exdock.Datetime
+  alias Exdock.Operations
   alias ExdockWeb.Commons.NodeSummary.ViewModel
-  alias ExdockWeb.HomepageLive.{NodeCard, Overview, Presentation}
+  alias ExdockWeb.HomepageLive.{NodeCard, OfflineNodeCard, Overview, Presentation}
+  alias ExdockWeb.PageLive.Utils.LiveOperation
 
   def bootstrap_page(_params, _session, socket, page) do
     assign(
@@ -53,6 +55,7 @@ defmodule ExdockWeb.HomepageLive.Index do
       <Overview.render
         info={@cluster_info.info}
         nodes_count={length(@nodes_list)}
+        missing={OfflineNodeCard.split(@cluster_info.offline, @page_clock_now)}
         fleet={@homepage_presentation.fleet}
         indicators={
           Map.new(@homepage_presentation.node_rows, fn {nodename, node_info} ->
@@ -62,6 +65,13 @@ defmodule ExdockWeb.HomepageLive.Index do
       />
 
       <ul id="node-cards" class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <OfflineNodeCard.render
+          :for={{nodename, entry} <- Enum.sort(@cluster_info.offline)}
+          id={IdUtils.create_id("offlinenode#{nodename}")}
+          nodename={nodename}
+          entry={entry}
+          clock_now={@page_clock_now}
+        />
         <NodeCard.render
           :for={{nodename, node_info} <- @homepage_presentation.node_rows}
           id={IdUtils.create_id("nodesummary#{nodename}")}
@@ -78,7 +88,7 @@ defmodule ExdockWeb.HomepageLive.Index do
       </ul>
 
       <.empty_state
-        :if={@homepage_presentation.node_rows == []}
+        :if={@homepage_presentation.node_rows == [] and @cluster_info.offline == %{}}
         id="no-nodes"
         icon="hero-server-stack"
         title="No nodes connected"
@@ -114,4 +124,9 @@ defmodule ExdockWeb.HomepageLive.Index do
   end
 
   def handle_page_broadcast(_message, _socket), do: :unhandled
+
+  def handle_page_event("node_forget", %{"node" => node}, socket),
+    do: LiveOperation.handle(socket, Operations.forget_node(node))
+
+  def handle_page_event(_event, _params, _socket), do: :unhandled
 end

@@ -138,3 +138,20 @@
   .cluster-ring-arc,
   .container-cell { transition: none; }
 }
+
+/* A known node without a connected agent. It has nothing to open, so unlike
+   .node-card it does not react to the pointer. */
+.offline-node-card {
+  --tone: var(--status-unknown);
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--line-subtle));
+  border-radius: 0.75rem;
+  background: var(--surface-raised);
+}
+
+.offline-node-card[data-state="offline"] { --tone: var(--status-danger); }
+
+.offline-node-state {
+  color: var(--tone);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

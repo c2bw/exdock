@@ -240,6 +240,84 @@ defmodule ExdockWeb.HomepageLiveTest do
     end
   end
 
+  describe "offline nodes" do
+    test "stay on the page, and the verdict names them first", %{conn: conn} do
+      %{node: node} = seed_node()
+      {:ok, view, _html} = live(conn, ~p"/")
+      refute has_element?(view, "[data-offline-node]")
+
+      disconnect(node, view)
+      card = "#node-cards [data-offline-node='#{node}']"
+      # Agents reconnect within seconds after an update.
+      assert has_element?(view, card <> "[data-state=waiting]")
+      refute has_element?(view, "#cluster-overview[data-tone=updated]")
+
+      view = open_later(conn)
+      assert has_element?(view, card <> "[data-state=offline]", "Offline")
+      assert has_element?(view, "#cluster-overview[data-tone=problem] h1", "1 node is offline")
+      refute has_element?(view, "#no-nodes")
+    end
+
+    test "leave the page when they are forgotten", %{conn: conn} do
+      %{node: node} = seed_node()
+      {:ok, view, _html} = live(conn, ~p"/")
+      disconnect(node, view)
+      view = open_later(conn)
+
+      subscribe_to_operations!()
+      view |> element("[data-offline-node='#{node}'] button[phx-value-node='#{node}']") |> render_click()
+      assert %{status: :completed} = await_operation!(:forget_node)
+      await_offline(view, [])
+      refute has_element?(view, "[data-offline-node]")
+      assert has_element?(view, "#no-nodes")
+    end
+
+    test "are never reported as up to date", %{conn: _conn} do
+      info = %{
+        containers: %{running: %{stacks_count: 1}, combined: %{stacks_count: 1}},
+        images: %{in_use: %{images_count: 1}, combined: %{images_count: 1}}
+      }
+
+      assigns = %{info: info, nodes_count: 1, fleet: [{"web", [%{name: "app", state: :updated}]}], missing: {[], []}}
+
+      tone = fn changes ->
+        rendered = render_component(&ExdockWeb.HomepageLive.Overview.render/1, Map.merge(assigns, changes))
+        rendered |> LazyHTML.from_fragment() |> LazyHTML.query("#cluster-overview") |> LazyHTML.attribute("data-tone")
+      end
+
+      assert tone.(%{}) == ["updated"]
+      assert tone.(%{missing: {[], ["nas"]}}) == ["unknown"]
+      assert tone.(%{missing: {["nas"], []}}) == ["problem"]
+    end
+  end
+
+  defp disconnect(node, view) do
+    :ok = Exdock.Events.subscribe(:cluster)
+    :ok = Exdock.Runtime.Coordinator.node_is_down(node)
+    await_offline(view, [node])
+  end
+
+  defp await_offline(view, nodes) do
+    receive do
+      {:exdock_event, :cluster, _revision, %{source: :cluster_info, data: %{offline: offline}}} ->
+        if Map.keys(offline) == nodes, do: :sys.get_state(view.pid), else: await_offline(view, nodes)
+    after
+      1_000 -> flunk("the page was not told which nodes are offline")
+    end
+  end
+
+  # Opens the page as if the nodes had gone offline ten minutes ago.
+  defp open_later(conn) do
+    since = DateTime.add(DateTime.utc_now(), -10, :minute)
+
+    :sys.replace_state(Exdock.Runtime.Coordinator, fn state ->
+      %{state | offline: Map.new(state.offline, fn {node, entry} -> {node, %{entry | since: since}} end)}
+    end)
+
+    {:ok, view, _html} = live(conn, ~p"/")
+    view
+  end
+
   test "one setting decides whether the cards show the use of a node", %{conn: conn} do
     %{node: node} = seed_node()
     card = "[id$=-resources].node-resources"

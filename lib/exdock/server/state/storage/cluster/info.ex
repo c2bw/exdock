@@ -5,12 +5,14 @@ defmodule Exdock.Server.State.Storage.Cluster.Info do
 
   defstruct [
     :by_node_string,
-    :info
+    :info,
+    offline: %{}
   ]
 
   @type t :: %__MODULE__{
           by_node_string: %{String.t() => __MODULE__.InfoData.t()},
-          info: __MODULE__.InfoData.t()
+          info: __MODULE__.InfoData.t(),
+          offline: Exdock.Server.State.OfflineNodes.t()
         }
 
   @spec new(map()) :: t()

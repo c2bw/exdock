@@ -18,6 +18,7 @@ defmodule Exdock.Runtime.Mutation do
           | Payload.TagsInfo.t()
           | Payload.RepositoryReleases.t()
           | Payload.NodeSetting.t()
+          | Payload.ForgetNode.t()
           | Payload.ImageDeleteLock.t()
           | Payload.ImageRepositories.t()
           | Payload.ContainerAutoUpdate.t()
@@ -60,6 +61,9 @@ defmodule Exdock.Runtime.Mutation do
   @spec node_setting(term(), term(), term()) :: {:ok, t()} | {:error, term()}
   def node_setting(node, key, value),
     do: build(:nodes, :setting, %Payload.NodeSetting{node: node, key: key, value: value})
+
+  @spec forget_node(term()) :: {:ok, t()} | {:error, term()}
+  def forget_node(node), do: build(:nodes, :forget, %Payload.ForgetNode{node: node})
 
   @spec image_delete_lock(String.t(), String.t(), boolean()) :: {:ok, t()} | {:error, term()}
   def image_delete_lock(node, id, locked),

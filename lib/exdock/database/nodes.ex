@@ -56,6 +56,12 @@ defmodule Exdock.Database.Nodes do
     |> SchemaHelpers.map_ok(&from_database_record/1)
   end
 
+  @spec delete(node_id()) :: :ok
+  def delete(node) when is_binary(node) do
+    with %__MODULE__{} = record <- fetch_stored_record(node), do: Exdock.Repo.delete!(record)
+    :ok
+  end
+
   defp database_row(%__MODULE__{} = data) do
     data
     |> to_database_format()

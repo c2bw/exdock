@@ -280,6 +280,11 @@ Disconnecting a node removes connection ownership and fails every active remote
 job indexed for that node. A replacement connection cannot silently take over a
 live name.
 
+The cluster state only holds connected nodes. `State.OfflineNodes` keeps the names
+of the other known nodes, which are all saved nodes after a start, and the
+dashboard shows them. Forgetting an offline node deletes its row in `nodes` and
+keeps its settings.
+
 Connection-tree startup clears the authoritative online-node projection through
 the normal disconnect lifecycle before accepting new clients. If only a part of
 the NodeWire server fails, NodeWire reports every connection lost with it, and each

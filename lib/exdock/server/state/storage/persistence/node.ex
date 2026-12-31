@@ -39,6 +39,10 @@ defmodule Exdock.Server.State.Storage.Persistence.Node do
     end
   end
 
+  @doc "Forgets that a node exists. Its settings and those of its containers stay, in case it returns."
+  @spec forget(node_id()) :: :ok
+  defdelegate forget(node), to: Database.Nodes, as: :delete
+
   @spec reload_settings(RuntimeNode.t()) :: RuntimeNode.t()
   def reload_settings(%RuntimeNode{node: node} = data) do
     RuntimeNode.put_settings(data, load_settings(node) || Settings.default())

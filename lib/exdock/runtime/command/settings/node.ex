@@ -12,7 +12,7 @@ defmodule Exdock.Runtime.Command.Settings.Node do
   defstruct action: @action, data: nil, mutation: nil
 
   @type t :: %__MODULE__{
-          action: :change_node_setting,
+          action: :change_node_setting | :forget_node,
           data: term(),
           mutation: Exdock.Runtime.Mutation.t() | nil
         }
@@ -21,8 +21,11 @@ defmodule Exdock.Runtime.Command.Settings.Node do
   def node_setting(node, key, value),
     do: %__MODULE__{data: {node, key, value}}
 
+  @spec forget_node(term()) :: t()
+  def forget_node(node), do: %__MODULE__{action: :forget_node, data: node}
+
   @impl true
-  def kind(%__MODULE__{action: @action}), do: @action
+  def kind(%__MODULE__{action: action}) when action in [@action, :forget_node], do: action
 
   @impl true
   def normalize(
@@ -34,6 +37,10 @@ defmodule Exdock.Runtime.Command.Settings.Node do
     with {:ok, node} <- Validation.runtime_node(node) do
       MutationExecutor.attach(command, Mutation.node_setting(node, key, value))
     end
+  end
+
+  def normalize(%__MODULE__{action: :forget_node, data: node} = command) do
+    with {:ok, node} <- Validation.runtime_node(node), do: MutationExecutor.attach(command, Mutation.forget_node(node))
   end
 
   def normalize(%__MODULE__{}), do: {:error, :invalid_command}

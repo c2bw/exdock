@@ -4,11 +4,14 @@ Entries describe releases by tag. A release is available only after its GitHub
 publication workflow succeeds. The historical `v0.0.1` tag predates this release
 pipeline; coordinated public image releases begin with `v0.1.1`.
 
-## [Unreleased]
+## [0.3.3]
+
+Closes a serious security hole in the server, uses much less memory, and fixes many problems with updates and stacks from Git.
+**Update soon**, above all if the server uses `network_mode: "host"` or shares a Docker network with other containers.
 
 ### Security
 
-- The server no longer accepts remote Erlang connections. Before, everyone who could reach the server container's own network address, such as another container on the same Docker network or a local user of the host, could take control of the server and with it of all connected hosts. The normal Compose files did not publish the ports to other machines, but `network_mode: "host"` did. Until you update, set `RELEASE_DISTRIBUTION=none` in the environment of the server container and create it again. If someone else may have had such access, also replace `AUTH_KEY` and the other secrets of the server. `bin/exdock rpc` and `bin/exdock remote` no longer work unless you [turn this on](docs/CONFIGURATION.md#remote-erlang-console).
+- The server no longer accepts remote Erlang connections. Before, everyone who could reach the server container's own network address, such as another container on the same Docker network or a local user of the host, could take control of the server and with it of all connected hosts. The normal Compose files did not publish the ports to other machines, but `network_mode: "host"` did. Until you update, set `RELEASE_DISTRIBUTION=none` in the environment of the server container and create it again. If someone else may have had such access, also replace `AUTH_KEY` and the other secrets of the server. `bin/exdock rpc` and `bin/exdock remote` no longer work unless you [turn this on](https://github.com/c2bw/exdock/blob/v0.3.3/docs/CONFIGURATION.md#remote-erlang-console).
 
 ### Changed
 
@@ -44,7 +47,13 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 - Container logs show colors and text styles correctly, also bold colors, the 256-color palette, and RGB colors. Before, some codes stayed visible or changed the look of the text after them.
 - Fetching container logs no longer fails when a container prints bytes that are not valid text.
 
-The fixes for container updates and for the agent's log need an update of the agents.
+### Compatibility and migration
+
+- Server and agent package versions: `0.3.3` from the same source revision.
+- Shared runtime/protocol package versions: `0.4.0`.
+- Agent compatibility version: `1.2.0`; server accepts `~> 1.2.0`. Agents of `v0.3.2` stay connected, but the fixes for container updates, for files of stacks, and for the agent's log, the lower memory use of agents, and stacks of more than 12 MB need the new agent image.
+- Startup applies a new database migration. [Back up the database](https://github.com/c2bw/exdock/blob/v0.3.3/docs/BACKUP_RESTORE.md) and `DB_VAULT_KEY` before you upgrade.
+- **`bin/exdock rpc` and `bin/exdock remote` no longer work by default.** If you use them, [turn them on](https://github.com/c2bw/exdock/blob/v0.3.3/docs/CONFIGURATION.md#remote-erlang-console) first.
 
 ## [0.3.2]
 

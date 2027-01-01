@@ -12,10 +12,12 @@ defmodule ExdockWeb.HomepageLive.Overview do
 
   attr :info, :map, required: true
   attr :nodes_count, :integer, required: true
+  attr :missing, :any, default: {[], []}, doc: "`{offline, waiting}`: known nodes without a connected agent"
   attr :fleet, :list, required: true, doc: "`{nodename, [%{name: name, state: state}]}` rows"
   attr :indicators, :map, default: %{}, doc: "freshness and lifecycle icons by node name"
 
   def render(assigns) do
+    {offline, waiting} = assigns.missing
     counts = assigns.fleet |> Enum.flat_map(&elem(&1, 1)) |> Enum.frequencies_by(& &1.state)
     total = counts |> Map.values() |> Enum.sum()
 
@@ -25,7 +27,9 @@ defmodule ExdockWeb.HomepageLive.Overview do
         total: total,
         running: total - count(counts, :stopped),
         arcs: arcs(counts, total),
-        verdict: verdict(counts, total),
+        verdict: verdict(offline, waiting, counts, total),
+        offline?: offline != [],
+        known_nodes: assigns.nodes_count + length(offline) + length(waiting),
         stacks: assigns.info.containers,
         images: assigns.info.images
       )
@@ -115,7 +119,14 @@ defmodule ExdockWeb.HomepageLive.Overview do
           total={@images.combined.images_count}
           icon="hero-square-2-stack"
         />
-        <.stat id="overview-nodes" label="Nodes connected" value={@nodes_count} icon="hero-server-stack" />
+        <.stat
+          id="overview-nodes"
+          label="Nodes connected"
+          value={@nodes_count}
+          total={if(@known_nodes > @nodes_count, do: @known_nodes)}
+          icon="hero-server-stack"
+          tone={@offline? && "problem"}
+        />
       </dl>
     </section>
     """
@@ -140,6 +151,29 @@ defmodule ExdockWeb.HomepageLive.Overview do
       </div>
     </div>
     """
+  end
+
+  # The numbers only cover connected nodes, so a missing node comes first.
+  defp verdict([_ | _] = offline, _waiting, _counts, _total) do
+    %{
+      tone: "problem",
+      title: "#{nodes(offline)} #{if(length(offline) == 1, do: "is", else: "are")} offline",
+      detail: "The numbers here do not include the containers of #{Enum.join(offline, ", ")}."
+    }
+  end
+
+  defp verdict([], waiting, counts, total) do
+    case {waiting, verdict(counts, total)} do
+      {[_ | _], %{tone: tone}} when tone in ["updated", "unknown"] ->
+        %{
+          tone: "unknown",
+          title: "Waiting for #{nodes(waiting)}",
+          detail: "The agent of #{Enum.join(waiting, ", ")} should connect again in a moment."
+        }
+
+      {_waiting, verdict} ->
+        verdict
+    end
   end
 
   defp verdict(_counts, 0) do
@@ -186,6 +220,9 @@ defmodule ExdockWeb.HomepageLive.Overview do
     details = if indicators, do: Indicators.describe(indicators), else: []
     Enum.join(["#{nodename}: #{containers(length(containers))}" | details], ", ")
   end
+
+  defp nodes([_node]), do: "1 node"
+  defp nodes(nodes), do: "#{length(nodes)} nodes"
 
   defp containers(1), do: "1 container"
   defp containers(count), do: "#{count} containers"

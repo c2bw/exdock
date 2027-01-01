@@ -113,8 +113,9 @@ These rules must hold:
 - The state owner never waits for the metrics database.
 - The numbers on the pages come from the same measurements, but from memory. A
   refresh of a node never asks for statistics.
-- Charts read downsampled points. TempoDB selects them for one series at a time, so
-  every container ID has its own queries.
+- Charts read downsampled points. One query selects them for all IDs that a container
+  had, so its cost hardly depends on how often the container was created again. Only if
+  that is more than TempoDB reads at once, each group of fields has its own query.
 - Exdock starts and runs without the metrics database. Points are then lost.
 - Turning the setting off keeps what is stored until it expires.
 
@@ -132,6 +133,8 @@ starts stack operations. These rules must hold:
 - The agent refuses to deploy over containers that Exdock never deployed, unless
   the user approved the takeover. The server's view of a node can be outdated, so
   the agent makes the final check.
+- The agent only replaces or deletes files it recorded as coming from Git. A new
+  file from Git never replaces a different local file, not even after a takeover.
 - A deviation is repaired only after a second report of the node confirms it.
 - Removing a stack never removes volumes. A repository that cannot be read, or a
   stack that is invalid, never counts as deleted.
@@ -167,6 +170,20 @@ locally available image digests. Auto-removing containers are rejected before
 any destructive operation. Adapter exceptions and exits enter the same
 compensation path as returned errors, restoring the original container when a
 replacement step fails.
+
+Docker copies the defaults of an image into each container. Recreation compares the
+container with the image it was created from and only requests what differs, so the
+replacement gets the defaults of its own image. If the old image is gone, all
+settings are kept and the agent logs a warning. A container that Docker is
+restarting counts as running. For a container in the network of another one, the
+host name and exposed ports are left out, because Docker refuses them.
+
+The agent seals each command before it keeps it: an inspected message, state, or stack
+trace only shows its ID and kind. When a stack command crashes, the log and the result
+name the kind of exception but not its message, which could quote a file.
+
+Agents send errors as text. The server decodes messages in safe mode and closes the
+connection when a message has an atom that it does not know.
 
 Refresh failures use protocol-valid empty result sets so terminal errors cannot
 crash command dispatch. Partial snapshots retain known containers and images
@@ -216,7 +233,9 @@ negotiation, authentication deadlines, heartbeats, limits, and reconnection.
 [CLIENT_CONNECTION_FLOW.md](CLIENT_CONNECTION_FLOW.md) describes the sequence.
 
 Terms are decoded with Erlang safe decoding and then validated by the receiving
-endpoint. `Exdock.Wire.Phases` defines which message each side may send in which
+endpoint. The agent loads libraries on first use to save memory, so
+`ExdockClient.ModulePreloader` loads its own modules, and with them the atoms of
+the protocol, before it connects. `Exdock.Wire.Phases` defines which message each side may send in which
 phase. Application messages are explicit maps for:
 
 - `runtime_bundle`
@@ -264,14 +283,25 @@ Disconnecting a node removes connection ownership and fails every active remote
 job indexed for that node. A replacement connection cannot silently take over a
 live name.
 
+The cluster state only holds connected nodes. `State.OfflineNodes` keeps the names
+of the other known nodes, which are all saved nodes after a start, and the
+dashboard shows them. Forgetting an offline node deletes its row in `nodes` and
+keeps its settings.
+
 Connection-tree startup clears the authoritative online-node projection through
-the normal disconnect lifecycle before accepting new clients. This also fails
-pending remote jobs when a registry crash has destroyed the old handler monitors.
-Agents may then reconnect and establish fresh ownership.
+the normal disconnect lifecycle before accepting new clients. If only a part of
+the NodeWire server fails, NodeWire reports every connection lost with it, and each
+node takes the same path. Both fail the pending remote jobs of these nodes. Agents
+may then reconnect and establish fresh ownership.
 
 Registry refresh completion commits partial metadata before publishing its
-terminal result. Any failed request or worker exit marks the job failed and
-stops required workflow continuations; a complete refresh may continue normally.
+terminal result. Any failed request or worker exit marks the job failed. Workflow
+continuations go on if at least one image could be checked and no worker exited, so
+one image that cannot be checked does not stop the updates of all others. A failed
+check never replaces the digest and date of an earlier successful one.
+
+A settings import overwrites the entries in the text and keeps everything else,
+because an export only covers what the server had loaded, without offline hosts.
 
 ## UI contract
 

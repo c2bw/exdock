@@ -1,6 +1,6 @@
 # These tests are deliberately outside test/: ordinary mix test never requires
 # Docker, and selecting this suite fails instead of silently skipping coverage.
-for file <- ["harness.exs", "driver.exs"], do: Code.require_file(file, __DIR__)
+for file <- ["harness.exs", "git_server.exs", "driver.exs"], do: Code.require_file(file, __DIR__)
 
 unless System.argv() in [[], ["--release"]], do: raise("Usage: mix test.docker | mix test.release")
 # Use the standalone client's existing HTTP dependencies and runtime settings.
@@ -24,6 +24,7 @@ try do
   Application.put_env(:ex_docker_api, :timeout, 60_000)
   Application.put_env(:tesla, DockerEngineAPI.Connection, adapter: {Tesla.Adapter.Hackney, recv_timeout: 60_000})
   Code.require_file("commands_test.exs", __DIR__)
+  if release?, do: Code.require_file("stacks_test.exs", __DIR__)
   result = ExUnit.run()
 
   if result.failures == 0 and export_directory,

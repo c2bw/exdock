@@ -128,6 +128,34 @@ defmodule Exdock.Metrics.HistoryTest do
     assert values(db, "30m", "network_rx_bytes") == []
   end
 
+  test "reads a container that was created many times with as few queries as any other", %{db: db} do
+    points = fn ids -> for n <- 1..120, do: {n * 10, "id#{rem(n, ids)}", %{pids: n, disk_read_bytes: 5_000 - n}} end
+    write(db, points.(1), "once")
+    write(db, points.(30))
+
+    assert length(queries(fn -> fetch(db, "1h") end)) == length(queries(fn -> fetch(db, "1h", "once") end))
+    assert Enum.sort(values(db, "1h", "pids")) == Enum.to_list(1..120)
+  end
+
+  test "reads more points than fit in one query group by group", %{db: db, tmp_dir: dir} do
+    points = for n <- 1..300, do: {n * 10, "id#{rem(n, 3)}", %{pids: n, cpu_percent: n / 3, cpu_time_ns: n, disk_read_bytes: n}}
+    clock = fn -> DateTime.to_unix(@now, :microsecond) end
+    small = start_supervised!({TempoDB, path: Path.join(dir, "small"), clock: clock, max_result_bytes: 300 * 60}, id: :small)
+    write(db, points)
+    write(small, points)
+
+    {:ok, expected} = fetch(db, "1h")
+
+    queries =
+      queries(fn ->
+        {:ok, history} = fetch(small, "1h")
+        assert history.series == expected.series
+      end)
+
+    assert {:downsample, :result_too_large} in queries
+    assert Enum.count(queries, &(&1 == {:downsample, :ok})) == 3
+  end
+
   test "knows its timeframes" do
     assert ["30m" | _] = ids = Enum.map(History.timeframes(), & &1.id)
     assert List.last(ids) == "30d"
@@ -159,9 +187,29 @@ defmodule Exdock.Metrics.HistoryTest do
     assert :ok = TempoDB.write_batch(db, entries)
   end
 
-  defp fetch(db, id) do
+  defp fetch(db, id, name \\ "web") do
     {:ok, timeframe} = History.timeframe(id)
-    History.fetch("node", "web", timeframe, @now, db)
+    History.fetch("node", name, timeframe, @now, db)
+  end
+
+  # Kinds and results of the queries that read something
+  defp queries(fun) do
+    handler = "history-test-#{System.unique_integer()}"
+    :telemetry.attach(handler, [:tempo_db, :query, :stop], &__MODULE__.pass_on/4, self())
+    fun.()
+    :telemetry.detach(handler)
+    received([])
+  end
+
+  def pass_on(_event, _measurements, about, test), do: send(test, {:query, about.kind, about.result})
+
+  defp received(queries) do
+    receive do
+      {:query, _kind, :unknown_column} -> received(queries)
+      {:query, kind, result} -> received([{kind, result} | queries])
+    after
+      0 -> queries
+    end
   end
 
   defp series(db, id, field) do

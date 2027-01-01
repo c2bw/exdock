@@ -57,15 +57,6 @@ defmodule Exdock.Database.ImageMetadata do
     |> Exdock.Repo.insert(opts)
   end
 
-  @doc """
-    Removes all metadata of images.
-  """
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge() do
-    Exdock.Database.ImageMetadata
-    |> Exdock.Repo.delete_all()
-  end
-
   defp changeset(struct, params) do
     struct
     |> cast(params, [:name, :repository_url])

@@ -41,6 +41,7 @@ The included Compose files pass these to the server.
 | `TRUSTED_PROXY_IPS` | IP addresses of your reverse proxies, separated by commas. Login limits then use the visitor's address |
 | `GITHUB_API_TOKEN` | Raises GitHub's limit for release lookups |
 | `METRICS_PATH` | Folder of the metrics history, `/metrics` by default. Not on a network file system |
+| `ERL_FLAGS` | Options for the Erlang VM. The server uses four threads of each kind to save memory; `+S 8:8 +SDcpu 8:8 +SDio 8` gives it eight |
 | `LOKI_URL` | Sends notifications to a Loki server, for example `http://loki:3100`. User names and passwords in the address are not supported |
 | `NODEWIRE_CERT_FILE`, `NODEWIRE_KEY_FILE` | Own certificate and key for the agent port, as paths inside the container |
 
@@ -70,4 +71,20 @@ GITHUB_API_TOKEN=your-token
 | `SERVER_PORT` | `5000` | Agent port of the server |
 | `AUTH_KEY` | | The same value as on the server |
 | `STACKS_DIR` | `/opt/exdock/stacks` | Folder for [stacks from Git](GITOPS.md), mounted at the same path |
-| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready before the original is restored. `0` turns the check off |
+| `RECREATE_READINESS_TIMEOUT_MS` | `30000` | How long a recreated container may take to become ready before the original is restored. A container whose health check needs longer to decide gets that time: start period plus retries × (interval + timeout). `0` turns the check off |
+| `ERL_FLAGS` | | Options for the Erlang VM. The agent uses two threads of each kind to save memory; `+S 4:4 +SDcpu 4:4 +SDio 4` gives it four |
+
+## Remote Erlang console
+
+`bin/exdock rpc` and `bin/exdock remote` are for debugging and are off by default.
+They need Erlang distribution, which opens ports in the container and lets everyone
+with the cookie run any code in the server. The cookie inside the image is **not
+secret**, because everyone can download the image.
+
+If you need the console for a while, set both variables on the server container, and
+remove them afterwards:
+
+- `RELEASE_DISTRIBUTION=sname`
+- `RELEASE_COOKIE`, a long random value of your own
+
+The same variables exist on the agent, with the same risk.

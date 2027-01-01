@@ -21,4 +21,15 @@ defmodule Exdock.Server.State.Storage.Persistence.TransactionTest do
 
     assert Database.Nodes.load("node-a") == nil
   end
+
+  test "returns errors that the database raises, without the statement" do
+    assert {:error, {:database_unavailable, "database or disk is full"}} =
+             Transaction.run(fn ->
+               raise Exqlite.Error, message: "database or disk is full", statement: "INSERT INTO secrets"
+             end)
+  end
+
+  test "does not hide programming errors" do
+    assert_raise RuntimeError, "bug", fn -> Transaction.run(fn -> raise "bug" end) end
+  end
 end

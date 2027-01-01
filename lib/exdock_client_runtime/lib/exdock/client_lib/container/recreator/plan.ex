@@ -7,6 +7,7 @@ defmodule Exdock.ClientLib.Container.Recreator.Plan do
   """
 
   alias DockerEngineAPI.Model
+  alias Exdock.ClientLib.Container.Recreator.ImageDefaults
 
   defstruct [
     :original_inspect,
@@ -53,7 +54,8 @@ defmodule Exdock.ClientLib.Container.Recreator.Plan do
        original_id: id,
        original_name: original_name,
        temporary_name: temporary_name(original_name, id),
-       original_running: status == "running",
+       # Between two attempts of its restart policy, a crashing container is "restarting".
+       original_running: status in ["running", "restarting"],
        original_networks: networks,
        image_tag: normalize_image_tag(image_tag),
        create_request: create_request(inspect)
@@ -61,6 +63,11 @@ defmodule Exdock.ClientLib.Container.Recreator.Plan do
   end
 
   def build(_inspect), do: {:error, :malformed_response}
+
+  @doc "Leaves out what the container only got from its image, so that a new image provides its own defaults."
+  @spec inherit(t(), Model.ImageConfig.t()) :: t()
+  def inherit(%__MODULE__{} = plan, %Model.ImageConfig{} = image),
+    do: %{plan | create_request: ImageDefaults.remove(plan.create_request, image)}
 
   defp normalize_image_tag(image_reference) do
     image_reference
@@ -179,5 +186,13 @@ defmodule Exdock.ClientLib.Container.Recreator.Plan do
       HostConfig: preserve_volumes(configuration),
       NetworkingConfig: nil
     }
+    |> share_network()
   end
+
+  # A container in the network of another one also has its host name and ports.
+  # Docker reports them on inspection but refuses them on creation.
+  defp share_network(%{HostConfig: %{NetworkMode: "container:" <> _other}} = request),
+    do: %{request | Hostname: nil, Domainname: nil, ExposedPorts: nil}
+
+  defp share_network(request), do: request
 end

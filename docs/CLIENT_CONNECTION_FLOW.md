@@ -42,8 +42,8 @@ allowed in `Exdock.Wire.Phases`.
 | --- | --- |
 | Protocol | `exdock.agent`, version `1` |
 | Payloads | Erlang external terms, decoded in safe mode and then validated |
-| Capabilities | `jobs.v1` (required), `metrics.v1`, `events.v1` |
-| Largest message | 16 MiB |
+| Capabilities | `jobs.v1` (required), `metrics.v1`, `events.v1`, `stats.v1`, `stacks.large.v1` |
+| Largest message | 72 MiB, set in `Exdock.Wire.Limits` (16 MiB for agents without `stacks.large.v1`) |
 | Simultaneous handshakes | 128 |
 | Deadlines | TLS 5 seconds, authentication 10 seconds, `ready` 35 seconds |
 
@@ -337,6 +337,9 @@ Allowed command kinds are:
 - `stack_deploy`
 - `stack_preview`
 - `stack_remove`
+
+Stacks with more than 12 MB of files are only sent to agents that offer
+`stacks.large.v1`. For other agents the job fails with a message to update them.
 
 Argument shapes are explicitly matched by the agent executor. The protocol does
 not support arbitrary module/function RPC.

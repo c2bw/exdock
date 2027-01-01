@@ -15,6 +15,7 @@ defmodule Exdock.Runtime.MutationContract.Nodes do
     end
   end
 
+  def normalize(:forget, %Payload.ForgetNode{node: node} = payload) when is_binary(node), do: {:ok, payload}
   def normalize(action, _payload), do: invalid(action)
 
   defp invalid(action), do: {:error, {:invalid_mutation_payload, :nodes, action}}

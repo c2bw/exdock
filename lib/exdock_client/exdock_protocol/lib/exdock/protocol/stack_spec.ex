@@ -17,8 +17,10 @@ defmodule Exdock.Protocol.StackSpec do
     "docker-compose.override.yml",
     "docker-compose.override.yaml"
   ]
-  # Leaves room for the command envelope below the 16 MiB transport limits.
-  @max_bytes 12 * 1024 * 1024
+  # `Exdock.Wire.Limits` derives the largest message of a connection from this.
+  @max_bytes 64 * 1024 * 1024
+  # What agents without the capability `stacks.large.v1` accept.
+  @basic_max_bytes 12 * 1024 * 1024
 
   @type file :: %{required(String.t()) => String.t() | boolean()}
   @type t :: %{required(String.t()) => String.t() | boolean() | [file()] | [String.t()]}
@@ -40,6 +42,10 @@ defmodule Exdock.Protocol.StackSpec do
 
   @spec max_bytes() :: pos_integer()
   def max_bytes, do: @max_bytes
+
+  @doc "Returns whether only agents that offer `stacks.large.v1` accept this stack."
+  @spec large?(t()) :: boolean()
+  def large?(%{"files" => files}), do: total_bytes(files) > @basic_max_bytes
 
   @doc "Builds the wire representation of one file."
   @spec file(String.t(), binary(), keyword()) :: file()

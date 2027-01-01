@@ -12,9 +12,13 @@ config :exdock,
   generators: [timestamp_type: :utc_datetime, binary_id: false],
   docker_engine_adapter: Exdock.Docker.Engine.Local,
   state_effect_runner: Exdock.Server.State.EffectRunner,
-  tcp_max_frame_size: 16 * 1024 * 1024,
   login_rate_limit: [max_attempts: 100, window_ms: 5 * 60_000],
   trusted_proxy_ips: []
+
+# SQLite refuses a transaction that reads first and writes later if anything else
+# wrote in between, without waiting. All transactions here write, so each takes the
+# write lock at its start, which does wait.
+config :exdock, Exdock.Repo, default_transaction_mode: :immediate
 
 # Configure the endpoint
 config :exdock, ExdockWeb.Endpoint,

@@ -36,9 +36,6 @@ defmodule Exdock.Database.NodeScopedSettings do
     end
   end
 
-  @spec purge(module()) :: {non_neg_integer(), nil | [term()]}
-  def purge(schema) when is_atom(schema), do: Repo.delete_all(schema)
-
   @spec to_stored_node(struct()) :: struct()
   def to_stored_node(%{node: node} = record) when is_binary(node),
     do: %{record | node: NodeName.dump(node)}

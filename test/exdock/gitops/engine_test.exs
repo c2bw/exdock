@@ -103,6 +103,48 @@ defmodule Exdock.GitOps.EngineTest do
       assert_deploy()
     end
 
+    test "going back to the running version undoes what a failed deployment left behind",
+         %{engine: engine, repo: repo, clock: clock} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {id, _command} = assert_deploy()
+      left_behind = [container("app"), container("worker")]
+      GitOpsRuntimeFake.put_containers("nas", left_behind)
+      fail(engine, id, "nas", "manifest unknown")
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+      check(engine)
+      {id, command} = assert_deploy()
+      assert [%{"content" => "v1"}] = spec(command)["files"]
+
+      # Until that worked, the stack is not in sync.
+      fail(engine, id, "nas", "registry is down")
+      assert %{status: :retrying, current?: false} = stack(engine)
+      advance(clock, 3600)
+      report(engine, "nas", left_behind)
+      {id, _command} = assert_deploy()
+      succeed(engine, id, "nas", result(["app"]))
+      report(engine, "nas", [container("app")])
+      assert %{status: :synced, current?: true} = stack(engine)
+      refute_deploy()
+    end
+
+    test "going back after losing the node during a deployment deploys again", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      check(engine)
+      {id, _command} = assert_deploy()
+      send(engine, {:nodechange, :down, "nas"})
+      fail(engine, id, "nas", :nodedown)
+
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v1"})
+      check(engine)
+      report(engine, "nas", [container("app")])
+      {_id, command} = assert_deploy()
+      assert [%{"content" => "v1"}] = spec(command)["files"]
+    end
+
     test "a user can retry a failed stack at once", %{engine: engine} do
       report(engine, "nas", [])
       {id, _command} = assert_deploy()
@@ -453,12 +495,69 @@ defmodule Exdock.GitOps.EngineTest do
     end
   end
 
+  test "a caller survives an engine that does not answer", %{engine: engine} do
+    :sys.suspend(engine)
+    task = Task.async(fn -> Engine.check(:all, engine) end)
+    wait_until(fn -> Process.info(engine, :message_queue_len) == {:message_queue_len, 1} end)
+    Process.exit(engine, :kill)
+    assert Task.await(task) == {:error, :unavailable}
+  end
+
+  describe "while the database cannot be written" do
+    test "nothing is sent, and the deployment follows later", %{engine: engine, repo: repo} do
+      deploy_first_version(engine)
+      GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "v2"})
+      Store.update_stack(Store.stack_for("nas", "web"), paused: true)
+      check(engine)
+      Store.update_stack(Store.stack_for("nas", "web"), paused: false)
+
+      block_writes("git_stacks")
+      report(engine, "nas", [container("app")])
+      refute_deploy()
+      assert Engine.request(stack(engine).id, :manual, [], engine) |> elem(0) == :ok
+      refute_deploy()
+
+      allow_writes()
+      report(engine, "nas", [container("app")])
+      {id, _command} = assert_deploy()
+
+      # The outcome is lost, so the next report starts the deployment again.
+      block_writes("git_stacks")
+      succeed(engine, id, "nas", result(["app"]))
+      allow_writes()
+      report(engine, "nas", [container("app")])
+      assert_deploy()
+    end
+
+    test "a repository that cannot be recorded does not stop the engine", %{engine: engine, source: source} do
+      block_writes("git_sources")
+      :ok = Engine.check(source.id, engine)
+      wait_until(fn -> :sys.get_state(engine).checking == %{} end)
+      allow_writes()
+      check(engine)
+      assert [%{last_error: nil}] = Engine.overview(engine).sources
+    end
+  end
+
   test "a repository disconnected during a deployment is forgotten quietly", %{engine: engine, source: source} do
     report(engine, "nas", [])
     {id, _command} = assert_deploy()
     Store.delete_source(source)
     succeed(engine, id, "nas", result(["app"]))
     assert %{stacks: [], sources: []} = Engine.overview(engine)
+  end
+
+  defp block_writes(table),
+    do: Repo.query!("CREATE TRIGGER blocked BEFORE UPDATE ON #{table} BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+
+  defp allow_writes, do: Repo.query!("DROP TRIGGER blocked")
+
+  defp wait_until(done?, attempts \\ 200) do
+    cond do
+      done?.() -> :ok
+      attempts == 0 -> flunk("the condition was not met")
+      true -> receive(do: (:never -> :ok), after: (10 -> wait_until(done?, attempts - 1)))
+    end
   end
 
   defp switch(engine, enabled?) do

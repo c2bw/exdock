@@ -3,7 +3,9 @@ defmodule Exdock.GitOps.Layout do
   Finds stacks in a repository laid out as `<node>/<stack>/compose.yaml`.
 
   A stack that exists but cannot be used is reported in `rejected`. Callers must
-  not mistake it for a stack that was deleted from Git.
+  not mistake it for a stack that was deleted from Git. A link or submodule in the
+  place of a stack folder is only reported for the stacks in `known`, because any
+  other one has nothing to do with Exdock.
   """
 
   alias Exdock.GitOps.Git
@@ -14,8 +16,8 @@ defmodule Exdock.GitOps.Layout do
   @type rejected :: %{node: String.t(), project: String.t(), reason: String.t()}
   @type t :: %{stacks: [found()], rejected: [rejected()]}
 
-  @spec read([Git.entry()]) :: t()
-  def read(entries) do
+  @spec read([Git.entry()], [{String.t(), String.t()}]) :: t()
+  def read(entries, known \\ []) do
     folders =
       for %{type: :tree} = entry <- entries, [node, project] <- [String.split(entry.path, "/")], do: {node, project, entry}
 
@@ -24,8 +26,16 @@ defmodule Exdock.GitOps.Layout do
       |> Enum.reject(&(&1.type == :tree))
       |> Enum.group_by(&(&1.path |> String.split("/") |> Enum.take(2)))
 
+    replaced =
+      for %{type: type, path: path} <- entries,
+          type in [:link, :submodule],
+          [node, project] <- [String.split(path, "/")],
+          {node, project} in known,
+          do: {:error, %{node: node, project: project, reason: "the folder is a #{describe(type)}, which is not supported"}}
+
     folders
     |> Enum.map(fn {node, project, folder} -> stack(node, project, folder, Map.get(contents, [node, project], [])) end)
+    |> Enum.concat(replaced)
     |> Enum.reduce(%{stacks: [], rejected: []}, fn
       :ignore, acc -> acc
       {:ok, stack}, acc -> %{acc | stacks: [stack | acc.stacks]}
@@ -51,10 +61,10 @@ defmodule Exdock.GitOps.Layout do
         "the folder name may only contain lowercase letters, digits, dashes, and underscores"
 
       file = Enum.find(files, &(&1.type == :link)) ->
-        "#{file.path} is a symbolic link, which is not supported"
+        "#{file.path} is a #{describe(:link)}, which is not supported"
 
       file = Enum.find(files, &(&1.type == :submodule)) ->
-        "#{file.path} is a submodule, which is not supported"
+        "#{file.path} is a #{describe(:submodule)}, which is not supported"
 
       file = Enum.find(files, &(not StackSpec.safe_path?(&1.path))) ->
         "#{inspect(file.path)} is not a supported file name"
@@ -66,4 +76,7 @@ defmodule Exdock.GitOps.Layout do
         nil
     end
   end
+
+  defp describe(:link), do: "symbolic link"
+  defp describe(:submodule), do: "submodule"
 end

@@ -28,13 +28,18 @@ read-only and runs the real Docker Compose on each node.
 4. In Exdock, open **Stacks**, choose **Connect repository**, and enter the
    `https://` address, the branch, and the token.
 
+To replace the token later, use the key button of the repository. If you leave the
+token empty there, the saved one stays. Tick **Remove the saved token** to delete it.
+
 Stacks that do not exist on a node yet are deployed right away. If containers of
 a stack with that name already exist, Exdock waits for you to
 [take the stack over](#move-from-portainer).
 
 Stack folder names may contain lowercase letters, digits, dashes, and
-underscores. Symbolic links and submodules inside a stack are not supported. A
-stack can hold up to 12 MB of files.
+underscores. Symbolic links and submodules are not supported, neither inside a
+stack nor in place of its folder. If you replace the folder of a stack with one,
+the stack keeps running unchanged and Exdock shows the problem. A stack can hold up to 64 MB of files. Nodes with an agent of version 0.3.2 or older
+accept 12 MB until you update the agent.
 
 ## What happens when
 
@@ -43,7 +48,7 @@ stack can hold up to 12 MB of files.
 | A commit changes a stack | It is deployed at the next check. Other stacks are left alone. |
 | You stop a container in Exdock | It stays stopped, through new commits too, until you press **Start**. It then starts on the newest version. |
 | A container is stopped, changed, or deleted outside Exdock | Exdock restores it, usually within a minute or two. |
-| A deployment fails | The error is shown and Exdock tries three times. To go back, revert the commit. |
+| A deployment fails | The error is shown and Exdock tries three times. To go back, revert the commit: Exdock then deploys the earlier version again, which also removes what the failed deployment left behind. |
 | A node is offline | It catches up when it reconnects. |
 | Git cannot be reached | Nothing changes on the nodes. |
 | A stack is deleted from Git | Its containers are removed. **Its volumes are kept.** |
@@ -60,7 +65,9 @@ Things to know:
   removed and new ones start with new, empty volumes. The old volumes stay on the
   node.
 - Files that came from Git are replaced or deleted with Git. Files that your
-  containers write next to them are never touched.
+  containers write next to them are never touched. If a commit adds a file where
+  such a file already exists, the deployment fails and nothing is changed, unless
+  both have the same content and permissions. Git then manages the file.
 - A service that runs once and exits, such as a migration, runs again at each
   deployment. That is how Docker Compose works.
 - Exdock's own containers are never changed through Git. Keep updating Exdock
@@ -177,4 +184,6 @@ Back up important volumes first, as before any migration.
 | Node offline | The agent is not connected, or the first folder does not match its `NODE_NAME`. |
 | Cannot decrypt | Follow the message. Encrypt the file for the server's key, or correct `SOPS_AGE_KEY`. |
 | The stacks folder is not mounted | Mount `/opt/exdock/stacks` at the same path in the agent container. |
+| The agent on this node is too old for a stack of this size | Update the agent to the version of the server. |
+| Cannot update a file: a file that did not come from Git already exists there | Move the file out of the stack's folder on the node, or rename the one in Git. Then press **Retry now**. |
 | An image cannot be pulled from a private registry | Give the agent the [registry credentials](../lib/exdock_client/README.md#stacks-from-git). |

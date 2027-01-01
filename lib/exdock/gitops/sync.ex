@@ -11,8 +11,9 @@ defmodule Exdock.GitOps.Sync do
   @spec run(Source.t()) :: {:ok, Source.t()} | {:error, String.t()}
   def run(%Source{} = source) do
     with {:ok, checkout} <- Git.fetch(source),
-         layout = Layout.read(checkout.entries),
-         {:ok, stacks} <- load_changed(checkout, layout.stacks, Store.trees(source)) do
+         known = Store.trees(source),
+         layout = Layout.read(checkout.entries, Map.keys(known)),
+         {:ok, stacks} <- load_changed(checkout, layout.stacks, known) do
       Store.apply_checkout(source, checkout, stacks, layout.rejected)
     else
       {:error, reason} ->

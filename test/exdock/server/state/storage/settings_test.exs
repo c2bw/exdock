@@ -278,6 +278,46 @@ defmodule Exdock.Server.State.Storage.SettingsTest do
     assert ContainerSettingsPersistence.load("unknown-import-node", "container-b") == nil
   end
 
+  test "import/1 keeps every setting that the text does not mention" do
+    online = insert_known_node("import-online")
+    offline = insert_known_node("import-offline")
+
+    for node <- [online, offline] do
+      {:ok, _} = NodePersistence.insert_settings(Node.Settings.new("https://#{node}.example"), node)
+      {:ok, _} = ContainerSettingsPersistence.import(%{"priority" => 5}, node, "app")
+      {:ok, _} = ContainerSettingsPersistence.import(%{"priority" => 4}, node, "stopped")
+      {:ok, _} = ImageSettingsPersistence.import(%{"delete_lock" => true}, node, "sha256:image")
+    end
+
+    {:ok, _} = ImageMetadata.insert(Metadata.new("https://example.com/kept"), "example/kept:1")
+
+    # What an export contains while one host is offline, without two of its sections
+    configuration = %{
+      "nodes_settings" => %{online => %{"web_ui" => "https://new.example"}},
+      "containers_settings" => %{online => %{"app" => %{"priority" => 2}}}
+    }
+
+    assert {:ok, %Report{skipped: 0}} = configuration |> Jason.encode!() |> Settings.Importer.import()
+
+    assert %{web_ui: "https://new.example"} = NodePersistence.load_settings(online)
+    assert %{priority: 2} = ContainerSettingsPersistence.load(online, "app")
+    assert %{priority: 4} = ContainerSettingsPersistence.load(online, "stopped")
+
+    assert %{web_ui: "https://import-offline.example"} = NodePersistence.load_settings(offline)
+    assert %{priority: 5} = ContainerSettingsPersistence.load(offline, "app")
+    assert %{delete_lock: true} = ImageSettingsPersistence.load(online, "sha256:image")
+    assert %{delete_lock: true} = ImageSettingsPersistence.load(offline, "sha256:image")
+    assert %Metadata{repository_url: "https://example.com/kept"} = ImageMetadata.load("example/kept:1")
+  end
+
+  test "import/1 replaces a stored repository override" do
+    {:ok, _} = ImageMetadata.insert(Metadata.new("https://example.com/old"), "example/app:1")
+    configuration = %Configuration{repository_overrides: %{"example/app:1" => %{"repository_url" => "https://example.com/new"}}}
+
+    assert {:ok, %Report{}} = Settings.Importer.import(configuration)
+    assert %Metadata{repository_url: "https://example.com/new"} = ImageMetadata.load("example/app:1")
+  end
+
   defp insert_known_node(node) do
     node
     |> Node.default()

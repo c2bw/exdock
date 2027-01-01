@@ -1,7 +1,7 @@
 defmodule Exdock.GitOps.SyncTest do
   use Exdock.DataCase
 
-  alias Exdock.GitOps.{Git, Source, Stack, Store, Sync}
+  alias Exdock.GitOps.{Git, Layout, Source, Stack, Store, Sync}
   alias Exdock.GitRepo
 
   @moduletag :tmp_dir
@@ -87,6 +87,40 @@ defmodule Exdock.GitOps.SyncTest do
 
     assert {:ok, %Source{problems: ["nas/web: link is a symbolic link, which is not supported"]}} = Sync.run(source)
     assert %Stack{gone: false} = Store.stack_for("nas", "web")
+  end
+
+  test "a stack folder replaced by a link or submodule is reported instead of removed", %{repo: repo, source: source} do
+    GitRepo.commit!(repo, %{"nas/web/compose.yaml" => "a", "nas/db/compose.yaml" => "b"})
+    {:ok, source} = Sync.run(source)
+    deployed!("web")
+    deployed!("db")
+
+    # Links elsewhere in the repository are nobody's stack.
+    GitRepo.commit!(repo, %{
+      "shared/web/compose.yaml" => "a",
+      "nas/web" => {:link, "../shared/web"},
+      "nas/latest" => {:link, "db"},
+      "nas/db/compose.yaml" => "b"
+    })
+
+    for _check <- 1..2 do
+      assert {:ok, %Source{problems: ["nas/web: the folder is a symbolic link, which is not supported"]}} = Sync.run(source)
+      assert %Stack{gone: false} = Store.stack_for("nas", "web")
+    end
+
+    # Deleting the link deletes the stack.
+    GitRepo.commit!(repo, %{"nas/db/compose.yaml" => "b"})
+    assert {:ok, %Source{problems: []}} = Sync.run(source)
+    assert %Stack{gone: true} = Store.stack_for("nas", "web")
+  end
+
+  test "a submodule in place of a stack is not a deleted stack" do
+    entry = %{type: :submodule, mode: "160000", id: "abc", size: 0, path: "nas/web"}
+
+    assert %{stacks: [], rejected: [%{node: "nas", project: "web", reason: "the folder is a submodule" <> _}]} =
+             Layout.read([entry], [{"nas", "web"}])
+
+    assert %{stacks: [], rejected: []} = Layout.read([entry], [])
   end
 
   test "deleting one of several stacks allows its removal", %{repo: repo, source: source} do

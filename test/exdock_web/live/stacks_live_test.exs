@@ -220,6 +220,60 @@ defmodule ExdockWeb.StacksLiveTest do
     refute render(view) =~ "glpat-secret"
   end
 
+  test "saving without a token keeps the stored one", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, source} = Store.save_source(source, %{"token" => "stored", "username" => "deploy"})
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    form = "#repository-#{source.id}-token-form"
+    assert has_element?(view, "#{form} input[name='source[username]'][value=deploy]")
+
+    # Only the token is typed, so the username must survive as well.
+    view |> form(form, source: %{token: "newer"}) |> render_submit()
+    assert %{token: "newer", username: "deploy"} = Store.source(source.id)
+
+    view |> form(form, source: %{token: "", username: "other"}) |> render_submit()
+    assert %{token: "newer", username: "other"} = Store.source(source.id)
+  end
+
+  test "a stored token is only removed when asked", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+    form = "#repository-#{source.id}-token-form"
+    refute has_element?(view, "#{form} input[type=checkbox]")
+
+    view |> form(form, source: %{token: "stored"}) |> render_submit()
+    wait_for_check()
+    assert has_element?(view, "#{form} input[type=checkbox]")
+    view |> form(form, source: %{token: "", remove_token: "true"}) |> render_submit()
+    assert Store.source(source.id).token == nil
+  end
+
+  test "a token never reaches the log when the database cannot be written", %{conn: conn, repo: repo} do
+    connect!(conn, repo)
+    [source] = Store.sources()
+    {:ok, view, _html} = live(conn, ~p"/stacks")
+
+    for action <- ["INSERT", "UPDATE"] do
+      Exdock.Repo.query!(
+        "CREATE TRIGGER blocked_#{action} BEFORE #{action} ON git_sources BEGIN SELECT RAISE(ABORT, 'disk is full'); END"
+      )
+    end
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        view |> form("#repository-#{source.id}-token-form", source: %{token: "secret-1"}) |> render_submit()
+
+        view
+        |> form("#repository-connect-form", source: %{url: "https://host.test/a/b", branch: "main", token: "secret-2"})
+        |> render_submit()
+      end)
+
+    refute log =~ "secret-"
+    assert has_element?(view, "#repository-connect-form", "could not be saved")
+  end
+
   test "an unknown stack leads back to the list", %{conn: conn} do
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/999")
     assert {:error, {:live_redirect, %{to: "/stacks"}}} = live(conn, ~p"/stacks/x")

@@ -10,7 +10,6 @@ defmodule Exdock.Server.Connection.Native.Handler do
       {:ok,
        %{
          domain: State.new(config.token),
-         observer: config.observer,
          bundle: nil
        }}
 
@@ -50,10 +49,9 @@ defmodule Exdock.Server.Connection.Native.Handler do
       when name in [:progress, :result, :resource_sample, :docker_change, :container_stats],
       do: Protocol.validate_payload(name, payload)
 
-  def handle_message({:ready, metadata}, conn, s) do
-    send(s.observer, {:native_metadata, conn.id, metadata})
-    {:noreply, s, [{:phase, :ready}]}
-  end
+  # Set before the phase, so that the lifecycle observer gets it with the ready event.
+  def handle_message({:ready, metadata}, _, s),
+    do: {:noreply, s, [{:put_metadata, metadata}, {:phase, :ready}]}
 
   def handle_message({_name, message}, _, s),
     do: {:noreply, %{s | domain: MessageEffects.apply_message(s.domain, message)}}

@@ -3,9 +3,11 @@ defmodule Exdock.Server.State.Storage.Persistence.Transaction do
   Shared transaction control for storage operations.
 
   Callers return ordinary `:ok`, `{:ok, value}`, or `{:error, reason}` values;
-  this boundary alone translates failures into `Repo.rollback/1`.
+  this boundary alone translates failures into `Repo.rollback/1`. Errors that the
+  database itself raises, such as a full disk, are returned as well.
   """
 
+  alias Exdock.Database.Failure
   alias Exdock.Repo
   alias Exdock.Server.State.Storage.Persistence.BatchWriter
 
@@ -14,12 +16,14 @@ defmodule Exdock.Server.State.Storage.Persistence.Transaction do
   @spec run((-> operation_result(value))) :: {:ok, value | :ok} | {:error, term()}
         when value: term()
   def run(operation) when is_function(operation, 0) do
-    Repo.transaction(fn ->
-      case operation.() do
-        :ok -> :ok
-        {:ok, value} -> value
-        {:error, reason} -> Repo.rollback(reason)
-      end
+    Failure.guard(fn ->
+      Repo.transaction(fn ->
+        case operation.() do
+          :ok -> :ok
+          {:ok, value} -> value
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end)
   end
 

@@ -33,7 +33,10 @@ ssh -L 4000:localhost:4000 you@your-server
 2. Let the proxy forward to `127.0.0.1:4000`, including WebSockets and the header
    `X-Forwarded-Proto: https`.
 3. To limit login attempts by the visitor's address rather than the proxy's, set
-   [`TRUSTED_PROXY_IPS`](CONFIGURATION.md#optional-server-settings).
+   [`TRUSTED_PROXY_IPS`](CONFIGURATION.md#optional-server-settings) and let the
+   proxy send the header `X-Forwarded-For`. Use the address that Exdock sees: for a
+   proxy on the host itself, that is usually the gateway of the Docker network, for
+   example `172.18.0.1`, not `127.0.0.1`.
 
 ## Add another Docker host
 
@@ -82,7 +85,7 @@ docker run -d --name exdock-agent --restart unless-stopped \
   --env-file .env.agent \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/exdock/stacks:/opt/exdock/stacks \
-  ghcr.io/c2bw/exdock_client:v0.3.2
+  ghcr.io/c2bw/exdock_client:v0.3.3
 ```
 
 The host appears in the dashboard after a few seconds. If it does not, look at

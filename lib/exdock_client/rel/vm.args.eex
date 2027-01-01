@@ -1,0 +1,9 @@
+## Flags for the VM: https://www.erlang.org/doc/man/erl.html
+## The mode, name, and cookie are set through env.sh, do not set them here.
+## ERL_FLAGS is read after this file, so it can override these values.
+
+## The agent mostly waits for Docker and the server. By default the VM starts
+## threads for every CPU of the host, and each of them takes memory.
++S 2:2
++SDcpu 2:2
++SDio 2

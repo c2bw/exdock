@@ -72,7 +72,7 @@ defmodule Exdock.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:node_wire, "~> 0.1.3"},
+      {:node_wire, "~> 0.2.3"},
       {:exdock_protocol, path: "lib/exdock_client/exdock_protocol"},
       {:exdock_client_runtime, path: "lib/exdock_client_runtime", only: :test, runtime: false},
       {:phoenix, "~> 1.8.8"},
@@ -91,7 +91,7 @@ defmodule Exdock.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:gettext, "~> 0.26"},
       {:pbkdf2_elixir, "~> 2.0"},
-      {:ex_docker_api, "~> 1.55"},
+      {:ex_docker_api, "~> 1.55", only: :test},
       {:cloak_ecto, "~> 1.3.0"},
       {:crontab, "~> 1.1"},
       {:tz, "~> 0.28"},
@@ -103,7 +103,7 @@ defmodule Exdock.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:regc, "~> 0.0.2"},
-      {:tempo_db, "~> 0.2.0"},
+      {:tempo_db, "~> 0.2.2"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
   end

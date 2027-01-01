@@ -4,14 +4,18 @@ defmodule Exdock.ClientLib.Stack.Files do
 
   A manifest outside the stack folder records which files came from Git. Only
   those are ever replaced or deleted, so data a container writes next to its
-  Compose file survives every deployment and removal.
+  Compose file survives every deployment and removal. When Git adds a file where
+  such data already exists, the deployment is refused.
+
+  While files change, the previous ones are kept in an undo folder next to the
+  manifest instead of in memory, because a stack can be large.
   """
 
   alias Exdock.Protocol.StackSpec
 
   @internal_dir ".exdock"
 
-  @type undo :: [{String.t(), {:restore, binary(), non_neg_integer()} | :delete}]
+  @type undo :: [{String.t(), {:restore, String.t()} | :delete}]
   @type sync :: %{directory: String.t(), files: %{String.t() => String.t()}, undo: undo(), previous: map()}
 
   @spec directory(String.t(), String.t()) :: String.t()
@@ -63,31 +67,75 @@ defmodule Exdock.ClientLib.Stack.Files do
     directory = directory(root, project)
     previous = read_manifest(root, project)
     desired = Map.new(files, &{&1["path"], digest(&1)})
+
+    # This comes before the manifest is written. Otherwise the next attempt would
+    # take a local file for one that came from Git.
+    with :ok <- check_local_files(directory, previous, files),
+         do: replace_files(root, project, directory, previous, desired, files)
+  rescue
+    error in File.Error -> {:error, Exception.message(error)}
+  end
+
+  defp replace_files(root, project, directory, previous, desired, files) do
     obsolete = previous |> Map.keys() |> Enum.reject(&Map.has_key?(desired, &1)) |> Enum.sort()
 
     # Recording the union first means an interrupted write can still be cleaned
     # up by the next deployment.
     write_manifest!(root, project, Map.merge(previous, desired))
     make_directory!(directory)
+    # An interrupted deployment can have left its undo folder behind.
+    File.rm_rf!(undo_path(root, project))
+    File.mkdir!(undo_path(root, project))
 
     changes = Enum.map(obsolete, &{:delete, &1}) ++ Enum.map(files, &{:write, &1})
 
-    case apply_changes(directory, changes) do
+    case apply_changes(directory, undo_path(root, project), changes) do
       {:ok, undo} -> {:ok, %{directory: directory, files: desired, undo: undo, previous: previous}}
       {:error, reason, undo} -> undo_failed_sync(root, project, directory, undo, previous, reason)
     end
-  rescue
-    error in File.Error -> {:error, Exception.message(error)}
+  end
+
+  defp check_local_files(directory, previous, files) do
+    files
+    |> Enum.reject(&Map.has_key?(previous, &1["path"]))
+    |> Enum.find(&local_file?(directory, &1))
+    |> case do
+      nil ->
+        :ok
+
+      %{"path" => path} ->
+        {:error,
+         describe(path, "a file that did not come from Git already exists there. Move it away on this node, then deploy again")}
+    end
+  end
+
+  # An identical file loses nothing when Git takes it over. Everything that is not
+  # a regular file is handled when the change is applied, and so are unusable
+  # parents: one of them can be a file that this sync deletes first.
+  defp local_file?(directory, %{"path" => path, "content" => content} = file) do
+    target = Path.join(directory, path)
+
+    with :ok <- check_parents(directory, path),
+         {:ok, %File.Stat{type: :regular} = stat} <- File.lstat(target) do
+      # Comparing the size first avoids reading a large database into memory.
+      stat.size != byte_size(content) or rem(stat.mode, 0o1000) != mode(file) or File.read(target) != {:ok, content}
+    else
+      _nothing_to_protect -> false
+    end
   end
 
   @doc "Keeps the synced files and records them as the ones owned by Git."
   @spec commit(String.t(), String.t(), sync()) :: :ok
-  def commit(root, project, %{files: files}), do: write_manifest!(root, project, files)
+  def commit(root, project, %{files: files}) do
+    write_manifest!(root, project, files)
+    discard_undo(root, project)
+  end
 
   @doc "Restores the folder to its state before `sync/3`."
   @spec rollback(String.t(), String.t(), sync()) :: :ok
   def rollback(root, project, %{directory: directory, undo: undo, previous: previous}) do
     restore(directory, undo)
+    discard_undo(root, project)
 
     if previous == %{} do
       File.rm(manifest_path(root, project))
@@ -105,16 +153,25 @@ defmodule Exdock.ClientLib.Stack.Files do
     directory = directory(root, project)
     paths = root |> read_manifest(project) |> Map.keys() |> Enum.sort()
 
-    case apply_changes(directory, Enum.map(paths, &{:delete, &1})) do
-      {:ok, _undo} ->
+    case delete_all(directory, paths) do
+      :ok ->
         File.rm(manifest_path(root, project))
         File.rm(override_path(root, project))
         File.rmdir(directory)
         :ok
 
-      {:error, reason, _undo} ->
+      {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  defp delete_all(directory, paths) do
+    Enum.reduce_while(paths, :ok, fn path, :ok ->
+      case delete(directory, path, &File.rm/1) do
+        {:error, reason} -> {:halt, {:error, reason}}
+        _deleted_or_unchanged -> {:cont, :ok}
+      end
+    end)
   end
 
   defp undo_failed_sync(root, project, directory, undo, previous, reason) do
@@ -122,9 +179,11 @@ defmodule Exdock.ClientLib.Stack.Files do
     {:error, reason}
   end
 
-  defp apply_changes(directory, changes) do
+  defp apply_changes(directory, undo_folder, changes) do
     Enum.reduce_while(changes, {:ok, []}, fn change, {:ok, undo} ->
-      case apply_change(directory, change) do
+      backup = Path.join(undo_folder, Integer.to_string(System.unique_integer([:positive])))
+
+      case apply_change(directory, backup, change) do
         :unchanged -> {:cont, {:ok, undo}}
         {:ok, step} -> {:cont, {:ok, [step | undo]}}
         {:error, reason} -> {:halt, {:error, reason, undo}}
@@ -132,28 +191,16 @@ defmodule Exdock.ClientLib.Stack.Files do
     end)
   end
 
-  defp apply_change(directory, {:delete, path}) do
-    target = Path.join(directory, path)
-
-    with :ok <- check_parents(directory, path),
-         {:ok, %File.Stat{type: type, mode: mode}} when type != :directory <- File.lstat(target),
-         {:ok, content} <- read_for_undo(target, type),
-         :ok <- File.rm(target) do
-      remove_empty_parents(directory, path)
-      {:ok, {path, {:restore, content, mode}}}
-    else
-      {:error, reason} when reason in [:enoent, :enotdir] -> :unchanged
-      {:ok, %File.Stat{type: :directory}} -> :unchanged
-      {:error, reason} -> {:error, describe(path, reason)}
-    end
+  defp apply_change(directory, backup, {:delete, path}) do
+    with :ok <- delete(directory, path, &move(&1, backup)), do: {:ok, {path, {:restore, backup}}}
   end
 
-  defp apply_change(directory, {:write, %{"path" => path, "content" => content} = file}) do
+  defp apply_change(directory, backup, {:write, %{"path" => path, "content" => content} = file}) do
     target = Path.join(directory, path)
     mode = mode(file)
 
     with :ok <- check_parents(directory, path),
-         {:ok, step} <- current(target, path, content, mode),
+         {:ok, step} <- current(target, path, content, mode, backup),
          :ok <- make_parents(directory, path),
          :ok <- write(target, content, mode) do
       {:ok, step}
@@ -163,12 +210,27 @@ defmodule Exdock.ClientLib.Stack.Files do
     end
   end
 
-  defp current(target, path, content, mode) do
+  defp delete(directory, path, remove) do
+    target = Path.join(directory, path)
+
+    with :ok <- check_parents(directory, path),
+         {:ok, %File.Stat{type: type}} when type != :directory <- File.lstat(target),
+         :ok <- remove.(target) do
+      remove_empty_parents(directory, path)
+      :ok
+    else
+      {:error, reason} when reason in [:enoent, :enotdir] -> :unchanged
+      {:ok, %File.Stat{type: :directory}} -> :unchanged
+      {:error, reason} -> {:error, describe(path, reason)}
+    end
+  end
+
+  defp current(target, path, content, mode, backup) do
     case File.lstat(target) do
       {:ok, %File.Stat{type: :regular, mode: current_mode}} ->
         case File.read(target) do
           {:ok, ^content} when rem(current_mode, 0o1000) == mode -> :unchanged
-          {:ok, previous} -> {:ok, {path, {:restore, previous, current_mode}}}
+          {:ok, _previous} -> with(:ok <- keep(target, backup), do: {:ok, {path, {:restore, backup}}})
           {:error, reason} -> {:error, reason}
         end
 
@@ -190,10 +252,34 @@ defmodule Exdock.ClientLib.Stack.Files do
     end
   end
 
+  # A second name for the old file costs nothing, and the file never disappears from
+  # its place while it is replaced. Some file systems cannot do this.
+  defp keep(target, backup) do
+    with {:error, _reason} <- File.ln(target, backup), do: File.cp(target, backup)
+  end
+
+  # A folder inside the stack can be a mount of its own, where renaming fails.
+  defp move(source, target) do
+    with {:error, :exdev} <- File.rename(source, target) do
+      temporary = temporary(target)
+
+      with :ok <- File.cp(source, temporary),
+           :ok <- File.rename(temporary, target) do
+        File.rm(source)
+      else
+        {:error, reason} ->
+          File.rm(temporary)
+          {:error, reason}
+      end
+    end
+  end
+
+  defp temporary(target), do: "#{target}.exdock-#{System.unique_integer([:positive])}"
+
   # Renaming keeps readers from ever seeing half a file. Containers that mount
   # the file keep the old one until they are recreated.
   defp write(target, content, mode) do
-    temporary = "#{target}.exdock-#{System.unique_integer([:positive])}"
+    temporary = temporary(target)
 
     result =
       with {:ok, device} <- File.open(temporary, [:write, :binary, :exclusive]) do
@@ -266,14 +352,11 @@ defmodule Exdock.ClientLib.Stack.Files do
         File.rm(Path.join(directory, path))
         remove_empty_parents(directory, path)
 
-      {path, {:restore, content, mode}} ->
+      {path, {:restore, backup}} ->
         make_parents(directory, path)
-        write(Path.join(directory, path), content, rem(mode, 0o1000))
+        move(backup, Path.join(directory, path))
     end)
   end
-
-  defp read_for_undo(target, :regular), do: File.read(target)
-  defp read_for_undo(_target, _type), do: {:ok, ""}
 
   defp mode(%{"executable" => true}), do: 0o755
   defp mode(_file), do: 0o644
@@ -282,6 +365,13 @@ defmodule Exdock.ClientLib.Stack.Files do
     do: :sha256 |> :crypto.hash([content, Integer.to_string(mode(file))]) |> Base.encode16(case: :lower)
 
   defp manifest_path(root, project), do: Path.join([root, @internal_dir, project <> ".json"])
+
+  defp undo_path(root, project), do: Path.join([root, @internal_dir, project <> ".undo"])
+
+  defp discard_undo(root, project) do
+    File.rm_rf(undo_path(root, project))
+    :ok
+  end
 
   defp read_manifest(root, project) do
     with {:ok, json} <- File.read(manifest_path(root, project)),

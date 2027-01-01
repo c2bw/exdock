@@ -4,6 +4,10 @@ defmodule Exdock.GitOps.Stack do
 
   `tree` identifies the files Git asks for and `deployed_tree` the files that
   run on the node. The two are Git tree ids, so equal ids mean equal files.
+
+  `unsettled` is set from the moment another version than `deployed_tree` is sent
+  to the node until a deployment succeeds. Meanwhile the node can hold parts of
+  that version, so going back to `deployed_tree` in Git still needs a deployment.
   """
 
   use Ecto.Schema
@@ -23,6 +27,7 @@ defmodule Exdock.GitOps.Stack do
     field :deployed_tree, :string
     field :deployed_commit, :string
     field :deployed_at, :utc_datetime
+    field :unsettled, :boolean, default: false
     field :services, {:array, :string}, default: []
     field :containers, {:array, :map}, default: []
     field :last_error, :string
@@ -41,5 +46,6 @@ defmodule Exdock.GitOps.Stack do
   def deployed?(%__MODULE__{deployed_tree: tree}), do: is_binary(tree)
 
   @spec current?(t()) :: boolean()
-  def current?(%__MODULE__{tree: tree, deployed_tree: deployed}), do: tree == deployed
+  def current?(%__MODULE__{tree: tree, deployed_tree: deployed, unsettled: unsettled}),
+    do: tree == deployed and not unsettled
 end

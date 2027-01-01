@@ -77,6 +77,21 @@ verify outcomes, instead of trusting the API adapter's success response:
 - Disconnect during a live recreation, defer runtime replacement while work is
   active, reconnect, and verify the resulting container and data.
 
+The release group also follows stacks from a commit to running containers
+(`stacks_test.exs`). A private Git host inside the nested daemon serves the
+repositories over HTTP and only accepts a token, and files are encrypted with the
+real SOPS. These tests check that:
+
+- a stack is deployed with its decrypted secrets, follows commits, needs an approval
+  before the last stack of a node is removed, and keeps its volume;
+- secrets appear neither in the logs of server and agent nor in what the pages read;
+- a failed deployment leaves the running containers and their files as they were,
+  and the next commit repairs it;
+- containers of someone else are only replaced after a takeover;
+- outside changes are repaired, but a container stopped in Exdock stays stopped;
+- a stack above the 12 MB limit of older agents arrives complete, and the agent
+  releases its memory.
+
 The release group builds the repository's actual Dockerfiles, boots both
 production releases, waits for authenticated agent readiness, and submits typed
 commands using the existing coordinator API over release RPC. It waits for the
@@ -85,9 +100,10 @@ recreate job packages. It adds no test HTTP endpoint to the application. This
 covers the runtime command path, not browser clicks or every possible Docker
 configuration.
 
-The disposable agent explicitly enables named Erlang distribution for its
-release RPC recovery checks. The production agent default remains
-`RELEASE_DISTRIBUTION=none`; its release template honors an explicit override.
+The disposable server and agent explicitly enable named Erlang distribution for
+release RPC. The production default of both is `RELEASE_DISTRIBUTION=none`; the
+release templates honor an explicit override. One test starts the server image with
+its defaults and checks that it opens no port except 4000 and 5000.
 
 Container start, stop, restart and recreation commands are queued in arrival
 order per container name on each agent. Other containers and read operations can
@@ -125,8 +141,10 @@ be healthy when it has a Docker healthcheck. Without a healthcheck it verifies
 that the replacement stays running for one second. Exited/unhealthy replacements,
 inspection failures and readiness timeouts trigger rollback. Stopped originals
 remain stopped and do not undergo readiness checks. The agent environment variable
-`RECREATE_READINESS_TIMEOUT_MS` sets the deadline (default `30000`); use a larger
-value for slow startup healthchecks, or `0` to disable readiness verification.
+`RECREATE_READINESS_TIMEOUT_MS` sets the deadline (default `30000`), and `0` turns
+readiness verification off. While a healthcheck is starting, the deadline is at
+least the time Docker needs to decide: the start period plus the retries times
+interval and timeout.
 This is a startup check; it cannot guarantee continued application health or
 undo changes an application makes to shared volume data during startup.
 

@@ -50,7 +50,7 @@ defmodule Exdock.ClientLibTest do
     assert result["id"] == "job-1"
     assert result["node"] == "node_a"
     assert result["data"] == nil
-    assert result["error"] == {:invalid_command_arguments, "container_start"}
+    assert result["error"] == "invalid_command_arguments: container_start"
     assert :sys.get_state(CommandDispatcher).command_tasks == %{}
   end
 
@@ -66,7 +66,7 @@ defmodule Exdock.ClientLibTest do
     })
 
     assert_receive {:"$gen_cast", {:client_message, {:result, result}}}
-    assert result["error"] == :explicit_context
+    assert result["error"] == "explicit_context"
     assert result["data"] == "container-id"
   end
 
@@ -75,7 +75,7 @@ defmodule Exdock.ClientLibTest do
     start_supervised!({ClientLib, {"node_a", self(), Executor, Wire, Context.new(Exdock.TestSupport.RefreshFailureEngine)}})
     dispatcher = GenServer.whereis(CommandDispatcher)
 
-    for {resources, expected_error} <- [{true, :econnrefused}, {false, :timeout}] do
+    for {resources, expected_error} <- [{true, "econnrefused"}, {false, "timeout"}] do
       ClientLib.execute_command(%{
         "id" => "refresh-failed",
         "kind" => "node_refresh",
@@ -111,7 +111,7 @@ defmodule Exdock.ClientLibTest do
     assert updated.command_tasks == %{}
     assert_receive {:"$gen_cast", {:client_message, {:result, result}}}
 
-    assert {:ok, %Exdock.Server.Connection.WireMessage{error: {:command_worker_exit, ":killed"}}} =
+    assert {:ok, %Exdock.Server.Connection.WireMessage{error: "command_worker_exit: :killed"}} =
              Exdock.Server.Connection.Protocol.validate_payload(:result, result)
   end
 
@@ -136,7 +136,7 @@ defmodule Exdock.ClientLibTest do
     assert result["id"] == "job-killed"
     assert result["node"] == "node_a"
     assert result["data"] == nil
-    assert result["error"] == {:command_worker_exit, ":killed"}
+    assert result["error"] == "command_worker_exit: :killed"
   end
 
   test "structured Docker errors become messages only at the protocol boundary" do

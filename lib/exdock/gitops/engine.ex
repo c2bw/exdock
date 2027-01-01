@@ -10,12 +10,17 @@ defmodule Exdock.GitOps.Engine do
   While GitOps is turned off in the settings, the timer does nothing and no node
   is changed. A repository is only read when the user asks for it, so that the
   connection can be set up and tested.
+
+  When the database cannot be written, for example because the disk is full, the
+  step is given up and the state in memory stays as it was. The next report of a
+  node or the timer tries again.
   """
 
   use GenServer
 
   require Logger
 
+  alias Exdock.Database.Failure
   alias Exdock.Events
   alias Exdock.GitOps.{Decision, Deployment, Overview, Runtime, Secrets, Source, Stack, Store}
   alias Exdock.Protocol.StackSpec
@@ -86,7 +91,9 @@ defmodule Exdock.GitOps.Engine do
   defp call(server, message) do
     GenServer.call(server, message, 15_000)
   catch
-    :exit, {:noproc, _call} -> {:error, :unavailable}
+    # An exit would take a page down with it, and the crash report of a page
+    # contains its last message, which can be a form with an access token.
+    :exit, _reason -> {:error, :unavailable}
   end
 
   @impl true
@@ -130,8 +137,8 @@ defmodule Exdock.GitOps.Engine do
   end
 
   def handle_call({:request, stack_id, reason, opts}, _from, state) do
-    with {:ok, stack} <- requestable(state, stack_id, reason) do
-      reset_attempts(stack)
+    with {:ok, stack} <- requestable(state, stack_id, reason),
+         %Stack{} <- guard({:error, :unavailable}, fn -> reset_attempts(stack) end) do
       {id, state} = add_request(state, stack_id, reason, opts)
       {:reply, {:ok, id}, state |> evaluate() |> publish()}
     else
@@ -195,7 +202,12 @@ defmodule Exdock.GitOps.Engine do
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{checking: checking} = state) when is_map_key(checking, ref) do
     Logger.error("Reading a Git repository crashed: #{inspect(reason)}")
     source = Store.source(checking[ref])
-    if source, do: Store.record_source_error(source, "Reading the repository failed unexpectedly, see the server log")
+
+    if source do
+      message = "Reading the repository failed unexpectedly, see the server log"
+      guard(nil, fn -> Store.record_source_error(source, message) end)
+    end
+
     {:noreply, state |> finish_check(ref) |> publish()}
   end
 
@@ -225,8 +237,12 @@ defmodule Exdock.GitOps.Engine do
 
   def handle_info({:exdock_event, :operations, _revision, %{id: id, state: :finished, result: result}}, state) do
     case Map.pop(state.operations, id) do
-      {nil, _operations} -> {:noreply, state}
-      {operation, operations} -> {:noreply, finish(%{state | operations: operations}, operation, outcome(result))}
+      {nil, _operations} ->
+        {:noreply, state}
+
+      {operation, operations} ->
+        state = %{state | operations: operations}
+        {:noreply, guard(state, fn -> finish(state, operation, outcome(result)) end)}
     end
   end
 
@@ -352,7 +368,14 @@ defmodule Exdock.GitOps.Engine do
   defp evaluate(state) do
     Store.stacks()
     |> Enum.reject(&(&1.source_id in state.unread))
-    |> Enum.reduce(state, &evaluate_stack/2)
+    |> Enum.reduce(state, fn stack, state -> guard(state, fn -> evaluate_stack(stack, state) end) end)
+  end
+
+  defp guard(fallback, step) do
+    with {:error, {:database_unavailable, message}} <- Failure.guard(step) do
+      Logger.error("GitOps could not use the database: #{message}")
+      fallback
+    end
   end
 
   defp evaluate_stack(%Stack{id: id, node: node} = stack, state) do
@@ -466,7 +489,7 @@ defmodule Exdock.GitOps.Engine do
     }
 
     with {:ok, command} <- command(stack, reason, request),
-         :ok <- adopt(stack, reason),
+         :ok <- record_start(stack, reason),
          :ok <- state.runtime.dispatch(id, command) do
       {id, put_in(state.operations[id], operation)}
     else
@@ -476,8 +499,12 @@ defmodule Exdock.GitOps.Engine do
 
   # From here on, containers can exist that belong to Exdock's own attempt. An
   # attempt that never reaches the node must not count as one.
-  defp adopt(stack, reason) do
-    if reason not in [:preview, :remove] and not stack.adopted, do: Store.update_stack(stack, adopted: true)
+  defp record_start(_stack, reason) when reason in [:preview, :remove], do: :ok
+
+  defp record_start(stack, _reason) do
+    # A failed attempt to go back leaves the stack as unsettled as it was.
+    unsettled = stack.unsettled or stack.tree != stack.deployed_tree
+    Store.update_stack(stack, adopted: true, unsettled: unsettled)
     :ok
   end
 
@@ -561,6 +588,7 @@ defmodule Exdock.GitOps.Engine do
         deployed_tree: operation.tree,
         deployed_commit: operation.commit,
         deployed_at: DateTime.truncate(now, :second),
+        unsettled: false,
         services: services,
         containers: containers,
         last_error: nil,

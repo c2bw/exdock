@@ -122,6 +122,58 @@ defmodule Exdock.DockerTest.CommandsTest do
       end
 
       @tag mode: mode
+      test "update uses the changed defaults of the new image and keeps own settings", %{context: context} do
+        name = fixture!(context, env: ["OWN_SETTING=mine"])
+        H.publish!(context, "c")
+        H.docker!(context, ["tag", "fixture:a", H.tag()])
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "c")
+        config = H.inspect!(context, name)["Config"]
+        assert "FIXTURE_SETTING=changed" in config["Env"]
+        assert "OWN_SETTING=mine" in config["Env"]
+        assert config["Labels"]["exdock.test.fixture"] == "changed"
+        assert_data!(context, name)
+      end
+
+      @tag mode: mode
+      test "update repairs a container that is in a crash loop", %{context: context} do
+        name = "fixture-loop-" <> Base.encode16(:crypto.strong_rand_bytes(5), case: :lower)
+        on_exit(fn -> H.remove!(context, name) end)
+        H.publish!(context, "exits")
+        H.docker!(context, ["run", "-d", "--name", name, "--restart", "always", H.tag()])
+
+        # Docker waits longer after every restart, so the state no longer changes during the update.
+        H.eventually!(
+          fn ->
+            container = H.inspect!(context, name)
+            container["RestartCount"] >= 5 and container["State"]["Status"] == "restarting" and {:ok, true}
+          end,
+          "#{name} restarting"
+        )
+
+        H.publish!(context, "a")
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "a")
+        assert H.inspect!(context, name)["HostConfig"]["RestartPolicy"]["Name"] == "always"
+      end
+
+      @tag mode: mode
+      test "update keeps a container in the network of another container", %{context: context} do
+        other = "fixture-network-" <> Base.encode16(:crypto.strong_rand_bytes(5), case: :lower)
+        on_exit(fn -> H.remove!(context, other) end)
+        H.docker!(context, ["run", "-d", "--name", other, "--stop-timeout", "1", "fixture:a", "sleep", "3600"])
+        name = fixture!(context, network: {:container, other})
+        before = H.inspect!(context, name)
+        publish_new_image!(context)
+        assert :ok = Driver.command(context, @mode, :update, name)
+        H.ready!(context, name, "b")
+        updated = H.inspect!(context, name)
+        assert updated["Id"] != before["Id"]
+        assert updated["HostConfig"]["NetworkMode"] == before["HostConfig"]["NetworkMode"]
+        assert_data!(context, name)
+      end
+
+      @tag mode: mode
       test "similar bind paths preserve anonymous volume identity and data", %{context: context} do
         name = fixture!(context, volume: :prefix)
         before = H.inspect!(context, name)
@@ -174,6 +226,23 @@ defmodule Exdock.DockerTest.CommandsTest do
         assert H.inspect!(context, name)["Image"] == id
         assert_data!(context, name)
         if @mode == :release, do: Driver.await_container_snapshot!(context, name, H.inspect!(context, name)["Id"])
+      end
+
+      # Takes over 30 seconds, and does not depend on how the command arrives.
+      if mode == :adapter do
+        @tag mode: mode
+        test "a replacement with Docker's default health check interval is kept", %{context: context} do
+          name = fixture!(context)
+          before = H.inspect!(context, name)
+          H.publish!(context, "slow-health")
+          H.docker!(context, ["tag", "fixture:a", H.tag()])
+          assert :ok = Driver.command(context, @mode, :update, name)
+          H.ready!(context, name, "b")
+          updated = H.inspect!(context, name)
+          refute updated["Id"] == before["Id"]
+          assert updated["State"]["Health"]["Status"] == "healthy"
+          assert_data!(context, name)
+        end
       end
 
       for failure <- [:unhealthy, :exits] do
@@ -330,6 +399,58 @@ defmodule Exdock.DockerTest.CommandsTest do
   end
 
   @tag mode: :release
+  test "the agent runs few threads and leaves unused libraries unloaded", %{context: context} do
+    threads = "Enum.map([:schedulers, :dirty_cpu_schedulers, :dirty_io_schedulers], &:erlang.system_info/1)"
+    assert {:ok, [2, 2, 2]} = Driver.agent_rpc(context, threads, 10)
+    # The agent never manages a Docker Swarm.
+    assert {:ok, false} = Driver.agent_rpc(context, ":code.is_loaded(DockerEngineAPI.Api.Swarm)", 10)
+  end
+
+  @tag mode: :release
+  test "the server runs few threads and has no Docker API client", %{context: context} do
+    threads = "Enum.map([:schedulers, :dirty_cpu_schedulers, :dirty_io_schedulers], &:erlang.system_info/1)"
+    assert {:ok, [4, 4, 4]} = Driver.rpc(context, threads, 10)
+    assert {:ok, false} = Driver.rpc(context, "Code.ensure_loaded?(DockerEngineAPI.Api.Container)", 10)
+    # The mode of the VM: modules are loaded on first use.
+    assert {:ok, "interactive"} = Driver.rpc(context, "to_string(:code.get_mode())", 10)
+  end
+
+  # The cookie of a release is part of the image, so distribution would let everyone
+  # who can reach the container run code in it.
+  @tag mode: :release
+  test "the server image opens no port except the web interface and the agent port", %{context: context} do
+    name = "suite-default-server"
+    secret = fn bytes -> Base.encode64(:crypto.strong_rand_bytes(bytes)) end
+
+    settings = [
+      "AUTH_KEY=#{secret.(32)}",
+      "SECRET_KEY_BASE=#{secret.(64)}",
+      "DB_VAULT_KEY=#{secret.(32)}",
+      "UI_EMAIL=integration@example.com",
+      "UI_PASSWORD=integration-test-password",
+      "PHX_HOST=localhost"
+    ]
+
+    on_exit(fn -> H.docker(context, ["rm", "-fv", name]) end)
+    # Docker's own name server listens inside containers of other networks.
+    arguments = ["run", "-d", "--name", name, "--network", "bridge"] ++ Enum.flat_map(settings, &["-e", &1])
+    H.docker!(context, arguments ++ ["suite-server:local"])
+
+    # The web interface starts last.
+    ports =
+      H.eventually!(
+        fn ->
+          ports = listening_ports(context, name)
+          4000 in ports and {:ok, ports}
+        end,
+        "the web interface of #{name}",
+        60_000
+      )
+
+    assert ports == [4000, 5000]
+  end
+
+  @tag mode: :release
   test "the server follows outside changes without a refresh", %{context: context} do
     refreshes = Driver.refresh_count(context)
     name = fixture!(context)
@@ -378,6 +499,15 @@ defmodule Exdock.DockerTest.CommandsTest do
 
     Driver.collect_metrics!(context, false)
     assert Driver.await_metrics!(context, name)["pids"] >= series["pids"]
+  end
+
+  defp listening_ports(context, name) do
+    sockets = H.docker!(context, ["exec", name, "cat", "/proc/net/tcp", "/proc/net/tcp6"])
+
+    # The state 0A means listening.
+    for([_all, port] <- Regex.scan(~r/^\s*\d+: [0-9A-F]+:([0-9A-F]{4}) \S+ 0A /m, sockets), do: String.to_integer(port, 16))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp await_change!(find) do

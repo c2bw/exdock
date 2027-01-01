@@ -49,4 +49,20 @@ defmodule Exdock.Docker.ErrorTest do
                {%{ok: [], errored: [{error, container}]}, %{ok: [], errored: []}}
              )
   end
+
+  test "the wire carries errors as text, as the server may not know the atoms in them" do
+    assert Wire.encode_error(nil) == nil
+    assert Wire.encode_error("daemon unavailable") == "daemon unavailable"
+    assert Wire.encode_error(Error.new(:image_list, :timeout)) == "timeout"
+    assert Wire.encode_error(:command_owner_unavailable) == "command_owner_unavailable"
+    assert Wire.encode_error({:command_worker_exit, "killed"}) == "command_worker_exit: killed"
+    assert Wire.encode_error({:unexpected, [:term]}) == "{:unexpected, [:term]}"
+  end
+
+  test "errors in refresh results are text and keep what they belong to" do
+    errored = [{Error.new(:image_inspect, :timeout), "image-id"}, {{:exit, :noproc}, "other-id"}, :unknown]
+
+    assert %{"images" => %{"errored" => [{"timeout", "image-id"}, {"{:exit, :noproc}", "other-id"}, "unknown"]}} =
+             Wire.encode_result("node_refresh", {%{ok: [], errored: []}, %{ok: [], errored: errored}})
+  end
 end

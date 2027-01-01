@@ -98,8 +98,8 @@ defmodule Exdock.Server.State.Storage.Cluster do
 
   # Read-only accessors for cluster-wide and node-specific snapshots.
   @spec info(map()) :: __MODULE__.Info.t()
-  def info(%{cluster: %__MODULE__{} = cluster}) do
-    __MODULE__.Info.new(cluster)
+  def info(%{cluster: %__MODULE__{} = cluster} = state) do
+    %{__MODULE__.Info.new(cluster) | offline: Map.get(state, :offline, %{})}
   end
 
   @spec data(map(), String.t()) :: __MODULE__.NodeData.t() | :not_found

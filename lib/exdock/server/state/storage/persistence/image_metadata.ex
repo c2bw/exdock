@@ -43,11 +43,8 @@ defmodule Exdock.Server.State.Storage.Persistence.ImageMetadata do
       when is_binary(image_identifier) and image_identifier != "" do
     unsafe
     |> Metadata.from_import(image_identifier)
-    |> insert(image_identifier)
+    |> insert(image_identifier, on_conflict: :replace_all)
   end
-
-  @spec purge() :: {non_neg_integer(), nil | [term()]}
-  def purge, do: Database.ImageMetadata.purge()
 
   defp from_row(nil), do: nil
   defp from_row(%Database.ImageMetadata{repository_url: repository_url}), do: Metadata.new(repository_url)

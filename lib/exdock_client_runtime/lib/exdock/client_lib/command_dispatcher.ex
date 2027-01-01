@@ -3,7 +3,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
 
   use GenServer
 
-  alias Exdock.ClientLib.CommandRunner
+  alias Exdock.ClientLib.{CommandRunner, SealedCommand}
   alias Exdock.Protocol.Message, as: ProtocolMessage
   alias Exdock.Protocol.Messages
   alias Exdock.Protocol.ExecutionBudget
@@ -26,7 +26,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
           execution_context: term(),
           wire: module(),
           command_tasks: CommandRunner.tasks(),
-          pending_mutations: %{String.t() => :queue.queue(map())},
+          pending_mutations: %{String.t() => :queue.queue(SealedCommand.t())},
           activity_timer: reference() | nil,
           refreshes: non_neg_integer(),
           accepting?: boolean()
@@ -37,7 +37,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   end
 
   @spec execute(map(), GenServer.server()) :: :ok
-  def execute(command, server \\ __MODULE__), do: GenServer.cast(server, {:execute, command})
+  def execute(command, server \\ __MODULE__), do: GenServer.cast(server, {:execute, SealedCommand.new(command)})
 
   @spec send_update(Messages.Update.t(), GenServer.server()) :: :ok
   def send_update(message, server \\ __MODULE__), do: GenServer.cast(server, {:send_update, message})
@@ -61,9 +61,12 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   end
 
   def handle_call(:authorize_command, {pid, _tag}, state) do
-    known? = Enum.any?(state.command_tasks, fn {_ref, task} -> task.pid == pid end)
-    reply = if state.accepting? and known?, do: :ok, else: {:error, :runtime_upgrading}
-    {:reply, reply, state}
+    with true <- state.accepting?,
+         {:ok, command, tasks} <- CommandRunner.take_command(state.command_tasks, pid) do
+      {:reply, {:ok, command}, %{state | command_tasks: tasks}}
+    else
+      _refused -> {:reply, {:error, :runtime_upgrading}, state}
+    end
   end
 
   def handle_call(:prepare_upgrade, _from, state) do
@@ -85,20 +88,20 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   end
 
   @impl true
-  def handle_cast({:execute, %{"id" => id, "kind" => kind}}, %{accepting?: false} = state) do
+  def handle_cast({:execute, %SealedCommand{id: id, kind: kind}}, %{accepting?: false} = state) do
     publish_result(%{id: id, kind: kind, data: nil, error: :runtime_upgrading}, state)
     {:noreply, state}
   end
 
   def handle_cast(
-        {:execute, %{"id" => _id, "kind" => _kind} = command},
+        {:execute, %SealedCommand{} = command},
         %__MODULE__{} = state
       ) do
-    target = CommandRunner.mutation_target(command)
+    target = CommandRunner.mutation_target(command.payload)
 
     if target && Enum.any?(state.command_tasks, fn {_ref, task} -> Map.get(task, :mutation_target) == target end) do
       pending = Map.update(state.pending_mutations, target, :queue.in(command, :queue.new()), &:queue.in(command, &1))
-      publish_activity(state, command["id"], command["kind"], "queued")
+      publish_activity(state, command.id, command.kind, "queued")
       {:noreply, ensure_activity_timer(%{state | pending_mutations: pending})}
     else
       {:noreply, start_command(state, command)}
@@ -121,7 +124,7 @@ defmodule Exdock.ClientLib.CommandDispatcher do
 
     for {_target, queue} <- state.pending_mutations,
         command <- :queue.to_list(queue),
-        do: publish_activity(state, command["id"], command["kind"], "queued")
+        do: publish_activity(state, command.id, command.kind, "queued")
 
     {:noreply, ensure_activity_timer(%{state | activity_timer: nil})}
   end
@@ -145,9 +148,9 @@ defmodule Exdock.ClientLib.CommandDispatcher do
   defp complete_command(state, :unknown), do: {:noreply, state}
 
   defp start_command(state, command) do
-    publish_activity(state, command["id"], command["kind"], "running")
+    publish_activity(state, command.id, command.kind, "running")
 
-    refreshes = if command["kind"] == "node_refresh", do: state.refreshes + 1, else: state.refreshes
+    refreshes = if command.kind == "node_refresh", do: state.refreshes + 1, else: state.refreshes
     command_tasks = CommandRunner.start(state.command_tasks, command, state.executor, state.execution_context)
 
     %{state | command_tasks: command_tasks, refreshes: refreshes}

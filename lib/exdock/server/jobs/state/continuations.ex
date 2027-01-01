@@ -33,6 +33,10 @@ defmodule Exdock.Server.Jobs.State.Continuations do
   defp completion_effects(%Workflow{} = workflow, nil),
     do: [{:server_command, workflow}]
 
+  # Images that cannot be checked must not keep the others from being updated.
+  defp completion_effects(%Workflow{} = workflow, {:registry_fetch_incomplete, _details}),
+    do: [{:server_command, workflow}]
+
   defp completion_effects(%Workflow{}, error),
     do: [{:workflow_stopped, error}]
 end

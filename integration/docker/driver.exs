@@ -181,6 +181,7 @@ defmodule Exdock.DockerTest.Driver do
       verify_packaging!(context, image)
     end
 
+    context = Exdock.DockerTest.GitServer.start!(context)
     trust = native_tls_fixture!(context)
     auth = Base.encode64(:crypto.strong_rand_bytes(32))
     secret = Base.encode64(:crypto.strong_rand_bytes(64))
@@ -211,7 +212,10 @@ defmodule Exdock.DockerTest.Driver do
       "-e",
       "PHX_HOST=localhost",
       "-e",
-      "ERL_FLAGS=+S 2:2",
+      "SOPS_AGE_KEY=#{context.age_key}",
+      # Only for `rpc/3`. The images leave this off.
+      "-e",
+      "RELEASE_DISTRIBUTION=sname",
       "suite-server:local"
     ])
 
@@ -240,6 +244,8 @@ defmodule Exdock.DockerTest.Driver do
       "exdock.protected=true",
       "-v",
       "/var/run/docker.sock:/var/run/docker.sock",
+      "-v",
+      "/opt/exdock/stacks:/opt/exdock/stacks",
       "-e",
       "AUTH_KEY=#{auth}",
       "-e",
@@ -254,8 +260,6 @@ defmodule Exdock.DockerTest.Driver do
       "RELEASE_DISTRIBUTION=sname",
       "-e",
       "RELEASE_NODE=exdock_client_test",
-      "-e",
-      "ERL_FLAGS=+S 2:2",
       "suite-agent:local"
     ])
 

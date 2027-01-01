@@ -41,7 +41,7 @@ defmodule ExdockWeb.PageLive.SettingsPage do
             id="manage-server-configuration-button"
             modal="manage-server-configuration"
             label="Import or export settings"
-            description="View, copy, or replace all settings as JSON."
+            description="View, copy, or change settings as JSON. Settings missing from the text are kept."
           />
         </.group>
       </div>

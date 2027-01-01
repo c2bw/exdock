@@ -40,17 +40,23 @@ defmodule Exdock.Server.Jobs.Local.RegistryCompletionTest do
     assert_stopped(Jobs.Detail.set_continuation(detail, Workflow.new(:containers_update, [])), result)
   end
 
-  test "partial fetches persist metadata before stopping the continuation", %{runtime: runtime, coordinator: coordinator} do
+  test "one image that cannot be checked is reported but does not stop the workflow",
+       %{runtime: runtime, coordinator: coordinator} do
     tag = tag_info()
     failure = %{tag: "missing:latest", platform: "linux/amd64", reason: :unavailable}
-    report = %FetchReport{tags: [tag], request_failures: [failure]}
+    unknown = TagInfo.new("missing:latest", "linux/amd64", "", ~U[1970-01-01 00:00:00Z], ~U[2026-11-07 12:00:00Z])
+
+    report = FetchReport.collect([{:ok, {:ok, tag}}, {:ok, {:error, :unavailable, unknown}}])
     detail = local_detail()
     ExUnit.CaptureLog.capture_log(fn -> Registry.complete_refresh({:ok, report}, detail.id, runtime) end)
     assert_receive {:"$gen_cast", {:job_result, %Jobs.Result{} = result}}
-    assert result.error == {:registry_fetch_failed, %{request_failures: [failure], worker_exits: []}}
+    assert result.error == {:registry_fetch_incomplete, %{request_failures: [failure], worker_exits: []}}
     assert Storage.TagsInfo.get(:sys.get_state(coordinator).tags, tag.tag, tag.platform) == tag
     assert Enum.any?(TagPersistence.load_all(), &(&1 == tag))
-    assert_stopped(detail, result)
+
+    {state, _} = Jobs.State.transition(Jobs.State.new(), {:add, detail})
+    {_, effects} = Jobs.State.transition(state, {:result, result})
+    assert {:server_command, detail.continuation} in effects
   end
 
   test "worker exits stop the workflow even with no request failures", %{runtime: runtime} do

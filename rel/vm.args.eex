@@ -1,0 +1,9 @@
+## Flags for the VM: https://www.erlang.org/doc/man/erl.html
+## The mode, name, and cookie are set through env.sh, do not set them here.
+## ERL_FLAGS is read after this file, so it can override these values.
+
+## By default the VM starts threads for every CPU of the host, and each of them
+## takes memory. The server needs few: it mostly waits for agents and browsers.
++S 4:4
++SDcpu 4:4
++SDio 4

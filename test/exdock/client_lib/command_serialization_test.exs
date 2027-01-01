@@ -1,7 +1,7 @@
 defmodule Exdock.ClientLib.CommandSerializationTest do
   use ExUnit.Case, async: false
 
-  alias Exdock.ClientLib.CommandDispatcher
+  alias Exdock.ClientLib.{CommandDispatcher, SealedCommand}
   alias Exdock.AgentRuntime.Wire
   alias Exdock.TestSupport.BlockingCommandExecutor
 
@@ -76,13 +76,13 @@ defmodule Exdock.ClientLib.CommandSerializationTest do
     assert_result("active", nil)
     assert :ok = CommandDispatcher.prepare_upgrade(dispatcher)
     execute(dispatcher, "rejected", "container_stop", "app")
-    assert_result("rejected", :runtime_upgrading)
+    assert_result("rejected", "runtime_upgrading")
     assert :sys.get_state(dispatcher).command_tasks == %{}
   end
 
   test "a worker registers before admission and cannot execute when admission is denied" do
     command = %{"id" => "denied", "kind" => "container_restart", "args" => ["app"], "test_owner" => self()}
-    tasks = Exdock.ClientLib.CommandRunner.start(%{}, command, BlockingCommandExecutor, nil)
+    tasks = Exdock.ClientLib.CommandRunner.start(%{}, SealedCommand.new(command), BlockingCommandExecutor, nil)
     [{ref, %{pid: worker}}] = Map.to_list(tasks)
     assert_receive {:"$gen_call", from, :authorize_command}
     assert [{^worker, nil}] = Registry.lookup(Exdock.AgentRegistry, {:command_worker, worker})

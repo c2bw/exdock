@@ -35,7 +35,7 @@ defmodule ExdockClient.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:node_wire, "~> 0.1.3"},
+      {:node_wire, "~> 0.2.3"},
       {:exdock_protocol, path: "exdock_protocol"},
       {:exdock_client_runtime, path: "../exdock_client_runtime"},
       {:hackney, "~> 4.15"}

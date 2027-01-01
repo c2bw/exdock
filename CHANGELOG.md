@@ -17,6 +17,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 - Agents release the memory of a large stack from Git as soon as its files are written, instead of keeping it during the deployment and long after it. Replaced files are kept on disk until the deployment is decided, no longer in memory.
 - A stack from Git can now hold up to 64 MB of files instead of 12 MB. Update the agents too: an older agent still accepts only 12 MB, and Exdock tells you when a stack needs a newer one.
 - Updated the library for agent connections (NodeWire 0.2.3). When an agent or the server stops, messages sent just before are no longer lost, and the server log says that the agent was stopped instead of only that the connection closed.
+- Updated the library for metrics (TempoDB 0.2.1). Metrics are read and saved faster, above all with many containers or a long history.
 
 ### Fixed
 

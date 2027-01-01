@@ -113,8 +113,9 @@ These rules must hold:
 - The state owner never waits for the metrics database.
 - The numbers on the pages come from the same measurements, but from memory. A
   refresh of a node never asks for statistics.
-- Charts read downsampled points. TempoDB selects them for one series at a time, so
-  every container ID has its own queries.
+- Charts read downsampled points. One query selects them for all IDs that a container
+  had, so its cost hardly depends on how often the container was created again. Only if
+  that is more than TempoDB reads at once, each group of fields has its own query.
 - Exdock starts and runs without the metrics database. Points are then lost.
 - Turning the setting off keeps what is stored until it expires.
 

@@ -103,7 +103,7 @@ defmodule Exdock.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:regc, "~> 0.0.2"},
-      {:tempo_db, "~> 0.2.1"},
+      {:tempo_db, "~> 0.2.2"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
     ]
   end

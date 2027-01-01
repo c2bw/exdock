@@ -63,7 +63,7 @@ defmodule Exdock.Metrics do
   ]
 
   @type unit :: :percent | :nanocores | :nanoseconds_per_second | :count | :bytes | :bytes_per_second
-  @typedoc "Fields of a `group` are always measured together, and read with one query."
+  @typedoc "Fields of a `group` are always measured together, and their charts have the same points."
   @type field :: %{name: String.t(), group: atom(), label: String.t(), detail: String.t(), kind: :gauge | :counter, unit: unit()}
 
   @spec fields() :: [field()]

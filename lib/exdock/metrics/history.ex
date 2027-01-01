@@ -7,8 +7,8 @@ defmodule Exdock.Metrics.History do
   come from all points. Counters become rates between the selected points, which are
   exact averages for the time between them, and their peak is the highest of these.
 
-  TempoDB downsamples one series at a time. A container that was created again has a
-  new ID and is a new series, and the stretches of all of them are joined here.
+  A container that was created again has a new ID and is a new series. One query selects
+  the points of all of them, and their stretches are joined here.
   """
 
   alias Exdock.Metrics
@@ -33,7 +33,7 @@ defmodule Exdock.Metrics.History do
   # Points of a chart, about one for each pixel of its width
   @resolution 400
 
-  # Queries at the same time
+  # Queries at the same time, when one cannot read all points
   @concurrency 4
 
   @type timeframe :: %{id: String.t(), label: String.t(), seconds: pos_integer()}
@@ -90,44 +90,74 @@ defmodule Exdock.Metrics.History do
     end
   end
 
-  # Returns the selected points of each group of fields, in order of time.
+  # Returns the selected points of each group of fields, in order of time. The totals are another query beside it.
   defp read(database, options, max_gap_us) do
-    with {:ok, totals} <- totals(database, options),
-         {:ok, found} <- totals |> queries() |> run(database, options, max_gap_us) do
-      {:ok, totals, Enum.map(groups(), &{&1, in_order(for {fields, segments} <- found, fields == &1, do: segments)})}
+    totals = Task.async(fn -> totals(database, options) end)
+    selected = select(database, options, max_gap_us, groups())
+
+    with {:ok, totals} <- Task.await(totals, :infinity),
+         {:ok, charts} <- selected do
+      {:ok, totals, Enum.map(groups(), &{&1, in_order(&1, charts)})}
     end
   end
 
-  defp in_order(found), do: found |> Enum.concat() |> Enum.sort_by(fn [first | _] -> first.timestamp end, DateTime)
+  # A chart has the fields of one group, or those of them that were ever measured.
+  defp in_order(fields, charts) do
+    names = names(fields)
 
-  # Every container ID gets a part of the resolution, by its number of points.
-  defp queries(totals) do
-    all = totals |> Enum.map(&points/1) |> Enum.sum()
+    for(%{select: [name | _], segments: segments} <- charts, name in names, segment <- segments, segment != [], do: segment)
+    |> Enum.sort_by(fn [first | _] -> first.timestamp end, DateTime)
+  end
 
-    for %{tags: %{"container_id" => id}} = total <- totals,
-        fields <- groups(),
-        # A field that was never measured cannot be selected.
-        names = for(%{name: name} <- fields, measured?(total, name), do: name),
-        names != [] do
-      %{fields: fields, names: names, id: id, points: max(2, ceil(@resolution * points(total) / all))}
+  # One query finds the points of all container IDs for all groups, which takes most of the time. Too many
+  # points for the limit of one query are read group by group.
+  defp select(database, options, max_gap_us, groups) do
+    case query(database, options, max_gap_us, Enum.map(groups, &names/1)) do
+      {:error, {:result_too_large, _}} when length(groups) > 1 -> select_apart(database, options, max_gap_us, groups)
+      result -> result
     end
   end
 
-  defp measured?(%{values: values}, name), do: match?(%{count: count} when count > 0, values[name])
-
-  defp points(%{values: values}), do: for({_name, %{count: count}} <- values, do: count) |> Enum.max(fn -> 0 end)
-
-  defp run(queries, database, options, max_gap_us) do
-    queries
-    |> Task.async_stream(&{&1.fields, select(database, options, max_gap_us, &1)},
-      max_concurrency: @concurrency,
-      timeout: :infinity
-    )
+  defp select_apart(database, options, max_gap_us, groups) do
+    groups
+    |> Task.async_stream(&select(database, options, max_gap_us, [&1]), max_concurrency: @concurrency, timeout: :infinity)
     |> Enum.reduce_while({:ok, []}, fn
-      {:ok, {fields, {:ok, segments}}}, {:ok, found} -> {:cont, {:ok, [{fields, Enum.reject(segments, &(&1 == []))} | found]}}
-      {:ok, {_fields, {:error, reason}}}, _found -> {:halt, {:error, reason}}
+      {:ok, {:ok, charts}}, {:ok, found} -> {:cont, {:ok, charts ++ found}}
+      {:ok, error}, _found -> {:halt, error}
     end)
   end
+
+  defp query(_database, _options, _max_gap_us, []), do: {:ok, []}
+
+  defp query(database, options, max_gap_us, selections) do
+    options =
+      options ++
+        [
+          group_by: ["container_id"],
+          select: selections,
+          downsample: :multivariate,
+          resolution: {:points, @resolution},
+          max_gap: {:milliseconds, div(max_gap_us, 1_000)},
+          segments: true
+        ]
+
+    case TempoDB.query(database, Metrics.measurement(), options) do
+      # No container ever had this field. The database says so before it reads anything.
+      {:error, {:unknown_column, %{kind: :field, name: name}}} ->
+        query(database, Keyword.take(options, [:range, :tags]), max_gap_us, without(selections, name))
+
+      # Nothing was ever stored
+      {:error, :unknown_measurement} ->
+        {:ok, []}
+
+      result ->
+        result
+    end
+  end
+
+  defp without(selections, name), do: selections |> Enum.map(&List.delete(&1, name)) |> Enum.reject(&(&1 == []))
+
+  defp names(fields), do: Enum.map(fields, & &1.name)
 
   defp totals(database, options) do
     options = options ++ [aggregate: [:count, :mean, :max], group_by: ["container_id"]]
@@ -139,22 +169,7 @@ defmodule Exdock.Metrics.History do
     end
   end
 
-  defp select(database, options, max_gap_us, query) do
-    options =
-      options
-      |> Keyword.update!(:tags, &Map.put(&1, "container_id", query.id))
-      |> Keyword.merge(
-        select: query.names,
-        downsample: :multivariate,
-        resolution: {:points, query.points},
-        max_gap: {:milliseconds, div(max_gap_us, 1_000)},
-        segments: true
-      )
-
-    TempoDB.query(database, Metrics.measurement(), options)
-  end
-
-  # A point that lacks a field is skipped for all fields of its query. These come and go together.
+  # A point that lacks a field is skipped for all fields of its group. These come and go together.
   defp groups, do: Metrics.fields() |> Enum.group_by(& &1.group) |> Map.values()
 
   defp series(field, segments, totals, step_us, max_gap_us) do

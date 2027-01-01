@@ -133,6 +133,72 @@ defmodule Exdock.ClientLib.Stack.FilesTest do
     assert File.exists?(Path.join(stack, "app.conf/keep"))
   end
 
+  test "refuses to replace a local file with a new file from Git", %{root: root, stack: stack} do
+    deploy(root, [{"compose.yaml", "a"}, {"conf/old.yml", "old"}])
+    local = Path.join(stack, "data/app.db")
+    File.mkdir_p!(Path.dirname(local))
+    File.write!(local, "precious")
+    File.chmod!(local, 0o600)
+    before = %{File.lstat!(local) | atime: nil}
+    manifest = File.read!(Path.join(root, ".exdock/web.json"))
+
+    # A second attempt must not mistake the file for one the first attempt wrote.
+    for _attempt <- 1..2 do
+      assert {:error, message} = Files.sync(root, "web", files([{"compose.yaml", "b"}, {"data/app.db", "git"}]))
+      assert message =~ "data/app.db"
+      assert message =~ "did not come from Git"
+    end
+
+    assert File.read!(local) == "precious"
+    # Covers the owner, the mode, and the inode: the file was not even recreated.
+    assert %{File.lstat!(local) | atime: nil} == before
+    assert File.read!(Path.join(stack, "compose.yaml")) == "a"
+    assert File.read!(Path.join(stack, "conf/old.yml")) == "old"
+    assert File.read!(Path.join(root, ".exdock/web.json")) == manifest
+    assert File.ls!(Path.join(root, ".exdock")) == ["web.json"]
+
+    assert :ok = Files.remove(root, "web")
+    assert File.read!(local) == "precious"
+  end
+
+  test "refuses to replace a local file on the first deployment", %{root: root, stack: stack} do
+    File.mkdir_p!(stack)
+    File.write!(Path.join(stack, "compose.yaml"), "local")
+
+    assert {:error, message} = Files.sync(root, "web", files([{"compose.yaml", "git"}]))
+
+    assert message =~ "did not come from Git"
+    assert File.read!(Path.join(stack, "compose.yaml")) == "local"
+    refute Files.known?(root, "web")
+  end
+
+  test "refuses a local file that differs only in its mode", %{root: root, stack: stack} do
+    deploy(root, [{"compose.yaml", "a"}])
+    local = Path.join(stack, "key")
+    File.write!(local, "same")
+    File.chmod!(local, 0o600)
+
+    assert {:error, _message} = Files.sync(root, "web", files([{"compose.yaml", "a"}, {"key", "same"}]))
+    assert mode(local) == 0o600
+  end
+
+  test "accepts a local file that is identical to the one from Git", %{root: root, stack: stack} do
+    deploy(root, [{"compose.yaml", "a"}])
+    local = Path.join(stack, "app.conf")
+    File.write!(local, "same")
+    File.chmod!(local, 0o644)
+
+    deploy(root, [{"compose.yaml", "a"}, {"app.conf", "same"}])
+    deploy(root, [{"compose.yaml", "a"}, {"app.conf", "newer"}])
+    assert File.read!(local) == "newer"
+  end
+
+  test "a file from Git can become a folder", %{root: root, stack: stack} do
+    deploy(root, [{"conf", "a"}])
+    deploy(root, [{"conf/app.yml", "b"}])
+    assert File.read!(Path.join(stack, "conf/app.yml")) == "b"
+  end
+
   test "requires the folder to be mounted inside a container", %{root: root} do
     assert {:error, message} = Files.prepare(root, in_container?: true, mounts: ["/"])
     assert message =~ "not mounted"

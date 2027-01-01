@@ -132,6 +132,8 @@ starts stack operations. These rules must hold:
 - The agent refuses to deploy over containers that Exdock never deployed, unless
   the user approved the takeover. The server's view of a node can be outdated, so
   the agent makes the final check.
+- The agent only replaces or deletes files it recorded as coming from Git. A new
+  file from Git never replaces a different local file, not even after a takeover.
 - A deviation is repaired only after a second report of the node confirms it.
 - Removing a stack never removes volumes. A repository that cannot be read, or a
   stack that is invalid, never counts as deleted.

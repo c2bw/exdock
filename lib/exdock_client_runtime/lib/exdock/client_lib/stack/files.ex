@@ -4,7 +4,8 @@ defmodule Exdock.ClientLib.Stack.Files do
 
   A manifest outside the stack folder records which files came from Git. Only
   those are ever replaced or deleted, so data a container writes next to its
-  Compose file survives every deployment and removal.
+  Compose file survives every deployment and removal. When Git adds a file where
+  such data already exists, the deployment is refused.
 
   While files change, the previous ones are kept in an undo folder next to the
   manifest instead of in memory, because a stack can be large.
@@ -66,6 +67,16 @@ defmodule Exdock.ClientLib.Stack.Files do
     directory = directory(root, project)
     previous = read_manifest(root, project)
     desired = Map.new(files, &{&1["path"], digest(&1)})
+
+    # This comes before the manifest is written. Otherwise the next attempt would
+    # take a local file for one that came from Git.
+    with :ok <- check_local_files(directory, previous, files),
+         do: replace_files(root, project, directory, previous, desired, files)
+  rescue
+    error in File.Error -> {:error, Exception.message(error)}
+  end
+
+  defp replace_files(root, project, directory, previous, desired, files) do
     obsolete = previous |> Map.keys() |> Enum.reject(&Map.has_key?(desired, &1)) |> Enum.sort()
 
     # Recording the union first means an interrupted write can still be cleaned
@@ -82,8 +93,35 @@ defmodule Exdock.ClientLib.Stack.Files do
       {:ok, undo} -> {:ok, %{directory: directory, files: desired, undo: undo, previous: previous}}
       {:error, reason, undo} -> undo_failed_sync(root, project, directory, undo, previous, reason)
     end
-  rescue
-    error in File.Error -> {:error, Exception.message(error)}
+  end
+
+  defp check_local_files(directory, previous, files) do
+    files
+    |> Enum.reject(&Map.has_key?(previous, &1["path"]))
+    |> Enum.find(&local_file?(directory, &1))
+    |> case do
+      nil ->
+        :ok
+
+      %{"path" => path} ->
+        {:error,
+         describe(path, "a file that did not come from Git already exists there. Move it away on this node, then deploy again")}
+    end
+  end
+
+  # An identical file loses nothing when Git takes it over. Everything that is not
+  # a regular file is handled when the change is applied, and so are unusable
+  # parents: one of them can be a file that this sync deletes first.
+  defp local_file?(directory, %{"path" => path, "content" => content} = file) do
+    target = Path.join(directory, path)
+
+    with :ok <- check_parents(directory, path),
+         {:ok, %File.Stat{type: :regular} = stat} <- File.lstat(target) do
+      # Comparing the size first avoids reading a large database into memory.
+      stat.size != byte_size(content) or rem(stat.mode, 0o1000) != mode(file) or File.read(target) != {:ok, content}
+    else
+      _nothing_to_protect -> false
+    end
   end
 
   @doc "Keeps the synced files and records them as the ones owned by Git."

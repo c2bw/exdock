@@ -21,6 +21,7 @@ pipeline; coordinated public image releases begin with `v0.1.1`.
 
 ### Fixed
 
+- A commit that adds a file to a stack no longer overwrites a file that already exists at that place on the node, for example one written by a container. The deployment now fails with a message that names the file, and nothing is changed. Update the agents to get this fix.
 - A node that goes offline no longer disappears from the dashboard. It stays there with the time it was last seen, and the headline says that it is offline instead of "Everything is up to date". This also works after a restart of the server. For a node you no longer use, press **Forget**.
 - A Git access token can no longer end up in the server log when the **Stacks** page has to wait too long, or when the disk is full.
 - Saving the access of a repository without typing a token no longer deletes the stored token, and saving a new token no longer deletes the username. To delete a token, tick **Remove the saved token**.

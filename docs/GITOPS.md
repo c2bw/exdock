@@ -65,7 +65,9 @@ Things to know:
   removed and new ones start with new, empty volumes. The old volumes stay on the
   node.
 - Files that came from Git are replaced or deleted with Git. Files that your
-  containers write next to them are never touched.
+  containers write next to them are never touched. If a commit adds a file where
+  such a file already exists, the deployment fails and nothing is changed, unless
+  both have the same content and permissions. Git then manages the file.
 - A service that runs once and exits, such as a migration, runs again at each
   deployment. That is how Docker Compose works.
 - Exdock's own containers are never changed through Git. Keep updating Exdock
@@ -183,4 +185,5 @@ Back up important volumes first, as before any migration.
 | Cannot decrypt | Follow the message. Encrypt the file for the server's key, or correct `SOPS_AGE_KEY`. |
 | The stacks folder is not mounted | Mount `/opt/exdock/stacks` at the same path in the agent container. |
 | The agent on this node is too old for a stack of this size | Update the agent to the version of the server. |
+| Cannot update a file: a file that did not come from Git already exists there | Move the file out of the stack's folder on the node, or rename the one in Git. Then press **Retry now**. |
 | An image cannot be pulled from a private registry | Give the agent the [registry credentials](../lib/exdock_client/README.md#stacks-from-git). |
